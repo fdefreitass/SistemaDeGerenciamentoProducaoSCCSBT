@@ -1,12 +1,14 @@
 import { useEffect, useState, type CSSProperties, type FormEvent } from 'react'
 import {
   Plus, Search, Palette, Pencil, Check, X, Copy, Trash2,
-  ShieldAlert, ChevronDown, ArrowUpRight, FileVideo2, UserRound,
+  ShieldAlert, ChevronDown, ArrowUpRight, FileVideo2, UserRound, LockKeyhole,
 } from 'lucide-react'
 import { useLocation, useNavigate } from 'react-router'
 import { useCoresSecoes, corDaSecao, paletaSecoes } from '../lib/coresSecoes'
 import { useCoresIndicadores, indicadores, coresPadrao, type CoresIndicadores, type IndicadorId } from '../lib/coresIndicadores'
 import { useAuth } from '../context/AuthContext'
+import CampoData from '../components/CampoData'
+import { dataLocal, normalizeName, nomeMaterial } from '../lib/nomeMaterial'
 import { demoMateriais, demoSecoes } from '../data/demo'
 import { modoDemo, supabase } from '../lib/supabase'
 import {
@@ -79,12 +81,12 @@ function erroAmigavel(erro: unknown, mensagem: string) {
 
 type PedidoGrade = {
   id: string; tipo: 'entrada' | 'exclusao'; material_id: string | null;
-  dados: Pick<Material,'secao_id'|'codigo'|'titulo'|'duracao_segundos'|'link_externo'|'observacoes'|'vigencia_inicio'|'vigencia_fim'> & { secao_nome?: string };
+  dados: Pick<Material,'secao_id'|'codigo'|'titulo'|'duracao_segundos'|'link_externo'|'observacoes'|'vigencia_inicio'|'vigencia_fim'> & { secao_nome?: string; destino_padrao_id?: string; tipo_padrao?: string; complemento_padrao?: string; data_nome?: string };
   solicitante_id: string; solicitante_nome: string; motivo: string | null;
   estado: 'pendente' | 'aprovada' | 'devolvida'; criado_em: string; parecer: string | null;
 }
-function CentralAprovacao({ meuId, revisarEntrada, revisarExclusao, enviar, aoRevisar, aoReenviar, referencia }: {
-  meuId?: string; revisarEntrada: boolean; revisarExclusao: boolean; enviar: boolean; referencia?: string;
+function CentralAprovacao({ meuId, revisarEntrada, revisarExclusao, enviar, aoRevisar, aoReenviar, referencia, podeCodigo }: {
+  meuId?: string; revisarEntrada: boolean; revisarExclusao: boolean; enviar: boolean; referencia?: string; podeCodigo:boolean;
   aoRevisar: () => void; aoReenviar: (pedido: PedidoGrade) => void;
 }) {
   const [pedidos, setPedidos] = useState<PedidoGrade[]>([])
@@ -92,6 +94,7 @@ function CentralAprovacao({ meuId, revisarEntrada, revisarExclusao, enviar, aoRe
   const [historico, setHistorico] = useState(false)
   const [decisao, setDecisao] = useState<{ pedido: PedidoGrade; estado: 'aprovada' | 'devolvida' } | null>(null)
   const [parecer, setParecer] = useState('')
+  const [codigoAprovacao,setCodigoAprovacao]=useState('')
   const [confirmacao, setConfirmacao] = useState('')
   const [salvando, setSalvando] = useState(false)
   const [erro, setErro] = useState('')
@@ -118,16 +121,17 @@ function CentralAprovacao({ meuId, revisarEntrada, revisarExclusao, enviar, aoRe
     return () => { ativo = false }
   }, [meuId, revisarEntrada, revisarExclusao, enviar])
   function abrir(pedido: PedidoGrade, estado: 'aprovada' | 'devolvida') {
-    setDecisao({ pedido, estado }); setParecer(''); setConfirmacao(''); setErro(''); setSucesso('')
+    setDecisao({ pedido, estado }); setCodigoAprovacao(pedido.dados.codigo??''); setParecer(''); setConfirmacao(''); setErro(''); setSucesso('')
   }
   const exigeCodigo = decisao?.estado === 'aprovada' && decisao.pedido.tipo === 'exclusao'
   const codigoConfirmacao = decisao?.pedido.dados.codigo ?? decisao?.pedido.dados.titulo ?? ''
   async function decidir() {
     if (!supabase || !decisao || salvando || (decisao.estado === 'devolvida' && parecer.trim().length < 3) || (exigeCodigo && confirmacao !== codigoConfirmacao)) return
+    if(decisao.estado==='aprovada'&&decisao.pedido.tipo==='entrada'&&podeCodigo&&codigoAprovacao.trim()&&!/^[A-Za-z0-9._-]{1,20}$/.test(codigoAprovacao.trim())){setErro('Informe um código válido de até 20 caracteres.');return}
     setSalvando(true); setErro('')
     try {
       const { error } = await supabase.from('solicitacoes_grade')
-        .update({ estado: decisao.estado, parecer: parecer.trim() || null })
+        .update({ estado: decisao.estado, parecer: parecer.trim() || null, ...(decisao.estado==='aprovada'&&decisao.pedido.tipo==='entrada'&&podeCodigo?{codigo_aprovacao:codigoAprovacao.trim()||null}:{}) })
         .eq('id', decisao.pedido.id).eq('estado', 'pendente').select('id').single()
       if (error) throw error
       setSucesso(decisao.estado === 'aprovada' ? 'Solicitação aprovada.' : 'Solicitação devolvida.')
@@ -191,6 +195,7 @@ function CentralAprovacao({ meuId, revisarEntrada, revisarExclusao, enviar, aoRe
         <label className="mt-4 block text-xs text-white/65">Parecer {decisao.estado==='devolvida'?'(obrigatório)':'(opcional)'}
           <textarea value={parecer} onChange={e=>setParecer(e.target.value)} maxLength={2000} rows={3} className={campo+' mt-2'}/>
         </label>
+        {decisao.estado==='aprovada'&&decisao.pedido.tipo==='entrada'&&podeCodigo&&<label className="mt-4 block text-xs text-white/65">Código do material (OPEC / Coordenação)<input maxLength={20} value={codigoAprovacao} onChange={e=>setCodigoAprovacao(e.target.value)} placeholder="0001" className={campo+' mt-2'}/><span className="mt-1 block text-white/40">Pode ser definido agora ou posteriormente na grade.</span></label>}
         {exigeCodigo && <label className="mt-4 block text-xs text-red-200">Digite exatamente: {codigoConfirmacao}
           <input value={confirmacao} onChange={e=>setConfirmacao(e.target.value)} className={campo+' mt-2'}/>
         </label>}
@@ -267,6 +272,7 @@ export default function Conteudos() {
   const podeCategorias = podeEditar
   const podeCores = modoDemo || liderGrade
   const administrador = modoDemo || cargoGrade === 'adm_desenvolvedor' || cargoGrade === 'coordenador'
+  const podeCodigo = modoDemo || administrador || (cargoGrade!==null && hierarquiaGrade?.setor==='opec')
   const podeEnviar = !modoDemo && cargoGrade === 'colaborador' && hierarquiaGrade?.setor === 'producao'
   const podeSolicitarExclusao = !modoDemo && cargoGrade === 'colaborador' && hierarquiaGrade?.setor === 'opec'
   const podeRevisarEntrada = !modoDemo && (liderGrade || podeSolicitarExclusao)
@@ -303,6 +309,29 @@ export default function Conteudos() {
   const [confirmacaoSecao, setConfirmacaoSecao] = useState('')
   const [dialogo, setDialogo] = useState<Dialogo | null>(null)
   const [formulario, setFormulario] = useState<Formulario>(formularioInicial(''))
+  const [semPermissaoCodigo,setSemPermissaoCodigo]=useState(false)
+  const [tiposNome,setTiposNome]=useState<{codigo:string;nome:string}[]>([])
+  const [destinosNome,setDestinosNome]=useState<{id:string;tipo:string;nome:string}[]>([])
+  const [tipoNome,setTipoNome]=useState('CH')
+  const [destinoNome,setDestinoNome]=useState('')
+  const [complementoNome,setComplementoNome]=useState('')
+  const [dataNome,setDataNome]=useState(dataLocal)
+  const [catalogoNomeErro,setCatalogoNomeErro]=useState('')
+  const [catalogoNomeCarregando,setCatalogoNomeCarregando]=useState(false)
+  const usarPadrao=dialogo?.modo==='novo'&&!modoDemo
+  const destinoPadrao=destinosNome.find(d=>d.id===destinoNome&&d.tipo===tipoNome)
+  const tituloPadrao=destinoPadrao?nomeMaterial(tipoNome,destinoPadrao.nome,complementoNome,formulario.duracao_segundos,dataNome):''
+  useEffect(()=>{
+    if(!usarPadrao||!supabase)return
+    let ativo=true
+    setCatalogoNomeCarregando(true);setCatalogoNomeErro('')
+    Promise.all([supabase.from('tipos_padronizacao').select('codigo,nome').eq('ativo',true).order('nome'),supabase.from('destinos_padronizacao').select('id,tipo,nome').eq('ativo',true).order('nome')]).then(([t,d])=>{
+      if(!ativo)return
+      if(t.error||d.error){setCatalogoNomeErro('Não foi possível carregar os tipos e destinos da padronização.');return}
+      setTiposNome(t.data??[]);setDestinosNome(d.data??[])
+    }).catch(()=>{if(ativo)setCatalogoNomeErro('Não foi possível consultar a padronização.')}).finally(()=>{if(ativo)setCatalogoNomeCarregando(false)})
+    return()=>{ativo=false}
+  },[usarPadrao])
   const [exclusao, setExclusao] = useState<Exclusao | null>(null)
   const [confirmacao, setConfirmacao] = useState('')
   const [carregando, setCarregando] = useState(!modoDemo)
@@ -352,7 +381,8 @@ export default function Conteudos() {
   function novoMaterial() {
     if ((!podeEditar && !podeEnviar) || !secoes.length) return
     setConfirmouRevisao(false)
-    setFormulario(formularioInicial(secoes[0].id))
+    setSemPermissaoCodigo(false);setTipoNome('CH');setDestinoNome('');setComplementoNome('');setDataNome(dataLocal())
+    setFormulario(formularioInicial(modoDemo?secoes[0].id:''))
     setDialogo({ modo: 'novo' })
     setErro('')
     setSucesso('')
@@ -362,7 +392,7 @@ export default function Conteudos() {
     if (!podeEditar) return
     setFormulario({
       secao_id: material.secao_id,
-      codigo: modo === 'duplicar' ? sugerirCodigo(material, materiais) : material.codigo ?? '',
+      codigo: modo === 'duplicar' ? (podeCodigo?sugerirCodigo(material, materiais):'') : material.codigo ?? '',
       titulo: material.titulo,
       duracao_segundos: material.duracao_segundos === null ? '' : String(material.duracao_segundos),
       vigencia_inicio: modo === 'duplicar' ? '' : material.vigencia_inicio ?? '', vigencia_fim: modo === 'duplicar' ? '' : material.vigencia_fim ?? '',
@@ -389,8 +419,9 @@ export default function Conteudos() {
     event.preventDefault()
     if (!dialogo || salvando || (!podeEditar && !(podeEnviar && dialogo.modo === 'novo'))) return
     const entrada = formulario
-    const codigo = entrada.codigo.trim() || null
-    const titulo = entrada.titulo.trim()
+    const codigo = podeCodigo ? entrada.codigo.trim() || null : dialogo.modo==='editar' ? dialogo.original?.codigo??null : null
+    const titulo = usarPadrao ? tituloPadrao : entrada.titulo.trim()
+    if(usarPadrao&&(!destinoPadrao||!tituloPadrao||catalogoNomeCarregando||catalogoNomeErro)){setErro('Selecione o tipo, programa ou produto e duração para gerar o nome padronizado.');return}
     const duracao = entrada.duracao_segundos.trim() ? Number(entrada.duracao_segundos) : null
     const link = entrada.link_externo.trim() || null
     const observacoes = entrada.observacoes.trim() || null
@@ -433,7 +464,7 @@ export default function Conteudos() {
       }
       if (podeEnviar && dialogo.modo === 'novo') {
         if (!supabase) throw new Error('Banco indisponível.')
-        const { error } = await supabase.from('solicitacoes_grade').insert({ tipo: 'entrada', dados: campos })
+        const { error } = await supabase.from('solicitacoes_grade').insert({ tipo: 'entrada', dados: {...campos,destino_padrao_id:destinoNome,tipo_padrao:tipoNome,complemento_padrao:complementoNome,data_nome:dataNome} })
         if (error) throw error
         setSucesso('Material enviado para conferência. Ainda não está na grade.')
         setAbaGrade('gerenciamento')
@@ -676,9 +707,10 @@ export default function Conteudos() {
       </nav>}
       {abaGrade==='gerenciamento' && acessoGerenciamento ? <>
         {sucesso && <p role="status" className="mb-4 rounded-xl bg-emerald-400/10 p-3 text-sm text-emerald-200">{sucesso}</p>}
-        <CentralAprovacao referencia={referenciaNotificacao} meuId={perfil?.id} revisarEntrada={podeRevisarEntrada} revisarExclusao={podeRevisarExclusao} enviar={podeEnviar}
+        <CentralAprovacao podeCodigo={podeCodigo} referencia={referenciaNotificacao} meuId={perfil?.id} revisarEntrada={podeRevisarEntrada} revisarExclusao={podeRevisarExclusao} enviar={podeEnviar}
           aoRevisar={()=>setRevisaoGrade(n=>n+1)} aoReenviar={pedido=>{
-            setFormulario({...formularioInicial(pedido.dados.secao_id),codigo:pedido.dados.codigo??'',titulo:pedido.dados.titulo,duracao_segundos:String(pedido.dados.duracao_segundos??''),link_externo:pedido.dados.link_externo??'',observacoes:pedido.dados.observacoes??'',vigencia_inicio:pedido.dados.vigencia_inicio??'',vigencia_fim:pedido.dados.vigencia_fim??''})
+            setTipoNome(pedido.dados.tipo_padrao??'CH');setDestinoNome(pedido.dados.destino_padrao_id??'');setComplementoNome(pedido.dados.complemento_padrao??'');setDataNome(pedido.dados.data_nome??dataLocal());setSemPermissaoCodigo(false)
+            setFormulario({...formularioInicial(pedido.dados.secao_id),codigo:'',titulo:pedido.dados.titulo,duracao_segundos:String(pedido.dados.duracao_segundos??''),link_externo:pedido.dados.link_externo??'',observacoes:pedido.dados.observacoes??'',vigencia_inicio:pedido.dados.vigencia_inicio??'',vigencia_fim:pedido.dados.vigencia_fim??''})
             setConfirmouRevisao(false); setErro(''); setSucesso(''); setDialogo({modo:'novo'})
           }}/>
         {podeRevisarEntrada && <section className="mt-5 rounded-2xl border border-white/10 bg-[#1f1f1f] p-4 sm:p-6">
@@ -696,7 +728,7 @@ export default function Conteudos() {
           </article>)}
         </section>}
         {erro && <p role="alert" className="mt-4 rounded-xl bg-red-400/10 p-3 text-sm text-red-200">{erro}</p>}
-        {podeEnviar && <button type="button" onClick={novoMaterial} disabled={!secoes.length} className="mt-5 rounded-xl bg-[#e2fa00] px-5 py-3 text-sm font-bold text-black disabled:opacity-40">Enviar novo material</button>}
+        {podeEnviar && <button type="button" onClick={novoMaterial} disabled={!secoes.length} className="mt-5 rounded-xl bg-[#e2fa00] px-5 py-3 text-sm font-bold text-black disabled:opacity-40">Adicionar material</button>}
       </> : <div>
       {/* ÁREA 01 — cabeçalho, indicadores e filtros. */}
       <section aria-labelledby="titulo-central" className="scc-materials-overview relative isolate overflow-hidden rounded-[26px] border border-white/[0.09] bg-[#1f1f1f] p-5 shadow-[0_24px_80px_rgba(0,0,0,.16)] sm:p-7 xl:p-9">
@@ -716,7 +748,7 @@ export default function Conteudos() {
             </button>}
             {(podeEditar || podeEnviar) && <button type="button" onClick={novoMaterial} disabled={!secoes.length || salvando}
               className="inline-flex h-12 shrink-0 items-center justify-center gap-2 rounded-xl bg-[#e2fa00] px-5 text-sm font-extrabold text-[#050505] transition hover:bg-[#efff70] disabled:cursor-not-allowed disabled:opacity-50">
-              <Plus size={18} /> {podeEnviar ? 'Enviar para aprovação' : 'Novo material'}
+              <Plus size={18} /> Adicionar material
             </button>}
           </div>
         </div>
@@ -1010,6 +1042,7 @@ export default function Conteudos() {
       <p className="mt-8 text-center text-xs text-white/30">SCC Produção · {modoDemo ? 'Protótipo local' : 'Ambiente de desenvolvimento protegido'}</p>
 
       </div>}
+      {semPermissaoCodigo&&dialogo&&<div className="fixed inset-0 z-[150] flex items-center justify-center bg-black/75 p-4 backdrop-blur-sm"><section role="alertdialog" aria-modal="true" aria-label="Sem permissão para editar código" className="w-full max-w-sm rounded-2xl border border-white/15 bg-[#1f1f1f] p-6 text-center shadow-2xl"><div className="mx-auto mb-4 flex h-12 w-12 items-center justify-center rounded-xl bg-amber-400/10 text-amber-300"><LockKeyhole size={25}/></div><h2 className="text-lg font-bold">Sem permissão</h2><p className="mt-3 text-sm leading-6 text-white/65">O código do material é definido exclusivamente pelo OPEC, pelos coordenadores ou pelo ADM Desenvolvedor. Você pode continuar o cadastro normalmente.</p><button type="button" onClick={()=>setSemPermissaoCodigo(false)} className="mt-5 w-full rounded-xl bg-[#e2fa00] px-4 py-3 text-sm font-bold text-black">Entendi</button></section></div>}
       {materialAtribuir&&administrador&&<AtribuirMaterial material={materialAtribuir} fechar={()=>setMaterialAtribuir(null)} aoSalvar={()=>{setMaterialAtribuir(null);setSucesso('Atribuição atualizada.')}}/>}
       {dialogo && <div className="scc-modal-backdrop fixed inset-0 z-50 flex items-start justify-center overflow-y-auto bg-black/85 px-4 py-8 backdrop-blur-md sm:items-center" role="presentation">
         <section role="dialog" aria-modal="true" aria-labelledby="titulo-formulario" className="w-full max-w-[780px] rounded-[22px] border border-white/15 bg-[#1f1f1f] p-5 shadow-2xl sm:p-8">
@@ -1024,24 +1057,31 @@ export default function Conteudos() {
           <form onSubmit={e => void salvarFormulario(e)} className="grid gap-4 sm:grid-cols-2">
             <div><label htmlFor="material-secao" className={rotulo}>Seção</label>
               <select id="material-secao" className={campo} required value={formulario.secao_id} onChange={e => mudar('secao_id', e.target.value)}>
+                <option value="" disabled>Selecione uma seção</option>
                 {secoes.map(s => <option key={s.id} value={s.id}>{s.nome}</option>)}
               </select>
             </div>
             <div><label htmlFor="material-codigo" className={rotulo}>Código</label>
-              <input id="material-codigo" className={campo} maxLength={20} value={formulario.codigo} onChange={e => mudar('codigo', e.target.value)} placeholder="0001" />
+              <div className="relative">{podeCodigo?<input id="material-codigo" className={campo} maxLength={20} value={formulario.codigo} onChange={e => mudar('codigo', e.target.value)} placeholder="0001" />:<button id="material-codigo" type="button" aria-label="Código: sem permissão de edição" onClick={()=>setSemPermissaoCodigo(true)} className={campo+' flex items-center justify-between gap-2 text-left text-white/40'}><span>{formulario.codigo||'Restrito ao OPEC e coordenação'}</span><LockKeyhole size={16} className="shrink-0 text-white/45"/></button>}</div>
             </div>
-            <div className="sm:col-span-2"><label htmlFor="material-titulo" className={rotulo}>Título</label>
-              <input id="material-titulo" className={campo} required minLength={2} maxLength={180} value={formulario.titulo} onChange={e => mudar('titulo', e.target.value)} />
+            <div className="sm:col-span-2">{usarPadrao?<div className="rounded-xl border border-white/10 bg-black/20 p-4">
+                <h3 className="mb-3 text-sm font-bold">Identificação do material</h3>
+                <div className="grid gap-4 sm:grid-cols-2">
+                  <div><label htmlFor="nome-tipo" className={rotulo}>Tipo de material</label><select id="nome-tipo" required value={tipoNome} disabled={catalogoNomeCarregando} onChange={e=>{setTipoNome(e.target.value);setDestinoNome('')}} className={campo}><option value="">Selecione um tipo</option>{tiposNome.map(t=><option key={t.codigo} value={t.codigo}>{t.codigo} — {t.nome}</option>)}</select></div>
+                  <div><label htmlFor="nome-complemento" className={rotulo}>Complemento (opcional)</label><input id="nome-complemento" value={complementoNome} maxLength={80} onChange={e=>setComplementoNome(e.target.value.toUpperCase())} placeholder="EX.: INSTITUCIONAL" className={campo}/></div>
+                  <div className="sm:col-span-2"><label htmlFor="nome-destino" className={rotulo}>{tipoNome==='CALHAU'?'Série do calhau':'Programa ou produto'}</label><select id="nome-destino" required value={destinoNome} disabled={catalogoNomeCarregando} onChange={e=>{const id=e.target.value;setDestinoNome(id);const d=destinosNome.find(x=>x.id===id);const sec=d&&secoes.find(x=>normalizeName(x.nome)===normalizeName(d.nome));if(sec)mudar('secao_id',sec.id)}} className={campo}><option value="">Selecione um destino</option>{destinosNome.filter(d=>d.tipo===tipoNome).map(d=><option key={d.id} value={d.id}>{d.nome}</option>)}</select></div>
+                </div>
+                {catalogoNomeErro&&<p role="alert" className="mt-3 text-xs text-red-300">{catalogoNomeErro}</p>}
+                {!catalogoNomeCarregando&&!catalogoNomeErro&&tipoNome&&!destinosNome.some(d=>d.tipo===tipoNome)&&<p className="mt-3 text-xs text-amber-300">Nenhum destino ativo neste tipo. Cadastre-o no Sistema de Padronização.</p>}
+                <p className="mt-4 text-xs font-semibold text-white/55">Prévia do nome padronizado</p><div className="mt-2 break-all rounded-lg bg-[#050505] p-3 font-mono text-xs font-bold text-[#e2fa00]">{tituloPadrao?tituloPadrao+'.mp4':'Preencha os campos para gerar o nome'}</div>
+              </div>:<><label htmlFor="material-titulo" className={rotulo}>Título</label>
+              <input id="material-titulo" className={campo} required minLength={2} maxLength={180} value={formulario.titulo} onChange={e => mudar('titulo', e.target.value)} /></>}
             </div>
             <div><label htmlFor="material-duracao" className={rotulo}>Duração em segundos</label>
               <input id="material-duracao" className={campo} type="number" min={1} max={36000} step={1} value={formulario.duracao_segundos} onChange={e => mudar('duracao_segundos', e.target.value)} />
             </div>
-            <div><label htmlFor="vigencia-inicio" className={rotulo}>Início da vigência (opcional)</label>
-              <input id="vigencia-inicio" type="date" className={campo} value={formulario.vigencia_inicio} disabled={Boolean(dialogo.original && dialogo.modo==='editar' && vencidoGrade(dialogo.original,hoje) && !administrador)} onChange={e=>mudar('vigencia_inicio',e.target.value)}/>
-            </div>
-            <div><label htmlFor="vigencia-fim" className={rotulo}>Fim da vigência (opcional)</label>
-              <input id="vigencia-fim" type="date" min={formulario.vigencia_inicio || undefined} className={campo} value={formulario.vigencia_fim} disabled={Boolean(dialogo.original && dialogo.modo==='editar' && vencidoGrade(dialogo.original,hoje) && !administrador)} onChange={e=>mudar('vigencia_fim',e.target.value)}/>
-            </div>
+            <CampoData label="Início da vigência (opcional)" value={formulario.vigencia_inicio} max={formulario.vigencia_fim||undefined} disabled={Boolean(dialogo.original && dialogo.modo==='editar' && vencidoGrade(dialogo.original,hoje) && !administrador)} onChange={v=>mudar('vigencia_inicio',v)}/>
+            <CampoData label="Fim da vigência (opcional)" value={formulario.vigencia_fim} min={formulario.vigencia_inicio||undefined} alinhar="right" disabled={Boolean(dialogo.original && dialogo.modo==='editar' && vencidoGrade(dialogo.original,hoje) && !administrador)} onChange={v=>mudar('vigencia_fim',v)}/>
             {dialogo.original && dialogo.modo==='editar' && vencidoGrade(dialogo.original,hoje) && administrador && <p className="sm:col-span-2 rounded-xl bg-amber-400/10 p-3 text-xs text-amber-200">Para renovar o material vencido, informe uma nova data final e substitua o link pelo arquivo atualizado.</p>}
             {!podeEnviar && <><div><label htmlFor="material-grade" className={rotulo}>Situação na grade</label>
               <select id="material-grade" className={campo} value={formulario.status_grade} onChange={e => mudar('status_grade', e.target.value as StatusGrade)}>
