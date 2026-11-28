@@ -19,7 +19,7 @@ export function useConfigGrade(){
  const carregar=useCallback(async()=>{
   if(modoDemo||!supabase)return
   const [s,v]=await Promise.all([supabase.from('catalogo_status_grade').select('*').order('ordem').order('valor'),supabase.from('dashboard_grade_indicadores').select('*').order('ordem').order('id')])
-  if(s.error||v.error){setErro('Não foi possível carregar a configuração da grade.');return}
+  if(s.error||v.error){setErro('Não foi possível carregar a configuração da grade.');throw new Error('Não foi possível atualizar a configuração da grade.')}
   setStatus((s.data??[]) as StatusConfig[]);setVisores((v.data??[]) as IndicadorConfig[]);setPronto(true);setErro('')
  },[])
  useEffect(()=>{
