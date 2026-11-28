@@ -1,4 +1,5 @@
 import { useEffect, useState, type CSSProperties, type FormEvent } from 'react'
+import { createPortal } from 'react-dom'
 import {
   Plus, Search, Palette, Pencil, Check, X, Copy, Trash2,
   ShieldAlert, ChevronDown, ArrowUpRight, FileVideo2, UserRound, LockKeyhole,
@@ -309,6 +310,13 @@ export default function Conteudos() {
   const [confirmacaoSecao, setConfirmacaoSecao] = useState('')
   const [dialogo, setDialogo] = useState<Dialogo | null>(null)
   const [formulario, setFormulario] = useState<Formulario>(formularioInicial(''))
+  const formularioAberto=Boolean(dialogo)
+  useEffect(()=>{
+    if(!formularioAberto)return
+    const anterior=document.body.style.overflow
+    document.body.style.overflow='hidden'
+    return()=>{document.body.style.overflow=anterior}
+  },[formularioAberto])
   const [semPermissaoCodigo,setSemPermissaoCodigo]=useState(false)
   const [tiposNome,setTiposNome]=useState<{codigo:string;nome:string}[]>([])
   const [destinosNome,setDestinosNome]=useState<{id:string;tipo:string;nome:string}[]>([])
@@ -1042,19 +1050,21 @@ export default function Conteudos() {
       <p className="mt-8 text-center text-xs text-white/30">SCC Produção · {modoDemo ? 'Protótipo local' : 'Ambiente de desenvolvimento protegido'}</p>
 
       </div>}
-      {semPermissaoCodigo&&dialogo&&<div className="fixed inset-0 z-[150] flex items-center justify-center bg-black/75 p-4 backdrop-blur-sm"><section role="alertdialog" aria-modal="true" aria-label="Sem permissão para editar código" className="w-full max-w-sm rounded-2xl border border-white/15 bg-[#1f1f1f] p-6 text-center shadow-2xl"><div className="mx-auto mb-4 flex h-12 w-12 items-center justify-center rounded-xl bg-amber-400/10 text-amber-300"><LockKeyhole size={25}/></div><h2 className="text-lg font-bold">Sem permissão</h2><p className="mt-3 text-sm leading-6 text-white/65">O código do material é definido exclusivamente pelo OPEC, pelos coordenadores ou pelo ADM Desenvolvedor. Você pode continuar o cadastro normalmente.</p><button type="button" onClick={()=>setSemPermissaoCodigo(false)} className="mt-5 w-full rounded-xl bg-[#e2fa00] px-4 py-3 text-sm font-bold text-black">Entendi</button></section></div>}
+      {semPermissaoCodigo&&dialogo&&createPortal(<div className="fixed inset-0 z-[170] flex items-center justify-center bg-black/75 p-4 backdrop-blur-sm"><section role="alertdialog" aria-modal="true" aria-label="Sem permissão para editar código" className="w-full max-w-sm rounded-2xl border border-white/15 bg-[#1f1f1f] p-6 text-center shadow-2xl"><div className="mx-auto mb-4 flex h-12 w-12 items-center justify-center rounded-xl bg-amber-400/10 text-amber-300"><LockKeyhole size={25}/></div><h2 className="text-lg font-bold">Sem permissão</h2><p className="mt-3 text-sm leading-6 text-white/65">O código do material é definido exclusivamente pelo OPEC, pelos coordenadores ou pelo ADM Desenvolvedor. Você pode continuar o cadastro normalmente.</p><button type="button" onClick={()=>setSemPermissaoCodigo(false)} className="mt-5 w-full rounded-xl bg-[#e2fa00] px-4 py-3 text-sm font-bold text-black">Entendi</button></section></div>,document.body)}
       {materialAtribuir&&administrador&&<AtribuirMaterial material={materialAtribuir} fechar={()=>setMaterialAtribuir(null)} aoSalvar={()=>{setMaterialAtribuir(null);setSucesso('Atribuição atualizada.')}}/>}
-      {dialogo && <div className="scc-modal-backdrop fixed inset-0 z-50 flex items-start justify-center overflow-y-auto bg-black/85 px-4 py-8 backdrop-blur-md sm:items-center" role="presentation">
-        <section role="dialog" aria-modal="true" aria-labelledby="titulo-formulario" className="w-full max-w-[780px] rounded-[22px] border border-white/15 bg-[#1f1f1f] p-5 shadow-2xl sm:p-8">
-          <div className="mb-6 flex items-start justify-between gap-4">
+      {dialogo && createPortal(<div className="scc-modal-backdrop fixed inset-0 z-[120] flex items-center justify-center overflow-hidden bg-black/85 p-2 backdrop-blur-md sm:p-4" role="presentation">
+        <section role="dialog" aria-modal="true" aria-labelledby="titulo-formulario" className="flex max-h-[calc(100dvh-16px)] w-full max-w-[840px] min-h-0 flex-col overflow-hidden rounded-[22px] border border-white/15 bg-[#1f1f1f] shadow-2xl sm:max-h-[calc(100dvh-32px)]">
+          <div className="flex shrink-0 items-start justify-between gap-3 border-b border-white/10 px-4 py-3 sm:px-7 sm:py-4">
             <div>
               <p className="mb-2 text-[11px] font-bold tracking-widest text-[#e2fa00]">CENTRAL DE MATERIAIS</p>
-              <h2 id="titulo-formulario" className="text-2xl font-extrabold">{dialogo.modo === 'novo' ? (podeEnviar ? 'Enviar material para aprovação' : 'Novo material') : dialogo.modo === 'editar' ? 'Editar material' : 'Duplicar material'}</h2>
+              <h2 id="titulo-formulario" className="text-lg font-extrabold leading-tight sm:text-2xl">{dialogo.modo === 'novo' ? (podeEnviar ? 'Enviar material para aprovação' : 'Novo material') : dialogo.modo === 'editar' ? 'Editar material' : 'Duplicar material'}</h2>
               {dialogo.modo === 'duplicar' && <p className="mt-2 text-xs leading-5 text-white/55">Os dados foram copiados. Escolha um código exclusivo. A nova cópia começa aguardando entrada e gravação.</p>}
             </div>
             <button type="button" aria-label="Fechar formulário" disabled={salvando} onClick={() => { setDialogo(null); setErro('') }} className="rounded-lg border border-white/15 p-2 text-white/60 hover:text-white"><X size={20} /></button>
           </div>
-          <form onSubmit={e => void salvarFormulario(e)} className="grid gap-4 sm:grid-cols-2">
+          <form onSubmit={e => void salvarFormulario(e)} className="flex min-h-0 flex-1 flex-col">
+            <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain px-4 py-4 sm:px-7 sm:py-5" style={{scrollbarGutter:"stable"}}>
+            <div className="grid min-w-0 gap-3 sm:grid-cols-2 sm:gap-4">
             <div><label htmlFor="material-secao" className={rotulo}>Seção</label>
               <select id="material-secao" className={campo} required value={formulario.secao_id} onChange={e => mudar('secao_id', e.target.value)}>
                 <option value="" disabled>Selecione uma seção</option>
@@ -1080,8 +1090,8 @@ export default function Conteudos() {
             <div><label htmlFor="material-duracao" className={rotulo}>Duração em segundos</label>
               <input id="material-duracao" className={campo} type="number" min={1} max={36000} step={1} value={formulario.duracao_segundos} onChange={e => mudar('duracao_segundos', e.target.value)} />
             </div>
-            <CampoData label="Início da vigência (opcional)" value={formulario.vigencia_inicio} max={formulario.vigencia_fim||undefined} disabled={Boolean(dialogo.original && dialogo.modo==='editar' && vencidoGrade(dialogo.original,hoje) && !administrador)} onChange={v=>mudar('vigencia_inicio',v)}/>
-            <CampoData label="Fim da vigência (opcional)" value={formulario.vigencia_fim} min={formulario.vigencia_inicio||undefined} alinhar="right" disabled={Boolean(dialogo.original && dialogo.modo==='editar' && vencidoGrade(dialogo.original,hoje) && !administrador)} onChange={v=>mudar('vigencia_fim',v)}/>
+            <CampoData portal label="Início da vigência (opcional)" value={formulario.vigencia_inicio} max={formulario.vigencia_fim||undefined} disabled={Boolean(dialogo.original && dialogo.modo==='editar' && vencidoGrade(dialogo.original,hoje) && !administrador)} onChange={v=>mudar('vigencia_inicio',v)}/>
+            <CampoData portal label="Fim da vigência (opcional)" value={formulario.vigencia_fim} min={formulario.vigencia_inicio||undefined} alinhar="right" disabled={Boolean(dialogo.original && dialogo.modo==='editar' && vencidoGrade(dialogo.original,hoje) && !administrador)} onChange={v=>mudar('vigencia_fim',v)}/>
             {dialogo.original && dialogo.modo==='editar' && vencidoGrade(dialogo.original,hoje) && administrador && <p className="sm:col-span-2 rounded-xl bg-amber-400/10 p-3 text-xs text-amber-200">Para renovar o material vencido, informe uma nova data final e substitua o link pelo arquivo atualizado.</p>}
             {!podeEnviar && <><div><label htmlFor="material-grade" className={rotulo}>Situação na grade</label>
               <select id="material-grade" className={campo} value={formulario.status_grade} onChange={e => mudar('status_grade', e.target.value as StatusGrade)}>
@@ -1103,16 +1113,20 @@ export default function Conteudos() {
               <textarea id="material-observacoes" rows={3} maxLength={4000} className={campo} value={formulario.observacoes} onChange={e => mudar('observacoes', e.target.value)} />
             </div>
             {podeEnviar && <label className="sm:col-span-2 flex items-start gap-3 rounded-xl border border-white/10 p-3 text-sm text-white/70"><input type="checkbox" checked={confirmouRevisao} onChange={e=>setConfirmouRevisao(e.target.checked)} className="mt-1 accent-[#e2fa00]"/> Confirmo que o material foi revisado internamente e está pronto para conferência técnica.</label>}
-            {erro && <p role="alert" className="sm:col-span-2 rounded-xl border border-red-500/30 bg-red-500/10 p-3 text-sm text-red-200">{erro}</p>}
-            <div className="flex flex-wrap justify-end gap-3 border-t border-white/10 pt-5 sm:col-span-2">
-              <button type="button" disabled={salvando} onClick={() => { setDialogo(null); setErro('') }} className="rounded-xl border border-white/15 px-5 py-3 text-sm font-bold text-white/70">Cancelar</button>
-              <button type="submit" disabled={salvando} className="inline-flex items-center gap-2 rounded-xl bg-[#e2fa00] px-6 py-3 text-sm font-extrabold text-black disabled:opacity-50">
+            </div>
+            </div>
+            <div className="shrink-0 border-t border-white/10 bg-[#1f1f1f] px-4 py-3 sm:px-7 sm:py-4">
+              {erro && <p role="alert" className="mb-2 max-h-20 overflow-y-auto rounded-lg border border-red-500/30 bg-red-500/10 p-2 text-xs text-red-200">{erro}</p>}
+              <div className="flex flex-wrap justify-end gap-2 sm:gap-3">
+              <button type="button" disabled={salvando} onClick={() => { setDialogo(null); setErro('') }} className="flex-1 rounded-xl border border-white/15 px-3 py-3 text-sm font-bold text-white/70 sm:flex-none sm:px-5">Cancelar</button>
+              <button type="submit" disabled={salvando} className="inline-flex flex-1 items-center justify-center gap-2 rounded-xl bg-[#e2fa00] px-3 py-3 text-sm font-extrabold text-black disabled:opacity-50 sm:flex-none sm:px-6">
                 <Check size={16} /> {salvando ? 'Salvando...' : dialogo.modo === 'editar' ? 'Salvar alterações' : dialogo.modo === 'duplicar' ? 'Criar cópia' : podeEnviar ? 'Enviar para aprovação' : 'Cadastrar material'}
               </button>
+              </div>
             </div>
           </form>
         </section>
-      </div>}
+      </div>,document.body)}
 
       {exclusaoSecao && (() => {
         const origem = exclusaoSecao.secao
