@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react'
 import { Link, Navigate, NavLink, Route, Routes, useLocation } from 'react-router'
-import { ChevronDown, Clapperboard, LayoutDashboard, LibraryBig, LogOut, RefreshCcw, ArchiveX, Users, UserRound, ClipboardList, FileCheck2 } from 'lucide-react'
+import { ChevronDown, Clapperboard, LayoutDashboard, LibraryBig, LogOut, RefreshCcw, ArchiveX, Users, UserRound, ClipboardList, FileCheck2, CalendarDays } from 'lucide-react'
 import { useAuth } from './context/AuthContext'
 import { modoDemo, supabase } from './lib/supabase'
 import logoBranca from './assets/SCC SBT BRANCA.png'
@@ -17,6 +17,7 @@ import PrimeiroAcesso from './pages/PrimeiroAcesso'
 import { can } from './lib/permissoes'
 import GestaoTarefas from './pages/GestaoTarefas'
 import Padronizacao from './pages/Padronizacao'
+import MontarGrade from './pages/MontarGrade'
 
 const navegacao = [
   { rota: '/painel', texto: 'Visão geral', Icone: LayoutDashboard },
@@ -37,12 +38,32 @@ const titulos: Record<string, string> = {
   '/tarefas': 'GESTÃO DE TAREFAS',
   '/padronizacao': 'SISTEMA DE PADRONIZAÇÃO',
   '/grade': 'GRADE DA PROGRAMAÇÃO',
+  '/montar-grade': 'MONTAR GRADE',
 }
 
 export default function App() {
   const { carregando, email, perfil, erro, sair } = useAuth()
   const { pathname } = useLocation()
   const [menuAberto, setMenuAberto] = useState(false)
+  const [hierarquiaBreak, setHierarquiaBreak] = useState<{perfil_id:string;setor:string|null;cargo:string}|null>(null)
+  const [carregandoBreak,setCarregandoBreak] = useState(true)
+  useEffect(()=>{
+    let ativo=true
+    setHierarquiaBreak(null)
+    setCarregandoBreak(true)
+    if(!supabase || !perfil?.id || !perfil.ativo || perfil.troca_senha_pendente) {
+      setCarregandoBreak(false)
+      return
+    }
+    void supabase.from('hierarquia_perfis').select('perfil_id,setor,cargo').eq('perfil_id',perfil.id).maybeSingle().then(({data,error})=>{
+      if(ativo){if(!error&&data)setHierarquiaBreak(data);setCarregandoBreak(false)}
+    })
+    return ()=>{ativo=false}
+  },[perfil?.id,perfil?.ativo,perfil?.troca_senha_pendente,perfil?.papel,pathname])
+  const hBreak = perfil?.ativo && !perfil.troca_senha_pendente && hierarquiaBreak?.perfil_id===perfil.id ? hierarquiaBreak : null
+  const editarBreak = Boolean(hBreak && ['adm_desenvolvedor','diretor','coordenador'].includes(hBreak.cargo))
+  const excluirBreak = Boolean(hBreak && ['adm_desenvolvedor','coordenador'].includes(hBreak.cargo))
+  const acessoBreak = Boolean(editarBreak || (hBreak && ['master','opec'].includes(hBreak.setor??'')))
   const menuContaRef = useRef<HTMLDivElement>(null)
   const botaoPerfilRef = useRef<HTMLButtonElement>(null)
 
@@ -119,6 +140,7 @@ export default function App() {
     { rota: '/painel', texto: 'Visão geral', Icone: LayoutDashboard },
     ...(acessoTarefas ? [{ rota: '/tarefas', texto: 'Gestão de Tarefas', Icone: ClipboardList }] : []),
     ...(acessoPadronizacao ? [{ rota: '/padronizacao', texto: 'Sistema de Padronização', Icone: FileCheck2 }] : []),
+    ...(acessoBreak ? [{ rota: '/montar-grade', texto: 'Montar Grade', Icone: CalendarDays }] : []),
     ...(acessoGrade ? [
       { rota: '/grade', texto: 'Grade da Programação', Icone: LibraryBig },
       ...navegacao.filter(item => !['/painel', '/conteudos'].includes(item.rota)),
@@ -206,6 +228,7 @@ export default function App() {
         <Route path="/painel" element={<Home />} />
         <Route path="/tarefas" element={acessoTarefas ? <GestaoTarefas /> : <Navigate to="/painel" replace />} />
         <Route path="/padronizacao" element={acessoPadronizacao ? <Padronizacao /> : <Navigate to="/painel" replace />} />
+        <Route path="/montar-grade" element={carregandoBreak ? <p className="p-10 text-center text-sm text-white/55">Verificando acesso à montagem de grade...</p> : acessoBreak ? <MontarGrade podeEditar={editarBreak} podeExcluir={excluirBreak} /> : <Navigate to="/painel" replace />} />
         <Route path="/grade" element={acessoGrade ? <Conteudos /> : <Navigate to="/painel" replace />} />
         <Route path="/conteudos" element={acessoGrade ? <Conteudos /> : <Navigate to="/painel" replace />} />
         <Route path="/gravacao" element={acessoGrade ? <Modulo titulo="Gravação" descricao="Controle de novas gravações e demandas." cor="#FF6900" /> : <Navigate to="/painel" replace />} />
