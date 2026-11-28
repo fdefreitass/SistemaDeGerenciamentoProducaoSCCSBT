@@ -7,9 +7,8 @@ import { useLocation } from 'react-router'
 import { useCoresSecoes, corDaSecao, paletaSecoes } from '../lib/coresSecoes'
 import { useCoresIndicadores, indicadores, coresPadrao, type CoresIndicadores, type IndicadorId } from '../lib/coresIndicadores'
 import { useAuth } from '../context/AuthContext'
-import { can } from '../lib/permissoes'
 import { demoMateriais, demoSecoes } from '../data/demo'
-import { modoDemo } from '../lib/supabase'
+import { modoDemo, supabase } from '../lib/supabase'
 import {
   atualizarMaterial, criarMaterial, criarSecao, excluirMaterial, listarDados, renomearSecao, removerSecaoSegura,
 } from '../services/materiais'
@@ -80,8 +79,23 @@ export default function Conteudos() {
   const { perfil } = useAuth()
   const { cores, definirCor } = useCoresSecoes()
   const { cores: coresIndicadores, definirCor: definirCorIndicador } = useCoresIndicadores()
-  const podeEditar = modoDemo || can(perfil?.papel, 'grade.write')
-  const administrador = modoDemo || perfil?.papel === 'admin'
+  const [hierarquiaGrade, setHierarquiaGrade] = useState<{ perfil_id: string; setor: string | null; cargo: string } | null>(null)
+  useEffect(() => {
+    let ativo = true
+    setHierarquiaGrade(null)
+    if (!modoDemo && supabase && perfil?.id && perfil.ativo && !perfil.troca_senha_pendente) {
+      void supabase.from('hierarquia_perfis').select('perfil_id,setor,cargo').eq('perfil_id', perfil.id).maybeSingle().then(({ data, error }) => {
+        if (ativo && !error && data) setHierarquiaGrade(data)
+      })
+    }
+    return () => { ativo = false }
+  }, [perfil?.id, perfil?.ativo, perfil?.troca_senha_pendente, perfil?.papel])
+  const cargoGrade = perfil?.ativo && !perfil.troca_senha_pendente && hierarquiaGrade?.perfil_id === perfil.id ? hierarquiaGrade.cargo : null
+  const liderGrade = cargoGrade === 'adm_desenvolvedor' || cargoGrade === 'diretor' || cargoGrade === 'coordenador'
+  const podeEditar = modoDemo || liderGrade || (cargoGrade === 'colaborador' && hierarquiaGrade?.setor === 'opec')
+  const podeCategorias = podeEditar
+  const podeCores = modoDemo || liderGrade
+  const administrador = modoDemo || cargoGrade === 'adm_desenvolvedor' || cargoGrade === 'coordenador'
   const [secoes, setSecoes] = useState<Secao[]>(modoDemo ? demoSecoes : [])
   const [materiais, setMateriais] = useState<Material[]>(modoDemo ? demoMateriais : [])
   const [abertas, setAbertas] = useState<Record<string, boolean>>({})
@@ -281,13 +295,13 @@ export default function Conteudos() {
       setConfirmacao('')
       setSucesso('Material excluído. O histórico de auditoria foi preservado.')
     } catch {
-      setErro('Não foi possível excluir. É necessário aplicar a migração de exclusão auditável no Supabase e possuir perfil administrador.')
+      setErro('Não foi possível excluir. É necessário aplicar a migração de exclusão auditável no Supabase e possuir autorização de exclusão.')
     } finally { setSalvando(false) }
   }
 
   async function cadastrarSecao(event: FormEvent<HTMLFormElement>) {
     event.preventDefault()
-    if (!administrador || salvando) return
+    if (!podeCategorias || salvando) return
     const nome = novaSecao.trim()
     if (nome.length < 2 || nome.length > 100) {
       setErro('O nome da seção deve ter entre 2 e 100 caracteres.')
@@ -312,7 +326,7 @@ export default function Conteudos() {
 
   async function salvarNomeSecao(event: FormEvent<HTMLFormElement>, secao: Secao) {
     event.preventDefault()
-    if (!administrador || salvando) return
+    if (!podeCategorias || salvando) return
     const nome = nomeSecaoEditando.trim()
     if (nome.length < 2 || nome.length > 100 ||
         secoes.some(s => s.id !== secao.id && s.nome.toLowerCase() === nome.toLowerCase())) {
@@ -333,7 +347,7 @@ export default function Conteudos() {
   }
 
   async function salvarCorSecao(id: string, cor: string) {
-    if (!administrador || salvando) return
+    if (!podeCores || salvando) return
     setErro('')
     setSucesso('')
     setSalvando(true)
@@ -425,7 +439,7 @@ export default function Conteudos() {
   }
 
   async function salvarCorIndicador(id: IndicadorId) {
-    if (!administrador || salvando || !hexValido(coresEmEdicao[id])) return
+    if (!podeCores || salvando || !hexValido(coresEmEdicao[id])) return
     setSalvando(true)
     setErro('')
     try {
@@ -449,7 +463,7 @@ export default function Conteudos() {
             <p className="mt-2 max-w-3xl text-[clamp(13px,.85vw,18px)] leading-relaxed text-white/50">Acompanhe sua programação, encontre pendências e mantenha os conteúdos organizados.</p>
           </div>
           <div className="flex flex-wrap items-center gap-2">
-            {administrador && <button type="button" onClick={() => {
+            {podeCores && <button type="button" onClick={() => {
               setCoresEmEdicao({ ...coresIndicadores })
               setPersonalizandoIndicadores(aberto => !aberto)
             }}
@@ -463,7 +477,7 @@ export default function Conteudos() {
           </div>
         </div>
 
-        {personalizandoIndicadores && administrador && <section aria-label="Personalizar cores dos indicadores"
+        {personalizandoIndicadores && podeCores && <section aria-label="Personalizar cores dos indicadores"
           className="relative z-10 mt-5 rounded-2xl border border-white/10 bg-[#161616] p-4 sm:p-5">
           <div className="mb-4 flex flex-wrap items-center justify-between gap-3">
             <div>
@@ -560,7 +574,7 @@ export default function Conteudos() {
               </select>
             </div>
           </div>
-          {administrador && <form onSubmit={cadastrarSecao} className="mt-3 flex flex-col gap-3 sm:flex-row">
+          {podeCategorias && <form onSubmit={cadastrarSecao} className="mt-3 flex flex-col gap-3 sm:flex-row">
             <input aria-label="Nome da nova seção" required minLength={2} maxLength={100} value={novaSecao}
               onChange={e => setNovaSecao(e.target.value)} placeholder="Nome da nova seção..."
               className="scc-materials-input h-12 min-w-0 flex-1 rounded-xl border border-white/10 bg-[#050505] px-4 text-sm text-white outline-none transition placeholder:text-white/30 focus:border-[#e2fa00]/45" />
@@ -611,14 +625,14 @@ export default function Conteudos() {
                 </span>
                 <ChevronDown size={17} className={'shrink-0 text-white/45 transition-transform ' + (aberta ? 'rotate-180' : '')} />
               </button>
-              {administrador && <button type="button" title="Personalizar seção" aria-label={'Personalizar ' + secao.nome}
+              {podeCategorias && <button type="button" title="Personalizar seção" aria-label={'Personalizar ' + secao.nome}
                 onClick={() => { setSecaoEditando(editandoSecao ? null : secao.id); setNomeSecaoEditando(secao.nome); setCorSecaoEditando(cor.toUpperCase()) }}
                 className="inline-flex shrink-0 items-center gap-2 rounded-xl border border-white/10 bg-white/[0.045] px-3.5 py-2.5 text-xs font-semibold text-white/65 transition hover:border-white/20 hover:bg-white/[0.08] hover:text-white">
                 <Palette size={15} /><span className="hidden sm:inline">Personalizar</span>
               </button>}
             </div>
 
-            {editandoSecao && administrador && <div className="border-b border-white/10 bg-[#1f1f1f] px-5 py-5">
+            {editandoSecao && podeCategorias && <div className="border-b border-white/10 bg-[#1f1f1f] px-5 py-5">
               <form onSubmit={e => void salvarNomeSecao(e, secao)} className="flex flex-wrap items-end gap-3">
                 <div className="min-w-[200px] flex-1">
                   <label htmlFor={'nome-' + secao.id} className={rotulo}>Nome da seção</label>
@@ -628,7 +642,7 @@ export default function Conteudos() {
                 <button disabled={salvando} className="flex items-center gap-2 rounded-xl bg-white px-4 py-3 text-xs font-bold text-black disabled:opacity-40"><Check size={15} /> Salvar nome</button>
                 <button type="button" onClick={() => setSecaoEditando(null)} className="flex items-center gap-2 rounded-xl border border-white/20 px-4 py-3 text-xs text-white/70"><X size={15} /> Fechar</button>
               </form>
-              <div className="mt-6 border-t border-white/10 pt-5">
+              {podeCores && <div className="mt-6 border-t border-white/10 pt-5">
                 <p className="mb-3 text-xs font-semibold text-white/65">Cor da seção</p>
                 <div className="flex flex-wrap items-center gap-2.5">
                   {paletaSecoes.map(tom => <button key={tom} type="button" style={{ backgroundColor: tom }}
@@ -669,8 +683,8 @@ export default function Conteudos() {
                     <Check size={16}/> Aplicar cor
                   </button>
                 </div>
-              </div>
-              <div className="mt-6 flex flex-wrap items-center justify-between gap-4 border-t border-red-400/15 pt-5">
+              </div>}
+              {administrador && <div className="mt-6 flex flex-wrap items-center justify-between gap-4 border-t border-red-400/15 pt-5">
                 <div>
                   <p className="text-sm font-bold text-white/80">Remover seção</p>
                   <p className="mt-1 text-xs text-white/40">Se houver materiais, eles serão transferidos antes da exclusão.</p>
@@ -679,7 +693,7 @@ export default function Conteudos() {
                   className="inline-flex items-center gap-2 rounded-xl border border-red-400/35 px-4 py-3 text-xs font-bold text-red-300 transition hover:border-red-400 hover:bg-red-400/10 disabled:opacity-40">
                   <Trash2 size={15} /> Excluir seção
                 </button>
-              </div>
+              </div>}
             </div>}
 
             {aberta && <div className="overflow-x-auto">
