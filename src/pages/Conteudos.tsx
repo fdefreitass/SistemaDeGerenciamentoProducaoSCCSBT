@@ -3,7 +3,7 @@ import {
   Plus, Search, Palette, Pencil, Check, X, Copy, Trash2,
   ShieldAlert, ChevronDown, ArrowUpRight, FileVideo2,
 } from 'lucide-react'
-import { useLocation } from 'react-router'
+import { useLocation, useNavigate } from 'react-router'
 import { useCoresSecoes, corDaSecao, paletaSecoes } from '../lib/coresSecoes'
 import { useCoresIndicadores, indicadores, coresPadrao, type CoresIndicadores, type IndicadorId } from '../lib/coresIndicadores'
 import { useAuth } from '../context/AuthContext'
@@ -83,8 +83,8 @@ type PedidoGrade = {
   solicitante_id: string; solicitante_nome: string; motivo: string | null;
   estado: 'pendente' | 'aprovada' | 'devolvida'; criado_em: string; parecer: string | null;
 }
-function CentralAprovacao({ meuId, revisarEntrada, revisarExclusao, enviar, aoRevisar, aoReenviar }: {
-  meuId?: string; revisarEntrada: boolean; revisarExclusao: boolean; enviar: boolean;
+function CentralAprovacao({ meuId, revisarEntrada, revisarExclusao, enviar, aoRevisar, aoReenviar, referencia }: {
+  meuId?: string; revisarEntrada: boolean; revisarExclusao: boolean; enviar: boolean; referencia?: string;
   aoRevisar: () => void; aoReenviar: (pedido: PedidoGrade) => void;
 }) {
   const [pedidos, setPedidos] = useState<PedidoGrade[]>([])
@@ -138,6 +138,7 @@ function CentralAprovacao({ meuId, revisarEntrada, revisarExclusao, enviar, aoRe
       setErro(erroAmigavel(e, 'Não foi possível concluir a revisão. Confira os dados e atualize a fila.'))
     } finally { setSalvando(false) }
   }
+  useEffect(()=>{const p=pedidos.find(i=>i.id===referencia);if(p)setHistorico(p.estado!=='pendente')},[referencia,pedidos])
   const visiveis = pedidos.filter(p => historico ? p.estado !== 'pendente' : p.estado === 'pendente')
   function grupo(tipo: PedidoGrade['tipo'], titulo: string) {
     const itens = visiveis.filter(p => p.tipo === tipo)
@@ -146,7 +147,7 @@ function CentralAprovacao({ meuId, revisarEntrada, revisarExclusao, enviar, aoRe
       {!itens.length && <p className="mt-4 text-sm text-white/45">Nenhuma solicitação nesta etapa.</p>}
       {itens.map(p => {
         const podeRevisar = p.estado === 'pendente' && p.solicitante_id !== meuId && (p.tipo === 'entrada' ? revisarEntrada : revisarExclusao)
-        return <article key={p.id} className="mt-4 rounded-xl border border-white/10 bg-[#101010] p-4">
+        return <article key={p.id} className={'mt-4 rounded-xl border bg-[#101010] p-4 '+(referencia===p.id?'border-[#e2fa00]/65 ring-1 ring-[#e2fa00]/25':'border-white/10')}>
           <div className="flex flex-wrap items-start justify-between gap-3">
             <div className="min-w-0"><p className="text-xs font-semibold text-white/45">{p.dados.secao_nome ?? 'Seção'} · {p.dados.codigo ?? 'Sem código'} · {p.dados.duracao_segundos ?? '—'}s</p>
             <h3 className="mt-2 break-words text-base font-bold">{p.dados.titulo}</h3>
@@ -216,6 +217,7 @@ function vencidoGrade(m: Material, hoje: string) {
 }
 export default function Conteudos() {
   const { search } = useLocation()
+  const navegar=useNavigate()
   const { perfil } = useAuth()
   const { cores, definirCor } = useCoresSecoes()
   const { cores: coresIndicadores, definirCor: definirCorIndicador } = useCoresIndicadores()
@@ -248,7 +250,9 @@ export default function Conteudos() {
     window.addEventListener('focus', atualizarHoje)
     return () => { window.clearInterval(timer); window.removeEventListener('focus', atualizarHoje) }
   }, [])
-  const [abaGrade, setAbaGrade] = useState<'grade'|'gerenciamento'>('grade')
+  const [abaGrade, setAbaGrade] = useState<'grade'|'gerenciamento'>(()=>new URLSearchParams(search).get('aba')==='gerenciamento'?'gerenciamento':'grade')
+  const alvoNotificacao=new URLSearchParams(search).get('material')
+  const referenciaNotificacao=new URLSearchParams(search).get('referencia')??undefined
   const [motivoExclusao, setMotivoExclusao] = useState('')
   const [confirmouRevisao, setConfirmouRevisao] = useState(false)
   const [revisaoGrade, setRevisaoGrade] = useState(0)
@@ -278,6 +282,7 @@ export default function Conteudos() {
 
   useEffect(() => {
     const params = new URLSearchParams(search)
+    setAbaGrade(params.get('aba')==='gerenciamento'?'gerenciamento':'grade')
     setBusca(params.get('busca') ?? '')
     setFiltroProducao(filtroProducaoInicial(params))
     setFiltroGrade(filtroGradeInicial(params))
@@ -309,6 +314,7 @@ export default function Conteudos() {
     return () => window.removeEventListener('keydown', aoTeclar)
   }, [dialogo, exclusao, exclusaoSecao, salvando])
 
+  useEffect(()=>{if(!alvoNotificacao)return;const m=materiais.find(i=>i.id===alvoNotificacao);if(m)setAbertas(v=>({...v,[m.secao_id]:true}))},[alvoNotificacao,materiais])
   const mudar = <K extends keyof Formulario,>(chave: K, valor: Formulario[K]) => {
     setFormulario(atual => ({ ...atual, [chave]: valor }))
   }
@@ -596,7 +602,7 @@ export default function Conteudos() {
     const secao = secoes.find(s => s.id === m.secao_id)
     const texto = ((m.codigo ?? '') + ' ' + m.titulo + ' ' + (secao?.nome ?? '')).toLocaleLowerCase('pt-BR')
     const achou = texto.includes(busca.trim().toLocaleLowerCase('pt-BR'))
-    return achou && (filtroProducao === 'todos' || m.status_producao === filtroProducao) &&
+    return (!alvoNotificacao || m.id===alvoNotificacao) && achou && (filtroProducao === 'todos' || m.status_producao === filtroProducao) &&
       (filtroGrade === 'todas' || m.status_grade === filtroGrade)
   })
   const secoesVisiveis = secoes.filter(secao =>
@@ -640,7 +646,7 @@ export default function Conteudos() {
       </nav>}
       {abaGrade==='gerenciamento' && acessoGerenciamento ? <>
         {sucesso && <p role="status" className="mb-4 rounded-xl bg-emerald-400/10 p-3 text-sm text-emerald-200">{sucesso}</p>}
-        <CentralAprovacao meuId={perfil?.id} revisarEntrada={podeRevisarEntrada} revisarExclusao={podeRevisarExclusao} enviar={podeEnviar}
+        <CentralAprovacao referencia={referenciaNotificacao} meuId={perfil?.id} revisarEntrada={podeRevisarEntrada} revisarExclusao={podeRevisarExclusao} enviar={podeEnviar}
           aoRevisar={()=>setRevisaoGrade(n=>n+1)} aoReenviar={pedido=>{
             setFormulario({...formularioInicial(pedido.dados.secao_id),codigo:pedido.dados.codigo??'',titulo:pedido.dados.titulo,duracao_segundos:String(pedido.dados.duracao_segundos??''),link_externo:pedido.dados.link_externo??'',observacoes:pedido.dados.observacoes??'',vigencia_inicio:pedido.dados.vigencia_inicio??'',vigencia_fim:pedido.dados.vigencia_fim??''})
             setConfirmouRevisao(false); setErro(''); setSucesso(''); setDialogo({modo:'novo'})
@@ -750,7 +756,7 @@ export default function Conteudos() {
               <h2 className="text-base font-bold text-white/90">Encontre o que precisa</h2>
               <p className="mt-1 text-xs text-white/40">Busque pelo código, título ou nome da seção.</p>
             </div>
-            {(busca || filtroProducao !== 'todos' || filtroGrade !== 'todas') && <button type="button" onClick={() => { setBusca(''); setFiltroProducao('todos'); setFiltroGrade('todas') }}
+            {(alvoNotificacao || busca || filtroProducao !== 'todos' || filtroGrade !== 'todas') && <button type="button" onClick={() => { setBusca(''); setFiltroProducao('todos'); setFiltroGrade('todas'); if(alvoNotificacao) navegar('/grade') }}
               className="rounded-lg border border-white/10 px-3 py-2 text-xs font-semibold text-white/60 transition hover:bg-white/5 hover:text-white">
               Limpar filtros
             </button>}
