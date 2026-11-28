@@ -8,6 +8,7 @@ import { useLocation, useNavigate } from 'react-router'
 import { useCoresSecoes, corDaSecao, paletaSecoes } from '../lib/coresSecoes'
 import { useConfigGrade, opcoesStatus, type StatusConfig, type IndicadorConfig } from '../lib/configGrade'
 import PersonalizarGrade from '../components/PersonalizarGrade'
+import OrdenarMateriais from '../components/OrdenarMateriais'
 import { useAuth } from '../context/AuthContext'
 import CampoData from '../components/CampoData'
 import EnvioMaterialModal, { type EstadoEnvioMaterial } from '../components/EnvioMaterialModal'
@@ -333,6 +334,32 @@ export default function Conteudos() {
   const [revisaoGrade, setRevisaoGrade] = useState(0)
   const [secoes, setSecoes] = useState<Secao[]>(modoDemo ? demoSecoes : [])
   const [materiais, setMateriais] = useState<Material[]>(modoDemo ? demoMateriais : [])
+  const [ordensMateriais,setOrdensMateriais]=useState<Record<string,string[]>>({})
+  const [ordenandoSecao,setOrdenandoSecao]=useState<string|null>(null)
+  const [ordensProntas,setOrdensProntas]=useState(false)
+  const [erroOrdens,setErroOrdens]=useState('')
+  useEffect(()=>{
+    if(modoDemo||!supabase||!perfil?.id)return
+    let ativo=true
+    const db=supabase
+    const carregar=async()=>{
+      const {data,error}=await db.from('ordem_materiais_secao').select('secao_id,material_ids')
+      if(!ativo)return
+      if(error){setErroOrdens('Não foi possível carregar a ordem personalizada.');return}
+      setOrdensMateriais(Object.fromEntries((data??[]).map(r=>[r.secao_id,r.material_ids as string[]])))
+      setOrdensProntas(true);setErroOrdens('')
+    }
+    const atualizar=()=>{void carregar().catch(()=>{if(ativo)setErroOrdens('Não foi possível carregar a ordem personalizada.')})}
+    atualizar()
+    const canal=db.channel('ordem-materiais-'+crypto.randomUUID()).on('postgres_changes',{event:'*',schema:'public',table:'ordem_materiais_secao'},atualizar).subscribe()
+    const timer=window.setInterval(atualizar,30000)
+    window.addEventListener('focus',atualizar)
+    return()=>{ativo=false;window.clearInterval(timer);window.removeEventListener('focus',atualizar);void db.removeChannel(canal)}
+  },[perfil?.id])
+  function ordenarLista(secaoId:string,lista:Material[]){
+    const pos=new Map((ordensMateriais[secaoId]??[]).map((id,i)=>[id,i]))
+    return [...lista].sort((a,b)=>(pos.get(a.id)??Infinity)-(pos.get(b.id)??Infinity)||(a.codigo??'').localeCompare(b.codigo??'','pt-BR',{numeric:true})||a.titulo.localeCompare(b.titulo,'pt-BR')||a.id.localeCompare(b.id))
+  }
   const [abertas, setAbertas] = useState<Record<string, boolean>>({})
   const [busca, setBusca] = useState(() => new URLSearchParams(search).get('busca') ?? '')
   const [filtroProducao, setFiltroProducao] = useState<FiltroProducao>(() => filtroProducaoInicial(new URLSearchParams(search)))
@@ -919,11 +946,12 @@ export default function Conteudos() {
               className="rounded-lg border border-white/10 bg-white/[0.035] px-3.5 py-2.5 text-xs font-semibold text-white/60 transition hover:border-white/20 hover:text-white">Recolher todas</button>
           </div>}
         </div>
+        {erroOrdens&&<p role="alert" className="mb-3 text-xs text-amber-300">{erroOrdens}</p>}
         {carregando && <p className="py-8 text-sm text-white/60">Carregando materiais...</p>}
         <div className="space-y-4">
         {secoesVisiveis.map(secao => {
-          const itens = filtrados.filter(m => m.secao_id === secao.id)
-            .sort((a, b) => (a.codigo ?? '').localeCompare(b.codigo ?? '', 'pt-BR', { numeric: true }))
+          const itens = ordenarLista(secao.id,filtrados.filter(m=>m.secao_id===secao.id))
+          const todosSecao=ordenarLista(secao.id,materiais.filter(m=>m.secao_id===secao.id))
           const aberta = abertas[secao.id] !== false
           const cor = corDaSecao(cores, secao.id, Math.max(0, secoes.findIndex(s => s.id === secao.id)))
           const editandoSecao = secaoEditando === secao.id
@@ -941,6 +969,7 @@ export default function Conteudos() {
                 </span>
                 <ChevronDown size={17} className={'shrink-0 text-white/45 transition-transform ' + (aberta ? 'rotate-180' : '')} />
               </button>
+              {podePersonalizar&&ordensProntas&&todosSecao.length>0&&<button type="button" title="Reorganizar materiais" aria-label={'Reorganizar materiais de '+secao.nome} onClick={()=>{setOrdenandoSecao(v=>v===secao.id?null:secao.id);setAbertas(v=>({...v,[secao.id]:true}))}} className={'inline-flex shrink-0 items-center gap-2 rounded-xl border px-3.5 py-2.5 text-xs font-semibold transition '+(ordenandoSecao===secao.id?'border-[#e2fa00]/50 text-[#e2fa00]':'border-white/10 bg-white/[0.045] text-white/65 hover:text-white')}><span aria-hidden="true">↕</span><span>Reorganizar</span></button>}
               {podeCategorias && <button type="button" title="Personalizar seção" aria-label={'Personalizar ' + secao.nome}
                 onClick={() => { setSecaoEditando(editandoSecao ? null : secao.id); setNomeSecaoEditando(secao.nome); setCorSecaoEditando(cor.toUpperCase()) }}
                 className="inline-flex shrink-0 items-center gap-2 rounded-xl border border-white/10 bg-white/[0.045] px-3.5 py-2.5 text-xs font-semibold text-white/65 transition hover:border-white/20 hover:bg-white/[0.08] hover:text-white">
@@ -1012,6 +1041,7 @@ export default function Conteudos() {
               </div>}
             </div>}
 
+            {ordenandoSecao===secao.id&&podePersonalizar&&<OrdenarMateriais key={secao.id} secaoId={secao.id} itens={todosSecao} fechar={()=>setOrdenandoSecao(null)} aoSalvar={ids=>{setOrdensMateriais(v=>{const nova={...v};if(ids===null)delete nova[secao.id];else nova[secao.id]=ids;return nova});setOrdenandoSecao(null);setSucesso('Ordem dos materiais salva para toda a equipe.')}}/>}
             {aberta && <div className="overflow-x-auto">
               <table className="scc-material-table min-w-[1120px] w-full table-fixed border-collapse text-left" aria-label={'Materiais da seção ' + secao.nome}>
                 <colgroup>
