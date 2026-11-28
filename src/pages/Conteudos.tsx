@@ -9,6 +9,7 @@ import { useCoresSecoes, corDaSecao, paletaSecoes } from '../lib/coresSecoes'
 import { useCoresIndicadores, indicadores, coresPadrao, type CoresIndicadores, type IndicadorId } from '../lib/coresIndicadores'
 import { useAuth } from '../context/AuthContext'
 import CampoData from '../components/CampoData'
+import GerenciarCatalogoMaterial from '../components/GerenciarCatalogoMaterial'
 import { dataLocal, normalizeName, nomeMaterial } from '../lib/nomeMaterial'
 import { uploadDrive, type UploadDriveResultado } from '../services/uploadDrive'
 import { demoMateriais, demoSecoes } from '../data/demo'
@@ -332,6 +333,10 @@ export default function Conteudos() {
   const [enviandoVideo,setEnviandoVideo]=useState(false)
   const [chaveVideo,setChaveVideo]=useState(0)
   useEffect(()=>{setVideoMaterial(null);setUploadConcluido(null);setProgressoVideo(0);setEnviandoVideo(false);setChaveVideo(n=>n+1)},[dialogo])
+  const [gerenciarCatalogo,setGerenciarCatalogo]=useState<'tipo'|'destino'|null>(null)
+  const [revisaoCatalogo,setRevisaoCatalogo]=useState(0)
+  const [catalogoOcupado,setCatalogoOcupado]=useState(false)
+  useEffect(()=>{setGerenciarCatalogo(null);setCatalogoOcupado(false)},[dialogo])
   const [tiposNome,setTiposNome]=useState<{codigo:string;nome:string}[]>([])
   const [destinosNome,setDestinosNome]=useState<{id:string;tipo:string;nome:string;drive_folder_id:string|null}[]>([])
   const [tipoNome,setTipoNome]=useState('CH')
@@ -341,7 +346,7 @@ export default function Conteudos() {
   const [catalogoNomeErro,setCatalogoNomeErro]=useState('')
   const [catalogoNomeCarregando,setCatalogoNomeCarregando]=useState(false)
   const usarPadrao=dialogo?.modo==='novo'&&!modoDemo
-  const destinoPadrao=destinosNome.find(d=>d.id===destinoNome&&d.tipo===tipoNome)
+  const destinoPadrao=tiposNome.some(t=>t.codigo===tipoNome)?destinosNome.find(d=>d.id===destinoNome&&d.tipo===tipoNome):undefined
   const tituloPadrao=destinoPadrao?nomeMaterial(tipoNome,destinoPadrao.nome,complementoNome,formulario.duracao_segundos,dataNome):''
   useEffect(()=>{
     if(!usarPadrao||!supabase)return
@@ -353,7 +358,7 @@ export default function Conteudos() {
       setTiposNome(t.data??[]);setDestinosNome(d.data??[])
     }).catch(()=>{if(ativo)setCatalogoNomeErro('Não foi possível consultar a padronização.')}).finally(()=>{if(ativo)setCatalogoNomeCarregando(false)})
     return()=>{ativo=false}
-  },[usarPadrao])
+  },[usarPadrao,revisaoCatalogo])
   const [exclusao, setExclusao] = useState<Exclusao | null>(null)
   const [confirmacao, setConfirmacao] = useState('')
   const [carregando, setCarregando] = useState(!modoDemo)
@@ -439,7 +444,7 @@ export default function Conteudos() {
 
   async function salvarFormulario(event: FormEvent<HTMLFormElement>) {
     event.preventDefault()
-    if (!dialogo || salvando || (!podeEditar && !(podeEnviar && dialogo.modo === 'novo'))) return
+    if (!dialogo || salvando || catalogoOcupado || (!podeEditar && !(podeEnviar && dialogo.modo === 'novo'))) return
     const entrada = formulario
     const codigo = podeCodigo ? entrada.codigo.trim() || null : dialogo.modo==='editar' ? dialogo.original?.codigo??null : null
     const titulo = usarPadrao ? tituloPadrao : entrada.titulo.trim()
@@ -1085,7 +1090,7 @@ export default function Conteudos() {
               <h2 id="titulo-formulario" className="text-lg font-extrabold leading-tight sm:text-2xl">{dialogo.modo === 'novo' ? (podeEnviar ? 'Enviar material para aprovação' : 'Novo material') : dialogo.modo === 'editar' ? 'Editar material' : 'Duplicar material'}</h2>
               {dialogo.modo === 'duplicar' && <p className="mt-2 text-xs leading-5 text-white/55">Os dados foram copiados. Escolha um código exclusivo. A nova cópia começa aguardando entrada e gravação.</p>}
             </div>
-            <button type="button" aria-label="Fechar formulário" disabled={salvando} onClick={() => { setDialogo(null); setErro('') }} className="rounded-lg border border-white/15 p-2 text-white/60 hover:text-white"><X size={20} /></button>
+            <button type="button" aria-label="Fechar formulário" disabled={salvando||catalogoOcupado} onClick={() => { setDialogo(null); setErro('') }} className="rounded-lg border border-white/15 p-2 text-white/60 hover:text-white"><X size={20} /></button>
           </div>
           <form onSubmit={e => void salvarFormulario(e)} className="flex min-h-0 flex-1 flex-col">
             <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain px-4 py-4 sm:px-7 sm:py-5" style={{scrollbarGutter:"stable"}}>
@@ -1102,12 +1107,12 @@ export default function Conteudos() {
             <div className="sm:col-span-2">{usarPadrao?<div className="rounded-xl border border-white/10 bg-black/20 p-4">
                 <h3 className="mb-3 text-sm font-bold">Identificação do material</h3>
                 <div className="grid gap-4 sm:grid-cols-2">
-                  <div><label htmlFor="nome-tipo" className={rotulo}>Tipo de material</label><select id="nome-tipo" required value={tipoNome} disabled={catalogoNomeCarregando||!!uploadConcluido} onChange={e=>{setTipoNome(e.target.value);setDestinoNome('')}} className={campo}><option value="">Selecione um tipo</option>{tiposNome.map(t=><option key={t.codigo} value={t.codigo}>{t.codigo} — {t.nome}</option>)}</select></div>
+                  <div className="min-w-0"><div className="flex flex-wrap items-start justify-between gap-x-2"><label htmlFor="nome-tipo" className={rotulo}>Tipo de material</label>{administrador&&!uploadConcluido&&<button type="button" disabled={catalogoOcupado} onClick={()=>setGerenciarCatalogo(v=>v==="tipo"?null:"tipo")} className="text-xs font-bold text-blue-400 hover:text-blue-300 disabled:opacity-40">{gerenciarCatalogo==="tipo"?"Fechar gerenciamento":"Gerenciar tipos"}</button>}</div><select id="nome-tipo" required value={tipoNome} disabled={catalogoNomeCarregando||!!uploadConcluido||catalogoOcupado} onChange={e=>{setTipoNome(e.target.value);setDestinoNome('');setGerenciarCatalogo(null)}} className={campo}><option value="">Selecione um tipo</option>{tiposNome.map(t=><option key={t.codigo} value={t.codigo}>{t.codigo} — {t.nome}</option>)}</select>{administrador&&gerenciarCatalogo==="tipo"&&!uploadConcluido&&<GerenciarCatalogoMaterial modo="tipo" tipo="" aoOcupar={setCatalogoOcupado} aoAlterar={()=>setRevisaoCatalogo(n=>n+1)} aoSelecionar={id=>{setTipoNome(id);setDestinoNome("")}}/>}</div>
                   <div><label htmlFor="nome-complemento" className={rotulo}>Complemento (opcional)</label><input id="nome-complemento" disabled={!!uploadConcluido} value={complementoNome} maxLength={80} onChange={e=>setComplementoNome(e.target.value.toUpperCase())} placeholder="EX.: INSTITUCIONAL" className={campo}/></div>
-                  <div className="sm:col-span-2"><label htmlFor="nome-destino" className={rotulo}>{tipoNome==='CALHAU'?'Série do calhau':'Programa ou produto'}</label><select id="nome-destino" required value={destinoNome} disabled={catalogoNomeCarregando||!!uploadConcluido} onChange={e=>{const id=e.target.value;setDestinoNome(id);const d=destinosNome.find(x=>x.id===id);const sec=d&&secoes.find(x=>normalizeName(x.nome)===normalizeName(d.nome));if(sec)mudar('secao_id',sec.id)}} className={campo}><option value="">Selecione um destino</option>{destinosNome.filter(d=>d.tipo===tipoNome).map(d=><option key={d.id} value={d.id}>{d.nome}</option>)}</select></div>
+                  <div className="sm:col-span-2 min-w-0"><div className="flex flex-wrap items-start justify-between gap-x-2"><label htmlFor="nome-destino" className={rotulo}>{tipoNome==='CALHAU'?'Série do calhau':'Programa ou produto'}</label>{administrador&&tiposNome.some(t=>t.codigo===tipoNome)&&!uploadConcluido&&<button type="button" disabled={catalogoOcupado} onClick={()=>setGerenciarCatalogo(v=>v==="destino"?null:"destino")} className="text-xs font-bold text-blue-400 hover:text-blue-300 disabled:opacity-40">{gerenciarCatalogo==="destino"?"Fechar gerenciamento":"Gerenciar destinos"}</button>}</div><select id="nome-destino" required value={destinoNome} disabled={catalogoNomeCarregando||!!uploadConcluido||catalogoOcupado} onChange={e=>{const id=e.target.value;setDestinoNome(id);const d=destinosNome.find(x=>x.id===id);const sec=d&&secoes.find(x=>normalizeName(x.nome)===normalizeName(d.nome));if(sec)mudar('secao_id',sec.id)}} className={campo}><option value="">Selecione um destino</option>{destinosNome.filter(d=>d.tipo===tipoNome).map(d=><option key={d.id} value={d.id}>{d.nome}</option>)}</select>{administrador&&gerenciarCatalogo==="destino"&&tiposNome.some(t=>t.codigo===tipoNome)&&!uploadConcluido&&<GerenciarCatalogoMaterial modo="destino" tipo={tipoNome} aoOcupar={setCatalogoOcupado} aoAlterar={()=>setRevisaoCatalogo(n=>n+1)} aoSelecionar={setDestinoNome}/>}</div>
                 </div>
                 {catalogoNomeErro&&<p role="alert" className="mt-3 text-xs text-red-300">{catalogoNomeErro}</p>}
-                {!catalogoNomeCarregando&&!catalogoNomeErro&&tipoNome&&!destinosNome.some(d=>d.tipo===tipoNome)&&<p className="mt-3 text-xs text-amber-300">Nenhum destino ativo neste tipo. Cadastre-o no Sistema de Padronização.</p>}
+                {!catalogoNomeCarregando&&!catalogoNomeErro&&tipoNome&&!destinosNome.some(d=>d.tipo===tipoNome)&&<p className="mt-3 text-xs text-amber-300">Nenhum destino ativo neste tipo. Solicite o cadastro à coordenação ou utilize Gerenciar destinos.</p>}
                 <p className="mt-4 text-xs font-semibold text-white/55">Prévia do nome padronizado</p><div className="mt-2 break-all rounded-lg bg-[#050505] p-3 font-mono text-xs font-bold text-[#e2fa00]">{tituloPadrao?tituloPadrao+'.mp4':'Preencha os campos para gerar o nome'}</div>
               </div>:<><label htmlFor="material-titulo" className={rotulo}>Título</label>
               <input id="material-titulo" className={campo} required minLength={2} maxLength={180} value={formulario.titulo} onChange={e => mudar('titulo', e.target.value)} /></>}
@@ -1148,7 +1153,7 @@ export default function Conteudos() {
                 <input key={chaveVideo} type="file" accept=".mp4,video/mp4" aria-label="Selecionar vídeo MP4 original" className="mt-3 block w-full text-xs text-white/60 file:mr-3 file:rounded-lg file:border-0 file:bg-blue-600 file:px-3 file:py-2 file:font-bold file:text-white" onChange={e=>{const f=e.target.files?.[0];if(!f)return;if(!f.name.toLowerCase().endsWith('.mp4')||f.size<=0){setErro('Selecione um vídeo MP4 válido.');e.target.value='';return}setVideoMaterial(f);setProgressoVideo(0);setDataNome(dataLocal());setErro('');mudar('link_externo','')}}/>
               </label>}
               {videoMaterial&&!uploadConcluido&&!salvando&&<button type="button" onClick={()=>{setVideoMaterial(null);setChaveVideo(n=>n+1);setProgressoVideo(0)}} className="mt-2 text-xs font-semibold text-white/55 hover:text-white">Remover arquivo</button>}
-              {destinoPadrao&&!destinoPadrao.drive_folder_id&&<p className="mt-3 text-xs text-amber-300">Este destino ainda não possui pasta vinculada. Vincule no Sistema de Padronização ou use um link existente.</p>}
+              {destinoPadrao&&!destinoPadrao.drive_folder_id&&<p className="mt-3 text-xs text-amber-300">Este destino ainda não possui pasta vinculada. Vincule em Gerenciar destinos ou use um link existente.</p>}
               {uploadConcluido&&<div className="mt-3 rounded-lg bg-emerald-500/10 p-3 text-xs text-emerald-300"><Check size={15} className="mr-1 inline"/> Vídeo enviado ao Drive. <a href={uploadConcluido.url} target="_blank" rel="noopener noreferrer" className="underline">Abrir arquivo</a><p className="mt-1 break-all">{uploadConcluido.nome}</p><p className="mt-1">Se o cadastro falhar, tente novamente sem reenviar o vídeo.</p></div>}
               {!videoMaterial&&<p className="mt-2 text-xs text-white/40">Se o vídeo já estiver no Drive, basta informar seu link no campo acima.</p>}
             </div>}
@@ -1158,8 +1163,8 @@ export default function Conteudos() {
               {enviandoVideo&&<div role="status" className="mb-3"><div className="mb-1 flex justify-between text-xs text-white/70"><span>Enviando vídeo ao Google Drive…</span><span>{progressoVideo}%</span></div><progress value={progressoVideo} max={100} className="block h-2 w-full accent-[#e2fa00]"/></div>}
               {erro && <p role="alert" className="mb-2 max-h-20 overflow-y-auto rounded-lg border border-red-500/30 bg-red-500/10 p-2 text-xs text-red-200">{erro}</p>}
               <div className="flex flex-wrap justify-end gap-2 sm:gap-3">
-              <button type="button" disabled={salvando} onClick={() => { setDialogo(null); setErro('') }} className="flex-1 rounded-xl border border-white/15 px-3 py-3 text-sm font-bold text-white/70 sm:flex-none sm:px-5">Cancelar</button>
-              <button type="submit" disabled={salvando} className="inline-flex flex-1 items-center justify-center gap-2 rounded-xl bg-[#e2fa00] px-3 py-3 text-sm font-extrabold text-black disabled:opacity-50 sm:flex-none sm:px-6">
+              <button type="button" disabled={salvando||catalogoOcupado} onClick={() => { setDialogo(null); setErro('') }} className="flex-1 rounded-xl border border-white/15 px-3 py-3 text-sm font-bold text-white/70 sm:flex-none sm:px-5">Cancelar</button>
+              <button type="submit" disabled={salvando||catalogoOcupado||catalogoNomeCarregando} className="inline-flex flex-1 items-center justify-center gap-2 rounded-xl bg-[#e2fa00] px-3 py-3 text-sm font-extrabold text-black disabled:opacity-50 sm:flex-none sm:px-6">
                 <Check size={16} /> {enviandoVideo ? 'Enviando '+progressoVideo+'%' : salvando ? 'Salvando...' : dialogo.modo === 'editar' ? 'Salvar alterações' : dialogo.modo === 'duplicar' ? 'Criar cópia' : podeEnviar ? 'Enviar para aprovação' : 'Cadastrar material'}
               </button>
               </div>
