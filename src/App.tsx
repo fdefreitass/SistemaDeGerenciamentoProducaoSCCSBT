@@ -19,6 +19,7 @@ import GestaoTarefas from './pages/GestaoTarefas'
 import Padronizacao from './pages/Padronizacao'
 import MontarGrade from './pages/MontarGrade'
 import CentralNotificacoes from './components/CentralNotificacoes'
+import { PaginaErro, AvisoSemConexao, useConexao } from './components/PaginaErro'
 
 const navegacao = [
   { rota: '/painel', texto: 'Visão geral', Icone: LayoutDashboard },
@@ -45,6 +46,7 @@ const titulos: Record<string, string> = {
 export default function App() {
   const { carregando, email, perfil, erro, sair } = useAuth()
   const { pathname } = useLocation()
+  const online=useConexao()
   const [menuAberto, setMenuAberto] = useState(false)
   const [hierarquiaBreak, setHierarquiaBreak] = useState<{perfil_id:string;setor:string|null;cargo:string}|null>(null)
   const [carregandoBreak,setCarregandoBreak] = useState(true)
@@ -95,33 +97,30 @@ export default function App() {
     }
   }, [menuAberto])
 
+  // A manutenção é opcional e desativada por padrão.
+  if (import.meta.env.VITE_MAINTENANCE_MODE === 'true' || pathname === '/manutencao') return <PaginaErro tipo="503" />
+
   // Ativação por e-mail conserva a validação interna do Supabase Auth.
   if (pathname === '/definir-senha') return <DefinirSenha />
 
   // Página institucional pública, separada do painel operacional.
   if (pathname === '/') return <BoasVindas />
 
+  const rotaConhecida=Object.hasOwn(titulos,pathname.toLowerCase().replace(/\/+$/,'')) || ['/login','/primeiro-acesso'].includes(pathname.toLowerCase().replace(/\/+$/,''))
+  if (!rotaConhecida) return <PaginaErro tipo="404" />
+
   if (!modoDemo) {
-    if (!supabase) return (
-      <main className="flex min-h-screen items-center justify-center bg-[#050505] p-8 text-red-300">
-        Configuração incompleta. Verifique as variáveis VITE_SUPABASE_*.
-      </main>
-    )
+    if (!supabase) return <PaginaErro tipo="500" descricao="Não foi possível inicializar o sistema. Tente novamente ou informe a equipe responsável." />
+    if (!online && !perfil?.ativo) return <PaginaErro tipo="offline" />
     if (carregando) return (
       <main className="flex min-h-screen items-center justify-center bg-[#050505] text-white/65">
         Validando seu acesso…
       </main>
     )
+    if (erro && !email) return <PaginaErro tipo={!online?'offline':'500'} descricao="Não foi possível validar a sessão. Tente novamente." />
     if (!email) return pathname === '/login' ? <Login /> : <Navigate to="/login" replace />
-    if (erro || !perfil?.ativo) return (
-      <main className="flex min-h-screen items-center justify-center bg-[#050505] p-6 text-white">
-        <section className="w-full max-w-md rounded-3xl border border-white/10 bg-[#1f1f1f] p-8">
-          <h1 className="text-2xl font-bold">Acesso não autorizado</h1>
-          <p className="mt-4 text-sm leading-6 text-white/55">A conta não possui perfil ativo ou não foi possível verificar sua autorização.</p>
-          <button onClick={() => void sair()} className="mt-7 rounded-xl bg-white px-5 py-3 text-sm font-bold text-black">Sair</button>
-        </section>
-      </main>
-    )
+    if (erro) return <PaginaErro tipo={!online?'offline':'500'} descricao="Não foi possível validar seu acesso. Tente novamente." aoSair={()=>void sair()} />
+    if (!perfil?.ativo) return <PaginaErro tipo="403" aoSair={()=>void sair()} />
     // A troca de senha continua obrigatória antes de acessar os módulos.
     if (perfil.troca_senha_pendente !== false) {
       return pathname === '/primeiro-acesso'
@@ -225,20 +224,21 @@ export default function App() {
         </div>
       </header>
 
+      {!online && <AvisoSemConexao />}
       <div className="scc-app-content relative z-10">
       <Routes>
         <Route path="/painel" element={<Home />} />
-        <Route path="/tarefas" element={acessoTarefas ? <GestaoTarefas /> : <Navigate to="/painel" replace />} />
-        <Route path="/padronizacao" element={acessoPadronizacao ? <Padronizacao /> : <Navigate to="/painel" replace />} />
-        <Route path="/montar-grade" element={carregandoBreak ? <p className="p-10 text-center text-sm text-white/55">Verificando acesso à montagem de grade...</p> : acessoBreak ? <MontarGrade podeEditar={editarBreak} podeExcluir={excluirBreak} /> : <Navigate to="/painel" replace />} />
-        <Route path="/grade" element={acessoGrade ? <Conteudos /> : <Navigate to="/painel" replace />} />
-        <Route path="/conteudos" element={acessoGrade ? <Conteudos /> : <Navigate to="/painel" replace />} />
-        <Route path="/gravacao" element={acessoGrade ? <Modulo titulo="Gravação" descricao="Controle de novas gravações e demandas." cor="#FF6900" /> : <Navigate to="/painel" replace />} />
-        <Route path="/atualizacao" element={acessoGrade ? <Modulo titulo="Atualização" descricao="Materiais que precisam ser atualizados." cor="#B900E5" /> : <Navigate to="/painel" replace />} />
-        <Route path="/remocao" element={acessoGrade ? <Modulo titulo="Remoção" descricao="Controle de materiais que devem sair da grade." cor="#E90058" /> : <Navigate to="/painel" replace />} />
-        <Route path="/administracao" element={<Administracao />} />
+        <Route path="/tarefas" element={acessoTarefas ? <GestaoTarefas /> : <PaginaErro tipo="403" interno />} />
+        <Route path="/padronizacao" element={acessoPadronizacao ? <Padronizacao /> : <PaginaErro tipo="403" interno />} />
+        <Route path="/montar-grade" element={carregandoBreak ? <p className="p-10 text-center text-sm text-white/55">Verificando acesso à montagem de grade...</p> : acessoBreak ? <MontarGrade podeEditar={editarBreak} podeExcluir={excluirBreak} /> : <PaginaErro tipo="403" interno />} />
+        <Route path="/grade" element={acessoGrade ? <Conteudos /> : <PaginaErro tipo="403" interno />} />
+        <Route path="/conteudos" element={acessoGrade ? <Conteudos /> : <PaginaErro tipo="403" interno />} />
+        <Route path="/gravacao" element={acessoGrade ? <Modulo titulo="Gravação" descricao="Controle de novas gravações e demandas." cor="#FF6900" /> : <PaginaErro tipo="403" interno />} />
+        <Route path="/atualizacao" element={acessoGrade ? <Modulo titulo="Atualização" descricao="Materiais que precisam ser atualizados." cor="#B900E5" /> : <PaginaErro tipo="403" interno />} />
+        <Route path="/remocao" element={acessoGrade ? <Modulo titulo="Remoção" descricao="Controle de materiais que devem sair da grade." cor="#E90058" /> : <PaginaErro tipo="403" interno />} />
+        <Route path="/administracao" element={administrador ? <Administracao /> : <PaginaErro tipo="403" interno />} />
         <Route path="/perfil" element={<MeuPerfil />} />
-        <Route path="*" element={<Navigate to="/painel" replace />} />
+        <Route path="*" element={<PaginaErro tipo="404" interno />} />
       </Routes>
       </div>
     </div>
