@@ -259,6 +259,32 @@ function AtribuirMaterial({material,fechar,aoSalvar}:{material:Material;fechar:(
   }
   return <div className="fixed inset-0 z-[80] flex items-center justify-center bg-black/85 p-4 backdrop-blur-sm"><section role="dialog" aria-modal="true" aria-label="Atribuir material" className="w-full max-w-md rounded-2xl border border-white/15 bg-[#1f1f1f] p-6"><div className="flex items-center justify-between gap-2"><h2 className="text-xl font-bold">Atribuir material</h2><button type="button" disabled={salvando} onClick={fechar} aria-label="Fechar"><X size={20}/></button></div><p className="mt-3 break-words text-sm text-white/60">{material.codigo??'—'} · {material.titulo}</p><form onSubmit={e=>void salvar(e)} className="mt-5 space-y-4"><label className="block text-xs text-white/65">Responsável da Produção<select value={selecionado} disabled={carregando||salvando} onChange={e=>setSelecionado(e.target.value)} className={campo+' mt-2'}><option value="">Sem responsável</option>{atual&&!pessoas.some(p=>p.id===atual)&&<option value={atual}>Responsável anterior (indisponível)</option>}{pessoas.map(p=><option key={p.id} value={p.id}>{p.nome}</option>)}</select></label><p className="text-xs text-white/50">Ao atribuir, o colaborador recebe uma notificação individual com acesso ao material.</p>{erro&&<p role="alert" className="text-xs text-red-300">{erro}</p>}<button disabled={carregando||salvando||selecionado===atual} className="w-full rounded-xl bg-[#e2fa00] p-3 text-sm font-bold text-black disabled:opacity-40">{salvando?'Salvando...':'Salvar atribuição'}</button></form></section></div>
 }
+function CodigoMaterial({codigo}:{codigo:string|null}) {
+  const [retorno,setRetorno]=useState<'copiado'|'erro'|null>(null)
+  useEffect(()=>{
+    if(!retorno)return
+    const timer=window.setTimeout(()=>setRetorno(null),2200)
+    return()=>window.clearTimeout(timer)
+  },[retorno])
+  useEffect(()=>{setRetorno(null)},[codigo])
+  if(!codigo)return <span className="inline-flex min-h-9 min-w-[64px] items-center justify-center rounded-lg border border-white/10 bg-[#151515] px-3 text-sm text-white/35" title="Sem código">—</span>
+  async function copiar(){
+    if(!codigo)return
+    try {
+      if(!navigator.clipboard)throw new Error('Área de transferência indisponível')
+      await navigator.clipboard.writeText(codigo)
+      setRetorno('copiado')
+    }catch{setRetorno('erro')}
+  }
+  return <div className="inline-flex max-w-full flex-col items-start gap-1">
+    <button type="button" onClick={()=>void copiar()} aria-label={'Copiar código '+codigo} title={retorno==='copiado'?'Código copiado': 'Copiar código '+codigo} className={'group inline-flex min-h-9 max-w-full items-center justify-center gap-2 rounded-lg border px-2.5 py-1.5 transition focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#e2fa00] '+(retorno==='copiado'?'border-emerald-400/50 bg-emerald-400/10 text-emerald-300':'border-white/15 bg-[#101010] text-white hover:border-[#e2fa00]/60 hover:bg-[#e2fa00]/5 hover:text-[#e2fa00]')}>
+      <span className="min-w-0 break-all text-center font-mono text-[16px] font-bold leading-tight tracking-[.035em] tabular-nums lg:text-[18px]">{codigo}</span>
+      {retorno==='copiado'?<Check size={14} className="shrink-0"/>:<Copy size={13} className="shrink-0 text-white/45 group-hover:text-[#e2fa00]"/>}
+    </button>
+    <span aria-live="polite" className={retorno==='erro'?'text-[10px] text-red-300':retorno==='copiado'?'text-[10px] text-emerald-300':'sr-only'}>{retorno==='copiado'?'Copiado!':retorno==='erro'?'Não foi possível copiar.':''}</span>
+  </div>
+}
+
 export default function Conteudos() {
   const { search } = useLocation()
   const navegar=useNavigate()
@@ -1033,8 +1059,8 @@ export default function Conteudos() {
             {aberta && <div className="overflow-x-auto">
               <table className="scc-material-table min-w-[1120px] w-full table-fixed border-collapse text-left" aria-label={'Materiais da seção ' + secao.nome}>
                 <colgroup>
-                  <col style={{ width: '8%' }} />
-                  <col style={{ width: '27%' }} />
+                  <col style={{ width: '10%' }} />
+                  <col style={{ width: '25%' }} />
                   <col style={{ width: '8%' }} />
                   <col style={{ width: '17%' }} />
                   <col style={{ width: '17%' }} />
@@ -1046,7 +1072,7 @@ export default function Conteudos() {
                 </tr></thead>
                 <tbody>
                   {itens.map(m => <tr key={m.id} className="scc-material-row border-t border-white/[0.06] bg-[#1f1f1f] transition hover:bg-[#292929]">
-                    <td className="px-4 py-4 font-mono text-[12px] font-bold text-white">{m.codigo || '—'}</td>
+                    <td className="px-3 py-3 sm:px-4"><CodigoMaterial codigo={m.codigo}/></td>
                     <td className="px-4 py-4 text-[12px] font-semibold text-white/90"><span className="block truncate" title={m.titulo}>{m.titulo}</span>
                       {(m.vigencia_inicio || m.vigencia_fim) && <span className="mt-1 block text-[10px] font-normal text-white/50">{dataGrade(m.vigencia_inicio)} até {dataGrade(m.vigencia_fim)}</span>}
                       {vencidoGrade(m,hoje) ? <span className="mt-1 inline-block rounded-md bg-red-400/15 px-2 py-1 text-[10px] font-bold text-red-300">VIGÊNCIA VENCIDA</span> : m.vigencia_inicio && m.vigencia_inicio>hoje && m.status_grade!=='removido' ? <span className="mt-1 inline-block rounded-md bg-blue-400/10 px-2 py-1 text-[10px] font-bold text-blue-300">VIGÊNCIA FUTURA</span> : null}
