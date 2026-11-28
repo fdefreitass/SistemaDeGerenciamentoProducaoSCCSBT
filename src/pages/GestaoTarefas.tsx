@@ -1,12 +1,13 @@
 import { createPortal } from 'react-dom'
+import { useLocation } from 'react-router'
 import CalendarioEntregas from '../components/CalendarioEntregas'
 import CampoData from '../components/CampoData'
 import { useCallback, useEffect, useMemo, useState, type FormEvent, type DragEvent, type ReactNode } from 'react'
-import { ArrowRight, CalendarDays, MessageCircle, Paperclip, Plus, Search, X, Trash2, Users, ListChecks, SlidersHorizontal, Bell, History, ArrowUp, ArrowDown, CheckCircle2, LayoutDashboard, AtSign, Send, Paintbrush } from 'lucide-react'
+import { ArrowRight, CalendarDays, MessageCircle, Paperclip, Plus, Search, X, Trash2, Users, ListChecks, SlidersHorizontal, History, ArrowUp, ArrowDown, CheckCircle2, LayoutDashboard, AtSign, Send, Paintbrush } from 'lucide-react'
 import { modoDemo } from '../lib/supabase'
 import { useAuth } from '../context/AuthContext'
 import { can } from '../lib/permissoes'
-import { listarTarefas, criarTarefa, atualizarEtapa, excluirTarefa, listarColaboradoresTarefas, salvarDetalhes, listarComentarios, comentar, listarAnexos, anexarArquivo, urlAnexo, type Tarefa, type ColaboradorTarefa, type EtapaTarefa, type Prioridade, type Comentario, type AnexoTarefa, listarParticipantes, adicionarParticipante, removerParticipante, listarChecklist, criarItemChecklist, marcarItemChecklist, removerItemChecklist, type ParticipanteTarefa, type ItemChecklist, listarAtividades, listarNotificacoes, marcarNotificacaoLida, type AtividadeTarefa, type NotificacaoTarefa, listarEtapas, criarEtapa, atualizarEtapaConfig, excluirEtapaConfig, type ConfigEtapa, definirEtapaConclusao, reordenarEtapas, listarProgressoChecklists, type ProgressoChecklist, listarParticipantesKanban, listarAvataresColaboradores, salvarOrdemKanban } from '../services/tarefas'
+import { listarTarefas, criarTarefa, atualizarEtapa, excluirTarefa, listarColaboradoresTarefas, salvarDetalhes, listarComentarios, comentar, listarAnexos, anexarArquivo, urlAnexo, type Tarefa, type ColaboradorTarefa, type EtapaTarefa, type Prioridade, type Comentario, type AnexoTarefa, listarParticipantes, adicionarParticipante, removerParticipante, listarChecklist, criarItemChecklist, marcarItemChecklist, removerItemChecklist, type ParticipanteTarefa, type ItemChecklist, listarAtividades, type AtividadeTarefa, listarEtapas, criarEtapa, atualizarEtapaConfig, excluirEtapaConfig, type ConfigEtapa, definirEtapaConclusao, reordenarEtapas, listarProgressoChecklists, type ProgressoChecklist, listarParticipantesKanban, listarAvataresColaboradores, salvarOrdemKanban } from '../services/tarefas'
 
 const etapasPadrao:ConfigEtapa[]=[{id:'backlog',nome:'A fazer',cor:'#9ca3af',ordem:0,concluida:false},{id:'andamento',nome:'Em produção',cor:'#0089ff',ordem:1,concluida:false},{id:'revisao',nome:'Em revisão',cor:'#ffb020',ordem:2,concluida:false},{id:'aprovado',nome:'Aprovado',cor:'#65d69b',ordem:3,concluida:true}]
 const prioridades: Prioridade[]=['baixa','normal','alta','urgente']
@@ -29,6 +30,8 @@ const situacaoPrazo=(prazo?:string|null,concluida=false)=>{
 const avatar=(nome:string)=>(nome||'?').trim().slice(0,1).toUpperCase()
 export default function GestaoTarefas() {
   const {perfil}=useAuth()
+  const {search}=useLocation()
+  const tarefaNotificada=new URLSearchParams(search).get('tarefa')
   const podeEditar=modoDemo||can(perfil?.papel,'tasks.write')
   const podeExcluir=modoDemo||perfil?.papel==='admin'
   const [tarefas,setTarefas]=useState<Tarefa[]>([])
@@ -82,8 +85,6 @@ export default function GestaoTarefas() {
   const [checklist,setChecklist]=useState<ItemChecklist[]>([])
   const [novoItem,setNovoItem]=useState('')
   const [atividades,setAtividades]=useState<AtividadeTarefa[]>([])
-  const [notificacoes,setNotificacoes]=useState<NotificacaoTarefa[]>([])
-  const [mostrarNotificacoes,setMostrarNotificacoes]=useState(false)
   const [anexos,setAnexos]=useState<AnexoTarefa[]>([])
   const [drag,setDrag]=useState<string|null>(null)
   const [alvoDrag,setAlvoDrag]=useState<{id:string;posicao:'antes'|'depois'}|null>(null)
@@ -95,9 +96,8 @@ export default function GestaoTarefas() {
   useEffect(()=>{void carregar()},[carregar])
   const recarregarParticipantes=useCallback(async()=>{try{setParticipantesKanban(await listarParticipantesKanban(tarefas.map(t=>t.id)))}catch{setErro('Não foi possível atualizar os participantes dos cards.')}},[tarefas])
   const recarregarProgresso=useCallback(async()=>{try{setProgressoChecklists(await listarProgressoChecklists(tarefas.map(t=>t.id)))}catch{setErro('Não foi possível atualizar o progresso dos checklists.')}},[tarefas])
-  const recarregarNotificacoes=useCallback(async()=>{try{setNotificacoes(await listarNotificacoes())}catch{ /* Erro não bloqueia o Kanban */ }},[])
-  useEffect(()=>{void recarregarNotificacoes()},[recarregarNotificacoes])
   useEffect(()=>{if(!selecionada||modoDemo)return;let ativo=true;Promise.all([listarComentarios(selecionada),listarAnexos(selecionada),listarParticipantes(selecionada),listarChecklist(selecionada),listarAtividades(selecionada)]).then(([c,a,p,l,h])=>{if(ativo){setComentarios(c);setAnexos(a);setParticipantes(p);setChecklist(l);setAtividades(h)}}).catch(()=>setErro('Não foi possível carregar os detalhes.'));return()=>{ativo=false}},[selecionada])
+  useEffect(()=>{if(tarefaNotificada&&tarefas.some(t=>t.id===tarefaNotificada)){setSelecionada(tarefaNotificada);setAbaDetalhe('geral')}},[tarefaNotificada,tarefas])
   const tarefa=tarefas.find(t=>t.id===selecionada)
   const hoje=(()=>{const d=new Date();const local=new Date(d.getTime()-d.getTimezoneOffset()*60000);return local.toISOString().slice(0,10)})()
   const filtradas=useMemo(()=>tarefas.filter(t=>{
@@ -166,7 +166,7 @@ export default function GestaoTarefas() {
   const atualiza=async(id:string,campos:Partial<Tarefa>)=>{
     if(!podeEditar||ocupado)return
     setOcupado(true);setErro('')
-    try{await salvarDetalhes(id,campos);setTarefas(v=>v.map(t=>t.id===id?{...t,...campos}:t));if(id===selecionada)setAtividades(await listarAtividades(id));void recarregarNotificacoes()}
+    try{await salvarDetalhes(id,campos);setTarefas(v=>v.map(t=>t.id===id?{...t,...campos}:t));if(id===selecionada)setAtividades(await listarAtividades(id))}
     catch(e){setErro(e instanceof Error?e.message:'Erro ao salvar')}finally{setOcupado(false)}
   }
   const salvarEtapa=async(id:string,nome:string,cor:string)=>{setOcupado(true);setErro('');try{await atualizarEtapaConfig(id,{nome:nome.trim(),cor});setStages(await listarEtapas())}catch(e){setErro(e instanceof Error?e.message:'Erro ao atualizar etapa')}finally{setOcupado(false)}}
@@ -213,7 +213,7 @@ export default function GestaoTarefas() {
   const mover=async(id:string,etapa:EtapaTarefa)=>{
     if(!podeEditar||ocupado)return
     setOcupado(true);setErro('')
-    try{await atualizarEtapa(id,etapa);setTarefas(v=>v.map(t=>t.id===id?{...t,etapa}:t));if(id===selecionada)setAtividades(await listarAtividades(id));void recarregarNotificacoes()}
+    try{await atualizarEtapa(id,etapa);setTarefas(v=>v.map(t=>t.id===id?{...t,etapa}:t));if(id===selecionada)setAtividades(await listarAtividades(id))}
     catch{setErro('Não foi possível mover a tarefa.')}finally{setOcupado(false)}
   }
   const soltarTarefa=async(etapa:EtapaTarefa,alvoId?:string,posicao:'antes'|'depois'='depois')=>{
@@ -231,7 +231,7 @@ export default function GestaoTarefas() {
     setOcupado(true);setErro('')
     try{
       await salvarOrdemKanban(alteradas)
-      if(movida.etapa!==etapa){if(drag===selecionada)setAtividades(await listarAtividades(drag));void recarregarNotificacoes()}
+      if(movida.etapa!==etapa){if(drag===selecionada)setAtividades(await listarAtividades(drag))}
     }catch{setTarefas(anterior);setErro('Não foi possível salvar a posição da tarefa.')}
     finally{setOcupado(false);setDrag(null);setAlvoDrag(null);setColunaDrag(null)}
   }
@@ -270,18 +270,16 @@ export default function GestaoTarefas() {
   }
   const enviarComentario=async(e:FormEvent)=>{
     e.preventDefault();if(!selecionada||!mensagem.trim())return
-    setOcupado(true);try{const id=await comentar(selecionada,mensagem.trim(),mencionados);for(const arquivo of arquivosMensagem)await anexarArquivo(selecionada,arquivo,id);setMensagem('');setMencionados([]);setArquivosMensagem([]);setComentarios(await listarComentarios(selecionada));setAnexos(await listarAnexos(selecionada));void recarregarNotificacoes()}
+    setOcupado(true);try{const id=await comentar(selecionada,mensagem.trim(),mencionados);for(const arquivo of arquivosMensagem)await anexarArquivo(selecionada,arquivo,id);setMensagem('');setMencionados([]);setArquivosMensagem([]);setComentarios(await listarComentarios(selecionada));setAnexos(await listarAnexos(selecionada))}
     catch{setErro('Não foi possível enviar a mensagem.')}finally{setOcupado(false)}
   }
   const campo=(rotulo:string,valor:string,change:(v:string)=>void,tipo='text')=>tipo==='date'?<CampoData label={rotulo} value={valor} onChange={change} disabled={!podeEditar||ocupado}/>:<label className="block text-xs text-white/55">{rotulo}<input type={tipo} value={valor} onChange={e=>change(e.target.value)} disabled={!podeEditar||ocupado} className={input}/></label>
   return <main className="scc-fluid-content min-w-0 overflow-hidden pb-20 pt-8">
     <div className="flex flex-wrap items-center justify-between gap-4"><div><p className="text-xs font-bold tracking-[.25em] text-white/40">SCC PRODUÇÃO / WORKSPACE</p><h1 className="mt-2 text-3xl font-black tracking-tight md:text-4xl">Gestão de Tarefas</h1><p className="mt-2 text-sm text-white/50">Produção, revisões e aprovações em um só lugar.</p></div>
       <div className="flex flex-wrap items-center justify-end gap-2">
-        <button type="button" onClick={()=>{setMostrarNotificacoes(v=>!v);void recarregarNotificacoes()}} aria-expanded={mostrarNotificacoes} className="scc-header-action inline-flex items-center gap-2 rounded-xl border border-white/15 bg-[#222] px-3 py-3 text-xs font-semibold text-white/85"><Bell size={16}/> <span>Notificações</span>{notificacoes.filter(n=>!n.lida_em).length>0&&<span className="rounded-full bg-red-500 px-2 py-0.5 text-xs font-bold">{notificacoes.filter(n=>!n.lida_em).length}</span>}</button>
         {podeEditar&&<button type="button" aria-expanded={nova} className="rounded-xl bg-white px-5 py-3 text-sm font-bold text-black transition-colors hover:bg-[#e2fa00]" onClick={()=>setNova(true)}><Plus size={16} className="mr-2 inline"/>Nova tarefa</button>}
       </div></div>
     <div className="mt-5 grid grid-cols-2 gap-3 lg:grid-cols-4">{[{rotulo:'Tarefas ativas',valor:tarefas.filter(t=>!stages.some(e=>e.id===t.etapa&&e.concluida)).length,cor:'#3b82f6'},{rotulo:'Atrasadas',valor:tarefas.filter(t=>t.prazo&&t.prazo<hoje&&!stages.some(e=>e.id===t.etapa&&e.concluida)).length,cor:'#f97316'},{rotulo:'Em revisão',valor:tarefas.filter(t=>t.etapa==='revisao').length,cor:'#fbbf24'},{rotulo:'Concluídas',valor:tarefas.filter(t=>stages.some(e=>e.id===t.etapa&&e.concluida)).length,cor:'#65d69b'}].map(item=><div key={item.rotulo} className="rounded-2xl border border-white/10 bg-[#222] px-4 py-3"><p className="text-xs text-white/50">{item.rotulo}</p><p className="mt-2 text-2xl font-extrabold" style={{color:item.cor}}>{item.valor}</p></div>)}</div>
-    {mostrarNotificacoes&&createPortal(<div className="fixed inset-0 z-[130] flex items-center justify-center bg-black/75 p-4 backdrop-blur-md" onMouseDown={e=>{if(e.target===e.currentTarget)setMostrarNotificacoes(false)}}><section role="dialog" aria-modal="true" aria-labelledby="scc-notificacoes-titulo" className="w-full max-w-xl rounded-2xl border border-white/15 bg-[#202020] p-5 shadow-2xl"><div className="mb-4 flex items-center justify-between gap-3"><h3 id="scc-notificacoes-titulo" className="flex items-center gap-2 text-base font-bold"><Bell size={18} className="text-blue-400"/>Atualizações das suas tarefas</h3><button type="button" aria-label="Fechar notificações" onClick={()=>setMostrarNotificacoes(false)} className="rounded-lg border border-white/10 p-2 text-white/70 hover:bg-white/10"><X size={18}/></button></div>{notificacoes.length===0&&<p className="text-sm text-white/45">Nenhuma notificação.</p>}<div className="max-h-[65dvh] space-y-2 overflow-y-auto">{notificacoes.map(n=><button key={n.id} type="button" className={'flex w-full items-center justify-between gap-3 rounded-xl border p-3 text-left text-sm '+(n.lida_em?'border-white/5 bg-white/5 text-white/55':'border-blue-500/30 bg-blue-500/10')} onClick={async()=>{try{if(!n.lida_em)await marcarNotificacaoLida(n.id);setSelecionada(n.tarefa_id);setAbaDetalhe('geral');setMostrarNotificacoes(false);void recarregarNotificacoes()}catch{setErro('Não foi possível abrir a notificação')}}}><span className="min-w-0 truncate">{tarefas.find(t=>t.id===n.tarefa_id)?.titulo||'Tarefa'} · Nova atividade</span><span className="shrink-0 text-xs">{new Date(n.criado_em).toLocaleDateString('pt-BR')}</span></button>)}</div></section></div>,document.body)}
     {modoDemo&&<p className="mt-4 text-xs text-amber-300">Modo demonstração: os dados não serão persistidos.</p>}
     {erro&&<div role="alert" className="mt-4 rounded-xl border border-red-400/30 bg-red-500/10 p-3 text-sm text-red-200">{erro}<button className="ml-3 underline" onClick={()=>setErro('')}>Fechar</button></div>}
     {nova&&createPortal(<div className="fixed inset-0 z-[120] flex items-center justify-center bg-black/80 p-3 backdrop-blur-md sm:p-6" onMouseDown={e=>{if(e.target===e.currentTarget&&!ocupado)setNova(false)}}><section role="dialog" aria-modal="true" aria-labelledby="scc-criar-tarefa-titulo" className="flex max-h-[min(92dvh,850px)] w-full max-w-4xl flex-col overflow-hidden rounded-2xl border border-white/15 bg-[#202020] shadow-2xl"><header className="flex shrink-0 items-center justify-between border-b border-white/10 px-5 py-4"><div><p className="text-[10px] font-bold uppercase tracking-[.2em] text-blue-400">SCC Produção</p><h2 id="scc-criar-tarefa-titulo" className="mt-1 text-lg font-extrabold text-white">Nova tarefa</h2></div><button type="button" aria-label="Fechar criação" disabled={ocupado} onClick={()=>setNova(false)} className="rounded-lg p-2 text-white/70 hover:bg-white/10 hover:text-white"><X size={20}/></button></header><div className="overflow-y-auto p-4 sm:p-5"><form onSubmit={e=>void criar(e)} className="grid gap-4 sm:grid-cols-2">
@@ -384,7 +382,7 @@ export default function GestaoTarefas() {
 {mencaoAberta&&<div className="max-h-36 overflow-y-auto rounded-lg border border-white/15 bg-[#292929] p-1">{pessoas.filter(p=>p.nome.toLowerCase().includes((mensagem.match(/@([^@\s]*)$/)?.[1]||'').toLowerCase())).slice(0,8).map(p=><button type="button" key={p.id} onClick={()=>{setMensagem(v=>v.replace(/@[^@\s]*$/,'@'+p.nome+' '));setMencionados(v=>Array.from(new Set([...v,p.id])));setMencaoAberta(false)}} className="flex w-full items-center gap-2 rounded-lg px-3 py-2 text-left text-sm hover:bg-blue-500/15">{avatarChat(p.id,'h-7 w-7')}<span className="truncate">{p.nome}</span></button>)}</div>}
 <div className="flex flex-wrap items-center justify-between gap-2"><div className="flex items-center gap-2"><button type="button" onClick={()=>{setMensagem(v=>v+'@');setMencaoAberta(true)}} className="scc-chat-tool inline-flex items-center gap-1 rounded-lg border border-white/15 px-3 py-2 text-xs text-blue-200"><AtSign size={15}/> Mencionar</button><label className="scc-chat-tool inline-flex cursor-pointer items-center gap-1 rounded-lg border border-white/15 px-3 py-2 text-xs text-white/75"><Paperclip size={15}/> Anexar<input type="file" multiple className="sr-only" disabled={ocupado} onChange={e=>{const selecionados=Array.from(e.target.files??[]);if(selecionados.some(f=>f.size>10*1024*1024)){setErro('Cada arquivo deve ter até 10 MB.');return}setArquivosMensagem(v=>[...v,...selecionados]);e.target.value=''}}/></label></div><button disabled={ocupado||!mensagem.trim()} className="scc-chat-send inline-flex items-center gap-1.5 rounded-lg bg-blue-600 px-4 py-2 text-xs font-bold disabled:opacity-40"><Send size={15}/> Enviar</button></div>{arquivosMensagem.length>0&&<div className="space-y-1">{arquivosMensagem.map((a,i)=><div key={i} className="flex items-center justify-between gap-2 rounded-lg bg-white/5 px-2 py-1 text-xs"><span className="truncate">{a.name}</span><button type="button" aria-label={'Remover '+a.name} onClick={()=>setArquivosMensagem(v=>v.filter((_,j)=>i!==j))}><X size={14}/></button></div>)}</div>}</form>}</div>
 </div>}
-      {abaDetalhe==='historico'&&<div role="tabpanel">      <div className="mt-6 rounded-2xl border border-white/10 bg-[#222] p-5"><h3 className="flex items-center gap-2 font-bold"><History size={17}/> Histórico de atividades</h3><button type="button" className="mt-2 text-xs text-blue-300 underline" onClick={async()=>{try{setAtividades(await listarAtividades(tarefa.id));void recarregarNotificacoes()}catch{setErro('Falha ao atualizar histórico')}}}>Atualizar histórico</button><div className="mt-4 max-h-72 space-y-3 overflow-y-auto">{atividades.length===0&&<p className="text-sm text-white/40">Nenhuma alteração registrada ainda.</p>}{atividades.map(a=><div key={a.id} className="border-l-2 border-blue-500/40 pl-3"><p className="text-xs text-white/50">{nomePessoa(a.autor_id)||'Sistema'} · {new Date(a.criado_em).toLocaleString('pt-BR')}</p><p className="mt-1 text-sm"><span className="font-semibold capitalize">{a.tipo}</span> · {a.detalhe}</p></div>)}</div></div>
+      {abaDetalhe==='historico'&&<div role="tabpanel">      <div className="mt-6 rounded-2xl border border-white/10 bg-[#222] p-5"><h3 className="flex items-center gap-2 font-bold"><History size={17}/> Histórico de atividades</h3><button type="button" className="mt-2 text-xs text-blue-300 underline" onClick={async()=>{try{setAtividades(await listarAtividades(tarefa.id))}catch{setErro('Falha ao atualizar histórico')}}}>Atualizar histórico</button><div className="mt-4 max-h-72 space-y-3 overflow-y-auto">{atividades.length===0&&<p className="text-sm text-white/40">Nenhuma alteração registrada ainda.</p>}{atividades.map(a=><div key={a.id} className="border-l-2 border-blue-500/40 pl-3"><p className="text-xs text-white/50">{nomePessoa(a.autor_id)||'Sistema'} · {new Date(a.criado_em).toLocaleString('pt-BR')}</p><p className="mt-1 text-sm"><span className="font-semibold capitalize">{a.tipo}</span> · {a.detalhe}</p></div>)}</div></div>
 </div>}
       {podeExcluir&&<button className="mt-7 flex items-center gap-2 text-sm text-red-300" onClick={()=>setConfirmacao({tipo:'tarefa',id:tarefa.id,nome:tarefa.titulo})}><Trash2 size={16}/> Excluir tarefa</button>}
       <p className="mt-8 flex items-center gap-2 text-xs text-white/30"><CalendarDays size={14}/> Início {dataBR(tarefa.inicio)} · Entrega {dataBR(tarefa.prazo)}</p>
