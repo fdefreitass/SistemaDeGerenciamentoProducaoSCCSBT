@@ -2,7 +2,7 @@ import { useEffect, useState, type CSSProperties, type FormEvent } from 'react'
 import { createPortal } from 'react-dom'
 import {
   Plus, Search, Palette, Pencil, Check, X, Copy, Trash2,
-  ShieldAlert, ChevronDown, ArrowUpRight, FileVideo2, UserRound, LockKeyhole,
+  ShieldAlert, ChevronDown, ArrowUpRight, FileVideo2, UserRound, LockKeyhole, UploadCloud,
 } from 'lucide-react'
 import { useLocation, useNavigate } from 'react-router'
 import { useCoresSecoes, corDaSecao, paletaSecoes } from '../lib/coresSecoes'
@@ -10,6 +10,7 @@ import { useCoresIndicadores, indicadores, coresPadrao, type CoresIndicadores, t
 import { useAuth } from '../context/AuthContext'
 import CampoData from '../components/CampoData'
 import { dataLocal, normalizeName, nomeMaterial } from '../lib/nomeMaterial'
+import { uploadDrive, type UploadDriveResultado } from '../services/uploadDrive'
 import { demoMateriais, demoSecoes } from '../data/demo'
 import { modoDemo, supabase } from '../lib/supabase'
 import {
@@ -318,8 +319,14 @@ export default function Conteudos() {
     return()=>{document.body.style.overflow=anterior}
   },[formularioAberto])
   const [semPermissaoCodigo,setSemPermissaoCodigo]=useState(false)
+  const [videoMaterial,setVideoMaterial]=useState<File|null>(null)
+  const [uploadConcluido,setUploadConcluido]=useState<UploadDriveResultado|null>(null)
+  const [progressoVideo,setProgressoVideo]=useState(0)
+  const [enviandoVideo,setEnviandoVideo]=useState(false)
+  const [chaveVideo,setChaveVideo]=useState(0)
+  useEffect(()=>{setVideoMaterial(null);setUploadConcluido(null);setProgressoVideo(0);setEnviandoVideo(false);setChaveVideo(n=>n+1)},[dialogo])
   const [tiposNome,setTiposNome]=useState<{codigo:string;nome:string}[]>([])
-  const [destinosNome,setDestinosNome]=useState<{id:string;tipo:string;nome:string}[]>([])
+  const [destinosNome,setDestinosNome]=useState<{id:string;tipo:string;nome:string;drive_folder_id:string|null}[]>([])
   const [tipoNome,setTipoNome]=useState('CH')
   const [destinoNome,setDestinoNome]=useState('')
   const [complementoNome,setComplementoNome]=useState('')
@@ -333,7 +340,7 @@ export default function Conteudos() {
     if(!usarPadrao||!supabase)return
     let ativo=true
     setCatalogoNomeCarregando(true);setCatalogoNomeErro('')
-    Promise.all([supabase.from('tipos_padronizacao').select('codigo,nome').eq('ativo',true).order('nome'),supabase.from('destinos_padronizacao').select('id,tipo,nome').eq('ativo',true).order('nome')]).then(([t,d])=>{
+    Promise.all([supabase.from('tipos_padronizacao').select('codigo,nome').eq('ativo',true).order('nome'),supabase.from('destinos_padronizacao').select('id,tipo,nome,drive_folder_id').eq('ativo',true).order('nome')]).then(([t,d])=>{
       if(!ativo)return
       if(t.error||d.error){setCatalogoNomeErro('Não foi possível carregar os tipos e destinos da padronização.');return}
       setTiposNome(t.data??[]);setDestinosNome(d.data??[])
@@ -431,7 +438,7 @@ export default function Conteudos() {
     const titulo = usarPadrao ? tituloPadrao : entrada.titulo.trim()
     if(usarPadrao&&(!destinoPadrao||!tituloPadrao||catalogoNomeCarregando||catalogoNomeErro)){setErro('Selecione o tipo, programa ou produto e duração para gerar o nome padronizado.');return}
     const duracao = entrada.duracao_segundos.trim() ? Number(entrada.duracao_segundos) : null
-    const link = entrada.link_externo.trim() || null
+    let link = entrada.link_externo.trim() || null
     const observacoes = entrada.observacoes.trim() || null
     if (!secoes.some(s => s.id === entrada.secao_id) ||
         (codigo !== null && !/^[a-zA-Z0-9._-]{1,20}$/.test(codigo)) ||
@@ -447,7 +454,9 @@ export default function Conteudos() {
     if (dialogo.modo === 'editar' && dialogo.original && vencidoGrade(dialogo.original, hoje) && entrada.vigencia_fim !== (dialogo.original.vigencia_fim ?? '') && (!entrada.vigencia_fim || entrada.vigencia_fim >= hoje) && entrada.status_grade !== 'removido' && (!entrada.vigencia_fim || !link || link === dialogo.original.link_externo)) {
       setErro('Para renovar, informe uma nova data final e o link do material atualizado.'); return
     }
-    if (podeEnviar && (!link || duracao === null || !confirmouRevisao)) { setErro('Informe duração e link do arquivo e confirme a revisão interna.'); return }
+    if (podeEnviar && ((!link && !videoMaterial) || duracao === null || !confirmouRevisao)) { setErro('Informe a duração, selecione um MP4 ou informe o link e confirme a revisão interna.'); return }
+    if(videoMaterial&&(!usarPadrao||!destinoPadrao?.drive_folder_id||duracao===null)){setErro('Selecione um destino com pasta do Google Drive vinculada e informe a duração.');return}
+    if(videoMaterial&&!uploadConcluido&&dataNome!==dataLocal()){setDataNome(dataLocal());setErro('A data do nome foi atualizada para hoje. Confira a prévia e envie novamente.');return}
     if (link) {
       try {
         if (link.length > 2048 || new URL(link).protocol !== 'https:') throw new Error('invalid URL')
@@ -464,6 +473,14 @@ export default function Conteudos() {
     setSalvando(true)
     setErro('')
     try {
+      if(videoMaterial&&destinoPadrao&&duracao!==null){
+        if(uploadConcluido){if(uploadConcluido.nome!==titulo+'.mp4')throw new Error('O nome do vídeo enviado não corresponde mais à prévia. Use o arquivo já enviado ou reabra o formulário.');link=uploadConcluido.url}
+        else {
+          setEnviandoVideo(true);setProgressoVideo(0)
+          const resultado=await uploadDrive({arquivo:videoMaterial,destinoId:destinoPadrao.id,complemento:complementoNome,duracao,nomePrevisto:titulo+'.mp4',progresso:setProgressoVideo})
+          setUploadConcluido(resultado);setFormulario(v=>({...v,link_externo:resultado.url}));link=resultado.url;setEnviandoVideo(false)
+        }
+      }
       const campos = {
         secao_id: entrada.secao_id, codigo, titulo,
         duracao_segundos: duracao, link_externo: link, observacoes,
@@ -509,9 +526,9 @@ export default function Conteudos() {
       setFiltroProducao('todos')
       setFiltroGrade('todas')
     } catch (e) {
-      setErro(erroAmigavel(e, 'Não foi possível salvar. Verifique as permissões e tente novamente.'))
+      setErro(e instanceof Error ? e.message : erroAmigavel(e, 'Não foi possível salvar. Verifique as permissões e tente novamente.'))
     } finally {
-      setSalvando(false)
+      setEnviandoVideo(false);setSalvando(false)
     }
   }
 
@@ -1064,7 +1081,7 @@ export default function Conteudos() {
           </div>
           <form onSubmit={e => void salvarFormulario(e)} className="flex min-h-0 flex-1 flex-col">
             <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain px-4 py-4 sm:px-7 sm:py-5" style={{scrollbarGutter:"stable"}}>
-            <div className="grid min-w-0 gap-3 sm:grid-cols-2 sm:gap-4">
+            <fieldset disabled={salvando} className="grid min-w-0 gap-3 sm:grid-cols-2 sm:gap-4">
             <div><label htmlFor="material-secao" className={rotulo}>Seção</label>
               <select id="material-secao" className={campo} required value={formulario.secao_id} onChange={e => mudar('secao_id', e.target.value)}>
                 <option value="" disabled>Selecione uma seção</option>
@@ -1077,9 +1094,9 @@ export default function Conteudos() {
             <div className="sm:col-span-2">{usarPadrao?<div className="rounded-xl border border-white/10 bg-black/20 p-4">
                 <h3 className="mb-3 text-sm font-bold">Identificação do material</h3>
                 <div className="grid gap-4 sm:grid-cols-2">
-                  <div><label htmlFor="nome-tipo" className={rotulo}>Tipo de material</label><select id="nome-tipo" required value={tipoNome} disabled={catalogoNomeCarregando} onChange={e=>{setTipoNome(e.target.value);setDestinoNome('')}} className={campo}><option value="">Selecione um tipo</option>{tiposNome.map(t=><option key={t.codigo} value={t.codigo}>{t.codigo} — {t.nome}</option>)}</select></div>
-                  <div><label htmlFor="nome-complemento" className={rotulo}>Complemento (opcional)</label><input id="nome-complemento" value={complementoNome} maxLength={80} onChange={e=>setComplementoNome(e.target.value.toUpperCase())} placeholder="EX.: INSTITUCIONAL" className={campo}/></div>
-                  <div className="sm:col-span-2"><label htmlFor="nome-destino" className={rotulo}>{tipoNome==='CALHAU'?'Série do calhau':'Programa ou produto'}</label><select id="nome-destino" required value={destinoNome} disabled={catalogoNomeCarregando} onChange={e=>{const id=e.target.value;setDestinoNome(id);const d=destinosNome.find(x=>x.id===id);const sec=d&&secoes.find(x=>normalizeName(x.nome)===normalizeName(d.nome));if(sec)mudar('secao_id',sec.id)}} className={campo}><option value="">Selecione um destino</option>{destinosNome.filter(d=>d.tipo===tipoNome).map(d=><option key={d.id} value={d.id}>{d.nome}</option>)}</select></div>
+                  <div><label htmlFor="nome-tipo" className={rotulo}>Tipo de material</label><select id="nome-tipo" required value={tipoNome} disabled={catalogoNomeCarregando||!!uploadConcluido} onChange={e=>{setTipoNome(e.target.value);setDestinoNome('')}} className={campo}><option value="">Selecione um tipo</option>{tiposNome.map(t=><option key={t.codigo} value={t.codigo}>{t.codigo} — {t.nome}</option>)}</select></div>
+                  <div><label htmlFor="nome-complemento" className={rotulo}>Complemento (opcional)</label><input id="nome-complemento" disabled={!!uploadConcluido} value={complementoNome} maxLength={80} onChange={e=>setComplementoNome(e.target.value.toUpperCase())} placeholder="EX.: INSTITUCIONAL" className={campo}/></div>
+                  <div className="sm:col-span-2"><label htmlFor="nome-destino" className={rotulo}>{tipoNome==='CALHAU'?'Série do calhau':'Programa ou produto'}</label><select id="nome-destino" required value={destinoNome} disabled={catalogoNomeCarregando||!!uploadConcluido} onChange={e=>{const id=e.target.value;setDestinoNome(id);const d=destinosNome.find(x=>x.id===id);const sec=d&&secoes.find(x=>normalizeName(x.nome)===normalizeName(d.nome));if(sec)mudar('secao_id',sec.id)}} className={campo}><option value="">Selecione um destino</option>{destinosNome.filter(d=>d.tipo===tipoNome).map(d=><option key={d.id} value={d.id}>{d.nome}</option>)}</select></div>
                 </div>
                 {catalogoNomeErro&&<p role="alert" className="mt-3 text-xs text-red-300">{catalogoNomeErro}</p>}
                 {!catalogoNomeCarregando&&!catalogoNomeErro&&tipoNome&&!destinosNome.some(d=>d.tipo===tipoNome)&&<p className="mt-3 text-xs text-amber-300">Nenhum destino ativo neste tipo. Cadastre-o no Sistema de Padronização.</p>}
@@ -1088,7 +1105,7 @@ export default function Conteudos() {
               <input id="material-titulo" className={campo} required minLength={2} maxLength={180} value={formulario.titulo} onChange={e => mudar('titulo', e.target.value)} /></>}
             </div>
             <div><label htmlFor="material-duracao" className={rotulo}>Duração em segundos</label>
-              <input id="material-duracao" className={campo} type="number" min={1} max={36000} step={1} value={formulario.duracao_segundos} onChange={e => mudar('duracao_segundos', e.target.value)} />
+              <input id="material-duracao" disabled={!!uploadConcluido} className={campo} type="number" min={1} max={36000} step={1} value={formulario.duracao_segundos} onChange={e => mudar('duracao_segundos', e.target.value)} />
             </div>
             <CampoData portal label="Início da vigência (opcional)" value={formulario.vigencia_inicio} max={formulario.vigencia_fim||undefined} disabled={Boolean(dialogo.original && dialogo.modo==='editar' && vencidoGrade(dialogo.original,hoje) && !administrador)} onChange={v=>mudar('vigencia_inicio',v)}/>
             <CampoData portal label="Fim da vigência (opcional)" value={formulario.vigencia_fim} min={formulario.vigencia_inicio||undefined} alinhar="right" disabled={Boolean(dialogo.original && dialogo.modo==='editar' && vencidoGrade(dialogo.original,hoje) && !administrador)} onChange={v=>mudar('vigencia_fim',v)}/>
@@ -1107,20 +1124,35 @@ export default function Conteudos() {
             </div>
             </>}
             <div><label htmlFor="material-link" className={rotulo}>Link do arquivo (HTTPS)</label>
-              <input id="material-link" required={podeEnviar} type="url" className={campo} placeholder="https://..." value={formulario.link_externo} onChange={e => mudar('link_externo', e.target.value)} />
+              <input id="material-link" required={podeEnviar&&!videoMaterial} readOnly={!!videoMaterial} type="url" className={campo} placeholder={videoMaterial?"Preenchido automaticamente após o upload":"https://..."} value={formulario.link_externo} onChange={e => mudar('link_externo', e.target.value)} />
             </div>
             <div className="sm:col-span-2"><label htmlFor="material-observacoes" className={rotulo}>Observações</label>
               <textarea id="material-observacoes" rows={3} maxLength={4000} className={campo} value={formulario.observacoes} onChange={e => mudar('observacoes', e.target.value)} />
             </div>
             {podeEnviar && <label className="sm:col-span-2 flex items-start gap-3 rounded-xl border border-white/10 p-3 text-sm text-white/70"><input type="checkbox" checked={confirmouRevisao} onChange={e=>setConfirmouRevisao(e.target.checked)} className="mt-1 accent-[#e2fa00]"/> Confirmo que o material foi revisado internamente e está pronto para conferência técnica.</label>}
-            </div>
+            {usarPadrao&&<div className="sm:col-span-2 rounded-xl border border-white/10 bg-[#171717] p-4">
+              <h3 className="flex items-center gap-2 text-sm font-bold"><UploadCloud size={19} className="text-blue-400"/> Enviar vídeo ao Google Drive</h3>
+              <p className="mt-2 text-xs leading-5 text-white/55">Selecione o MP4 original. O sistema renomeia e envia para a pasta do tipo e destino escolhidos, preenchendo o link automaticamente.</p>
+              {!uploadConcluido&&<label className="mt-3 block cursor-pointer rounded-xl border border-dashed border-blue-400/35 bg-blue-400/5 p-4 text-center">
+                <UploadCloud size={24} className="mx-auto text-blue-400"/>
+                <span className="mt-2 block break-all text-sm font-semibold">{videoMaterial?videoMaterial.name:'Selecionar vídeo MP4 original'}</span>
+                {videoMaterial&&<span className="mt-1 block text-xs text-white/50">{(videoMaterial.size/1024/1024).toFixed(1)} MB</span>}
+                <input key={chaveVideo} type="file" accept=".mp4,video/mp4" aria-label="Selecionar vídeo MP4 original" className="mt-3 block w-full text-xs text-white/60 file:mr-3 file:rounded-lg file:border-0 file:bg-blue-600 file:px-3 file:py-2 file:font-bold file:text-white" onChange={e=>{const f=e.target.files?.[0];if(!f)return;if(!f.name.toLowerCase().endsWith('.mp4')||f.size<=0){setErro('Selecione um vídeo MP4 válido.');e.target.value='';return}setVideoMaterial(f);setProgressoVideo(0);setDataNome(dataLocal());setErro('');mudar('link_externo','')}}/>
+              </label>}
+              {videoMaterial&&!uploadConcluido&&!salvando&&<button type="button" onClick={()=>{setVideoMaterial(null);setChaveVideo(n=>n+1);setProgressoVideo(0)}} className="mt-2 text-xs font-semibold text-white/55 hover:text-white">Remover arquivo</button>}
+              {destinoPadrao&&!destinoPadrao.drive_folder_id&&<p className="mt-3 text-xs text-amber-300">Este destino ainda não possui pasta vinculada. Vincule no Sistema de Padronização ou use um link existente.</p>}
+              {uploadConcluido&&<div className="mt-3 rounded-lg bg-emerald-500/10 p-3 text-xs text-emerald-300"><Check size={15} className="mr-1 inline"/> Vídeo enviado ao Drive. <a href={uploadConcluido.url} target="_blank" rel="noopener noreferrer" className="underline">Abrir arquivo</a><p className="mt-1 break-all">{uploadConcluido.nome}</p><p className="mt-1">Se o cadastro falhar, tente novamente sem reenviar o vídeo.</p></div>}
+              {!videoMaterial&&<p className="mt-2 text-xs text-white/40">Se o vídeo já estiver no Drive, basta informar seu link no campo acima.</p>}
+            </div>}
+            </fieldset>
             </div>
             <div className="shrink-0 border-t border-white/10 bg-[#1f1f1f] px-4 py-3 sm:px-7 sm:py-4">
+              {enviandoVideo&&<div role="status" className="mb-3"><div className="mb-1 flex justify-between text-xs text-white/70"><span>Enviando vídeo ao Google Drive…</span><span>{progressoVideo}%</span></div><progress value={progressoVideo} max={100} className="block h-2 w-full accent-[#e2fa00]"/></div>}
               {erro && <p role="alert" className="mb-2 max-h-20 overflow-y-auto rounded-lg border border-red-500/30 bg-red-500/10 p-2 text-xs text-red-200">{erro}</p>}
               <div className="flex flex-wrap justify-end gap-2 sm:gap-3">
               <button type="button" disabled={salvando} onClick={() => { setDialogo(null); setErro('') }} className="flex-1 rounded-xl border border-white/15 px-3 py-3 text-sm font-bold text-white/70 sm:flex-none sm:px-5">Cancelar</button>
               <button type="submit" disabled={salvando} className="inline-flex flex-1 items-center justify-center gap-2 rounded-xl bg-[#e2fa00] px-3 py-3 text-sm font-extrabold text-black disabled:opacity-50 sm:flex-none sm:px-6">
-                <Check size={16} /> {salvando ? 'Salvando...' : dialogo.modo === 'editar' ? 'Salvar alterações' : dialogo.modo === 'duplicar' ? 'Criar cópia' : podeEnviar ? 'Enviar para aprovação' : 'Cadastrar material'}
+                <Check size={16} /> {enviandoVideo ? 'Enviando '+progressoVideo+'%' : salvando ? 'Salvando...' : dialogo.modo === 'editar' ? 'Salvar alterações' : dialogo.modo === 'duplicar' ? 'Criar cópia' : podeEnviar ? 'Enviar para aprovação' : 'Cadastrar material'}
               </button>
               </div>
             </div>
