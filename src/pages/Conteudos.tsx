@@ -74,6 +74,132 @@ function erroAmigavel(erro: unknown, mensagem: string) {
   return mensagem
 }
 
+
+type PedidoGrade = {
+  id: string; tipo: 'entrada' | 'exclusao'; material_id: string | null;
+  dados: Pick<Material,'secao_id'|'codigo'|'titulo'|'duracao_segundos'|'link_externo'|'observacoes'> & { secao_nome?: string };
+  solicitante_id: string; solicitante_nome: string; motivo: string | null;
+  estado: 'pendente' | 'aprovada' | 'devolvida'; criado_em: string; parecer: string | null;
+}
+function CentralAprovacao({ meuId, revisarEntrada, revisarExclusao, enviar, aoRevisar, aoReenviar }: {
+  meuId?: string; revisarEntrada: boolean; revisarExclusao: boolean; enviar: boolean;
+  aoRevisar: () => void; aoReenviar: (pedido: PedidoGrade) => void;
+}) {
+  const [pedidos, setPedidos] = useState<PedidoGrade[]>([])
+  const [carregando, setCarregando] = useState(true)
+  const [historico, setHistorico] = useState(false)
+  const [decisao, setDecisao] = useState<{ pedido: PedidoGrade; estado: 'aprovada' | 'devolvida' } | null>(null)
+  const [parecer, setParecer] = useState('')
+  const [confirmacao, setConfirmacao] = useState('')
+  const [salvando, setSalvando] = useState(false)
+  const [erro, setErro] = useState('')
+  const [sucesso, setSucesso] = useState('')
+  async function consultar() {
+    if (!supabase) throw new Error('Banco indisponível.')
+    const { data, error } = await supabase.from('solicitacoes_grade')
+      .select('id,tipo,material_id,dados,solicitante_id,solicitante_nome,motivo,estado,criado_em,parecer')
+      .order('criado_em', { ascending: false })
+    if (error) throw error
+    return (data ?? []) as PedidoGrade[]
+  }
+  async function carregar() {
+    setCarregando(true); setErro('')
+    try { setPedidos(await consultar()) }
+    catch { setErro('Não foi possível carregar as solicitações.') }
+    finally { setCarregando(false) }
+  }
+  useEffect(() => {
+    let ativo = true
+    void consultar().then(dados => { if (ativo) setPedidos(dados) })
+      .catch(() => { if (ativo) setErro('Não foi possível carregar as solicitações.') })
+      .finally(() => { if (ativo) setCarregando(false) })
+    return () => { ativo = false }
+  }, [meuId, revisarEntrada, revisarExclusao, enviar])
+  function abrir(pedido: PedidoGrade, estado: 'aprovada' | 'devolvida') {
+    setDecisao({ pedido, estado }); setParecer(''); setConfirmacao(''); setErro(''); setSucesso('')
+  }
+  const exigeCodigo = decisao?.estado === 'aprovada' && decisao.pedido.tipo === 'exclusao'
+  const codigoConfirmacao = decisao?.pedido.dados.codigo ?? decisao?.pedido.dados.titulo ?? ''
+  async function decidir() {
+    if (!supabase || !decisao || salvando || (decisao.estado === 'devolvida' && parecer.trim().length < 3) || (exigeCodigo && confirmacao !== codigoConfirmacao)) return
+    setSalvando(true); setErro('')
+    try {
+      const { error } = await supabase.from('solicitacoes_grade')
+        .update({ estado: decisao.estado, parecer: parecer.trim() || null })
+        .eq('id', decisao.pedido.id).eq('estado', 'pendente').select('id').single()
+      if (error) throw error
+      setSucesso(decisao.estado === 'aprovada' ? 'Solicitação aprovada.' : 'Solicitação devolvida.')
+      setDecisao(null)
+      await carregar()
+      aoRevisar()
+    } catch (e) {
+      setErro(erroAmigavel(e, 'Não foi possível concluir a revisão. Confira os dados e atualize a fila.'))
+    } finally { setSalvando(false) }
+  }
+  const visiveis = pedidos.filter(p => historico ? p.estado !== 'pendente' : p.estado === 'pendente')
+  function grupo(tipo: PedidoGrade['tipo'], titulo: string) {
+    const itens = visiveis.filter(p => p.tipo === tipo)
+    return <section className="mt-5 rounded-2xl border border-white/10 bg-[#1f1f1f] p-4 sm:p-6">
+      <div className="flex items-center justify-between gap-3"><h2 className="text-lg font-bold">{titulo}</h2><span className="rounded-lg bg-white/5 px-3 py-1 text-xs text-white/60">{itens.length}</span></div>
+      {!itens.length && <p className="mt-4 text-sm text-white/45">Nenhuma solicitação nesta etapa.</p>}
+      {itens.map(p => {
+        const podeRevisar = p.estado === 'pendente' && p.solicitante_id !== meuId && (p.tipo === 'entrada' ? revisarEntrada : revisarExclusao)
+        return <article key={p.id} className="mt-4 rounded-xl border border-white/10 bg-[#101010] p-4">
+          <div className="flex flex-wrap items-start justify-between gap-3">
+            <div className="min-w-0"><p className="text-xs font-semibold text-white/45">{p.dados.secao_nome ?? 'Seção'} · {p.dados.codigo ?? 'Sem código'} · {p.dados.duracao_segundos ?? '—'}s</p>
+            <h3 className="mt-2 break-words text-base font-bold">{p.dados.titulo}</h3>
+            <p className="mt-1 text-xs text-white/50">{p.solicitante_nome} · {new Date(p.criado_em).toLocaleString('pt-BR')}</p></div>
+            <span className={'rounded-lg px-3 py-1.5 text-xs font-semibold '+(p.estado==='pendente'?'bg-amber-400/10 text-amber-300':p.estado==='aprovada'?'bg-emerald-400/10 text-emerald-300':'bg-red-400/10 text-red-300')}>{p.estado==='pendente'?'Aguardando revisão':p.estado==='aprovada'?'Aprovada':'Devolvida'}</span>
+          </div>
+          {p.dados.observacoes && <p className="mt-3 whitespace-pre-wrap break-words text-sm text-white/65">{p.dados.observacoes}</p>}
+          {p.motivo && <p className="mt-3 break-words text-sm text-red-200">Motivo da exclusão: {p.motivo}</p>}
+          {p.parecer && <p className="mt-3 break-words text-sm text-white/65">Parecer: {p.parecer}</p>}
+          {p.dados.link_externo && /^https:\/\/[^\s]+$/i.test(p.dados.link_externo) && <a href={p.dados.link_externo} target="_blank" rel="noopener noreferrer" className="mt-3 inline-flex items-center gap-2 text-sm font-semibold text-blue-300"><ArrowUpRight size={15}/> Conferir arquivo</a>}
+          {podeRevisar && <div className="mt-4 flex flex-wrap gap-2">
+            <button type="button" disabled={salvando} onClick={() => abrir(p,'aprovada')} className={'rounded-xl px-4 py-2.5 text-xs font-bold '+(tipo==='exclusao'?'bg-red-500 text-white':'bg-[#e2fa00] text-black')}>{tipo==='exclusao'?'Confirmar exclusão':'Aprovar entrada'}</button>
+            <button type="button" disabled={salvando} onClick={() => abrir(p,'devolvida')} className="rounded-xl border border-white/20 px-4 py-2.5 text-xs font-bold text-white/75">{tipo==='exclusao'?'Restaurar material':'Devolver para ajustes'}</button>
+          </div>}
+          {p.tipo==='entrada' && p.estado==='devolvida' && p.solicitante_id===meuId && enviar && <button type="button" onClick={() => aoReenviar(p)} className="mt-4 rounded-xl border border-white/20 px-4 py-2.5 text-xs font-bold">Corrigir e reenviar</button>}
+        </article>
+      })}
+    </section>
+  }
+  return <div className="mt-4">
+    <div className="rounded-2xl border border-white/10 bg-[#1f1f1f] p-5">
+      <h1 className="text-2xl font-extrabold">Central de Aprovação</h1>
+      <p className="mt-2 text-sm text-white/55">Acompanhe materiais enviados e revise solicitações conforme seu cargo.</p>
+      <div className="mt-4 flex flex-wrap items-center gap-2">
+        <button type="button" onClick={() => setHistorico(false)} className={'rounded-xl px-4 py-2.5 text-xs font-bold '+(!historico?'bg-white text-black':'border border-white/15 text-white/65')}>Pendentes</button>
+        <button type="button" onClick={() => setHistorico(true)} className={'rounded-xl px-4 py-2.5 text-xs font-bold '+(historico?'bg-white text-black':'border border-white/15 text-white/65')}>Histórico</button>
+        <button type="button" disabled={carregando || salvando} onClick={() => void carregar()} className="rounded-xl border border-white/15 px-4 py-2.5 text-xs text-white/70">Atualizar</button>
+      </div>
+    </div>
+    {erro && <p role="alert" className="mt-4 rounded-xl bg-red-400/10 p-3 text-sm text-red-200">{erro}</p>}
+    {sucesso && <p role="status" className="mt-4 rounded-xl bg-emerald-400/10 p-3 text-sm text-emerald-200">{sucesso}</p>}
+    {carregando ? <p className="p-8 text-center text-sm text-white/50">Carregando solicitações...</p> : <>
+      {(enviar || revisarEntrada) && grupo('entrada','Novos materiais')}
+      {revisarExclusao && grupo('exclusao','Solicitações de exclusão')}
+    </>}
+    {decisao && <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/85 p-4 backdrop-blur-sm">
+      <section role="dialog" aria-modal="true" aria-label="Confirmar revisão" className="w-full max-w-lg rounded-2xl border border-white/15 bg-[#1f1f1f] p-6">
+        <h2 className="text-xl font-bold">{decisao.estado==='devolvida'?'Devolver solicitação':exigeCodigo?'Excluir definitivamente?':'Confirmar aprovação?'}</h2>
+        <p className="mt-3 break-words text-sm text-white/65">{decisao.pedido.dados.titulo}</p>
+        <label className="mt-4 block text-xs text-white/65">Parecer {decisao.estado==='devolvida'?'(obrigatório)':'(opcional)'}
+          <textarea value={parecer} onChange={e=>setParecer(e.target.value)} maxLength={2000} rows={3} className={campo+' mt-2'}/>
+        </label>
+        {exigeCodigo && <label className="mt-4 block text-xs text-red-200">Digite exatamente: {codigoConfirmacao}
+          <input value={confirmacao} onChange={e=>setConfirmacao(e.target.value)} className={campo+' mt-2'}/>
+        </label>}
+        {erro && <p role="alert" className="mt-3 text-xs text-red-200">{erro}</p>}
+        <div className="mt-5 flex flex-wrap justify-end gap-2">
+          <button type="button" disabled={salvando} onClick={()=>setDecisao(null)} className="rounded-xl border border-white/15 px-4 py-3 text-xs font-bold">Cancelar</button>
+          <button type="button" disabled={salvando || (decisao.estado==='devolvida' && parecer.trim().length<3) || (exigeCodigo && confirmacao!==codigoConfirmacao)} onClick={()=>void decidir()} className={'rounded-xl px-4 py-3 text-xs font-bold disabled:opacity-40 '+(exigeCodigo?'bg-red-500 text-white':'bg-white text-black')}>{salvando?'Processando...':'Confirmar decisão'}</button>
+        </div>
+      </section>
+    </div>}
+  </div>
+}
+
 export default function Conteudos() {
   const { search } = useLocation()
   const { perfil } = useAuth()
@@ -96,6 +222,15 @@ export default function Conteudos() {
   const podeCategorias = podeEditar
   const podeCores = modoDemo || liderGrade
   const administrador = modoDemo || cargoGrade === 'adm_desenvolvedor' || cargoGrade === 'coordenador'
+  const podeEnviar = !modoDemo && cargoGrade === 'colaborador' && hierarquiaGrade?.setor === 'producao'
+  const podeSolicitarExclusao = !modoDemo && cargoGrade === 'colaborador' && hierarquiaGrade?.setor === 'opec'
+  const podeRevisarEntrada = !modoDemo && (liderGrade || podeSolicitarExclusao)
+  const podeRevisarExclusao = !modoDemo && administrador
+  const acessoGerenciamento = podeEnviar || podeRevisarEntrada || podeRevisarExclusao
+  const [abaGrade, setAbaGrade] = useState<'grade'|'gerenciamento'>('grade')
+  const [motivoExclusao, setMotivoExclusao] = useState('')
+  const [confirmouRevisao, setConfirmouRevisao] = useState(false)
+  const [revisaoGrade, setRevisaoGrade] = useState(0)
   const [secoes, setSecoes] = useState<Secao[]>(modoDemo ? demoSecoes : [])
   const [materiais, setMateriais] = useState<Material[]>(modoDemo ? demoMateriais : [])
   const [abertas, setAbertas] = useState<Record<string, boolean>>({})
@@ -138,7 +273,7 @@ export default function Conteudos() {
       if (ativo) setErro('Não foi possível carregar os materiais. Verifique sua conexão e permissões.')
     }).finally(() => { if (ativo) setCarregando(false) })
     return () => { ativo = false }
-  }, [])
+  }, [revisaoGrade])
 
   useEffect(() => {
     if (!dialogo && !exclusao && !exclusaoSecao) return
@@ -158,7 +293,8 @@ export default function Conteudos() {
   }
 
   function novoMaterial() {
-    if (!podeEditar || !secoes.length) return
+    if ((!podeEditar && !podeEnviar) || !secoes.length) return
+    setConfirmouRevisao(false)
     setFormulario(formularioInicial(secoes[0].id))
     setDialogo({ modo: 'novo' })
     setErro('')
@@ -183,7 +319,8 @@ export default function Conteudos() {
   }
 
   function solicitarExclusao(material: Material) {
-    if (!administrador) return
+    if (!administrador && !podeSolicitarExclusao) return
+    setMotivoExclusao('')
     setExclusao({ material, etapa: 1 })
     setConfirmacao('')
     setErro('')
@@ -192,7 +329,7 @@ export default function Conteudos() {
 
   async function salvarFormulario(event: FormEvent<HTMLFormElement>) {
     event.preventDefault()
-    if (!podeEditar || !dialogo || salvando) return
+    if (!dialogo || salvando || (!podeEditar && !(podeEnviar && dialogo.modo === 'novo'))) return
     const entrada = formulario
     const codigo = entrada.codigo.trim() || null
     const titulo = entrada.titulo.trim()
@@ -207,6 +344,7 @@ export default function Conteudos() {
       setErro('Revise a seção, o código (até 20 caracteres), o título e a duração.')
       return
     }
+    if (podeEnviar && (!link || duracao === null || !confirmouRevisao)) { setErro('Informe duração e link do arquivo e confirme a revisão interna.'); return }
     if (link) {
       try {
         if (link.length > 2048 || new URL(link).protocol !== 'https:') throw new Error('invalid URL')
@@ -228,7 +366,13 @@ export default function Conteudos() {
         duracao_segundos: duracao, link_externo: link, observacoes,
         status_grade: entrada.status_grade || null, status_producao: entrada.status_producao || null,
       }
-      if (dialogo.modo === 'editar' && dialogo.original) {
+      if (podeEnviar && dialogo.modo === 'novo') {
+        if (!supabase) throw new Error('Banco indisponível.')
+        const { error } = await supabase.from('solicitacoes_grade').insert({ tipo: 'entrada', dados: campos })
+        if (error) throw error
+        setSucesso('Material enviado para conferência. Ainda não está na grade.')
+        setAbaGrade('gerenciamento')
+      } else if (dialogo.modo === 'editar' && dialogo.original) {
         // Atualiza somente os campos realmente alterados: alterações comuns
         // continuam funcionando antes do grant para código e seção.
         const original = dialogo.original
@@ -284,16 +428,20 @@ export default function Conteudos() {
   }
 
   async function confirmarExclusao() {
-    if (!administrador || !exclusao || exclusao.etapa !== 2 || salvando ||
+    if ((!administrador && !podeSolicitarExclusao) || !exclusao || exclusao.etapa !== 2 || salvando || (podeSolicitarExclusao && motivoExclusao.trim().length < 3) ||
         confirmacao !== (exclusao.material.codigo ?? exclusao.material.titulo)) return
     setSalvando(true)
     setErro('')
     try {
-      if (!modoDemo) await excluirMaterial(exclusao.material.id)
+      if (podeSolicitarExclusao) {
+        if (!supabase) throw new Error('Banco indisponível.')
+        const { error } = await supabase.from('solicitacoes_grade').insert({ tipo: 'exclusao', material_id: exclusao.material.id, motivo: motivoExclusao.trim() })
+        if (error) throw error
+      } else if (!modoDemo) await excluirMaterial(exclusao.material.id)
       setMateriais(atual => atual.filter(m => m.id !== exclusao.material.id))
       setExclusao(null)
       setConfirmacao('')
-      setSucesso('Material excluído. O histórico de auditoria foi preservado.')
+      setSucesso(podeSolicitarExclusao ? 'Material retirado da grade e enviado para aprovação de exclusão.' : 'Material excluído. O histórico de auditoria foi preservado.')
     } catch {
       setErro('Não foi possível excluir. É necessário aplicar a migração de exclusão auditável no Supabase e possuir autorização de exclusão.')
     } finally { setSalvando(false) }
@@ -454,6 +602,19 @@ export default function Conteudos() {
 
   return (
     <main className="scc-materials-page scc-fluid-content min-h-[calc(100svh-90px)] pb-20 pt-7 sm:pt-9">
+      {acessoGerenciamento && <nav aria-label="Grade e gerenciamento" className="mb-5 flex w-fit gap-1 rounded-xl border border-white/10 bg-[#1f1f1f] p-1">
+        <button type="button" onClick={() => { setAbaGrade('grade'); setRevisaoGrade(n=>n+1) }} className={'rounded-lg px-4 py-3 text-xs font-bold '+(abaGrade==='grade'?'bg-white text-black':'text-white/60')}>Grade</button>
+        <button type="button" onClick={() => setAbaGrade('gerenciamento')} className={'rounded-lg px-4 py-3 text-xs font-bold '+(abaGrade==='gerenciamento'?'bg-white text-black':'text-white/60')}>Gerenciamento</button>
+      </nav>}
+      {abaGrade==='gerenciamento' && acessoGerenciamento ? <>
+        {sucesso && <p role="status" className="mb-4 rounded-xl bg-emerald-400/10 p-3 text-sm text-emerald-200">{sucesso}</p>}
+        <CentralAprovacao meuId={perfil?.id} revisarEntrada={podeRevisarEntrada} revisarExclusao={podeRevisarExclusao} enviar={podeEnviar}
+          aoRevisar={()=>setRevisaoGrade(n=>n+1)} aoReenviar={pedido=>{
+            setFormulario({...formularioInicial(pedido.dados.secao_id),codigo:pedido.dados.codigo??'',titulo:pedido.dados.titulo,duracao_segundos:String(pedido.dados.duracao_segundos??''),link_externo:pedido.dados.link_externo??'',observacoes:pedido.dados.observacoes??''})
+            setConfirmouRevisao(false); setErro(''); setSucesso(''); setDialogo({modo:'novo'})
+          }}/>
+        {podeEnviar && <button type="button" onClick={novoMaterial} disabled={!secoes.length} className="mt-5 rounded-xl bg-[#e2fa00] px-5 py-3 text-sm font-bold text-black disabled:opacity-40">Enviar novo material</button>}
+      </> : <div>
       {/* ÁREA 01 — cabeçalho, indicadores e filtros. */}
       <section aria-labelledby="titulo-central" className="scc-materials-overview relative isolate overflow-hidden rounded-[26px] border border-white/[0.09] bg-[#1f1f1f] p-5 shadow-[0_24px_80px_rgba(0,0,0,.16)] sm:p-7 xl:p-9">
         <div className="relative z-10 flex flex-wrap items-end justify-between gap-5">
@@ -470,9 +631,9 @@ export default function Conteudos() {
               className="inline-flex h-12 items-center justify-center gap-2 rounded-xl border border-white/20 bg-[#151515] px-4 text-xs font-bold text-white/80 transition hover:border-white/40 hover:bg-[#292929]">
               <Palette size={16}/> Cores dos indicadores
             </button>}
-            {podeEditar && <button type="button" onClick={novoMaterial} disabled={!secoes.length || salvando}
+            {(podeEditar || podeEnviar) && <button type="button" onClick={novoMaterial} disabled={!secoes.length || salvando}
               className="inline-flex h-12 shrink-0 items-center justify-center gap-2 rounded-xl bg-[#e2fa00] px-5 text-sm font-extrabold text-[#050505] transition hover:bg-[#efff70] disabled:cursor-not-allowed disabled:opacity-50">
-              <Plus size={18} /> Novo material
+              <Plus size={18} /> {podeEnviar ? 'Enviar para aprovação' : 'Novo material'}
             </button>}
           </div>
         </div>
@@ -744,8 +905,8 @@ export default function Conteudos() {
                         <button type="button" disabled={salvando} onClick={() => abrirMaterial('duplicar', m)}
                           title={'Duplicar ' + m.titulo} aria-label={'Duplicar ' + m.titulo}
                           className="rounded-lg border border-white/10 p-2 text-white/70 transition hover:border-[#e2fa00]/50 hover:bg-[#e2fa00]/10 hover:text-[#e2fa00] disabled:opacity-40"><Copy size={15} /></button>
-                        {administrador && <button type="button" disabled={salvando} onClick={() => solicitarExclusao(m)}
-                          title={'Excluir ' + m.titulo} aria-label={'Excluir ' + m.titulo}
+                        {(administrador || podeSolicitarExclusao) && <button type="button" disabled={salvando} onClick={() => solicitarExclusao(m)}
+                          title={(podeSolicitarExclusao?'Solicitar exclusão de ':'Excluir ') + m.titulo} aria-label={(podeSolicitarExclusao?'Solicitar exclusão de ':'Excluir ') + m.titulo}
                           className="rounded-lg border border-white/10 p-2 text-white/70 transition hover:border-red-400/50 hover:bg-red-400/10 hover:text-red-300 disabled:opacity-40"><Trash2 size={15} /></button>}
                       </div> : <span className="text-xs text-white/35">Leitura</span>}
                     </td>
@@ -761,12 +922,13 @@ export default function Conteudos() {
       </section>
       <p className="mt-8 text-center text-xs text-white/30">SCC Produção · {modoDemo ? 'Protótipo local' : 'Ambiente de desenvolvimento protegido'}</p>
 
+      </div>}
       {dialogo && <div className="scc-modal-backdrop fixed inset-0 z-50 flex items-start justify-center overflow-y-auto bg-black/85 px-4 py-8 backdrop-blur-md sm:items-center" role="presentation">
         <section role="dialog" aria-modal="true" aria-labelledby="titulo-formulario" className="w-full max-w-[780px] rounded-[22px] border border-white/15 bg-[#1f1f1f] p-5 shadow-2xl sm:p-8">
           <div className="mb-6 flex items-start justify-between gap-4">
             <div>
               <p className="mb-2 text-[11px] font-bold tracking-widest text-[#e2fa00]">CENTRAL DE MATERIAIS</p>
-              <h2 id="titulo-formulario" className="text-2xl font-extrabold">{dialogo.modo === 'novo' ? 'Novo material' : dialogo.modo === 'editar' ? 'Editar material' : 'Duplicar material'}</h2>
+              <h2 id="titulo-formulario" className="text-2xl font-extrabold">{dialogo.modo === 'novo' ? (podeEnviar ? 'Enviar material para aprovação' : 'Novo material') : dialogo.modo === 'editar' ? 'Editar material' : 'Duplicar material'}</h2>
               {dialogo.modo === 'duplicar' && <p className="mt-2 text-xs leading-5 text-white/55">Os dados foram copiados. Escolha um código exclusivo. A nova cópia começa aguardando entrada e gravação.</p>}
             </div>
             <button type="button" aria-label="Fechar formulário" disabled={salvando} onClick={() => { setDialogo(null); setErro('') }} className="rounded-lg border border-white/15 p-2 text-white/60 hover:text-white"><X size={20} /></button>
@@ -786,7 +948,7 @@ export default function Conteudos() {
             <div><label htmlFor="material-duracao" className={rotulo}>Duração em segundos</label>
               <input id="material-duracao" className={campo} type="number" min={1} max={36000} step={1} value={formulario.duracao_segundos} onChange={e => mudar('duracao_segundos', e.target.value)} />
             </div>
-            <div><label htmlFor="material-grade" className={rotulo}>Situação na grade</label>
+            {!podeEnviar && <><div><label htmlFor="material-grade" className={rotulo}>Situação na grade</label>
               <select id="material-grade" className={campo} value={formulario.status_grade} onChange={e => mudar('status_grade', e.target.value as StatusGrade)}>
                 <option value="">Sem classificação</option>
                 {statusGrade.map(s => <option key={s.value} value={s.value}>{s.label}</option>)}
@@ -798,17 +960,19 @@ export default function Conteudos() {
                 {statusProducao.map(s => <option key={s.value} value={s.value}>{s.label}</option>)}
               </select>
             </div>
+            </>}
             <div><label htmlFor="material-link" className={rotulo}>Link do arquivo (HTTPS)</label>
-              <input id="material-link" type="url" className={campo} placeholder="https://..." value={formulario.link_externo} onChange={e => mudar('link_externo', e.target.value)} />
+              <input id="material-link" required={podeEnviar} type="url" className={campo} placeholder="https://..." value={formulario.link_externo} onChange={e => mudar('link_externo', e.target.value)} />
             </div>
             <div className="sm:col-span-2"><label htmlFor="material-observacoes" className={rotulo}>Observações</label>
               <textarea id="material-observacoes" rows={3} maxLength={4000} className={campo} value={formulario.observacoes} onChange={e => mudar('observacoes', e.target.value)} />
             </div>
+            {podeEnviar && <label className="sm:col-span-2 flex items-start gap-3 rounded-xl border border-white/10 p-3 text-sm text-white/70"><input type="checkbox" checked={confirmouRevisao} onChange={e=>setConfirmouRevisao(e.target.checked)} className="mt-1 accent-[#e2fa00]"/> Confirmo que o material foi revisado internamente e está pronto para conferência técnica.</label>}
             {erro && <p role="alert" className="sm:col-span-2 rounded-xl border border-red-500/30 bg-red-500/10 p-3 text-sm text-red-200">{erro}</p>}
             <div className="flex flex-wrap justify-end gap-3 border-t border-white/10 pt-5 sm:col-span-2">
               <button type="button" disabled={salvando} onClick={() => { setDialogo(null); setErro('') }} className="rounded-xl border border-white/15 px-5 py-3 text-sm font-bold text-white/70">Cancelar</button>
               <button type="submit" disabled={salvando} className="inline-flex items-center gap-2 rounded-xl bg-[#e2fa00] px-6 py-3 text-sm font-extrabold text-black disabled:opacity-50">
-                <Check size={16} /> {salvando ? 'Salvando...' : dialogo.modo === 'editar' ? 'Salvar alterações' : dialogo.modo === 'duplicar' ? 'Criar cópia' : 'Cadastrar material'}
+                <Check size={16} /> {salvando ? 'Salvando...' : dialogo.modo === 'editar' ? 'Salvar alterações' : dialogo.modo === 'duplicar' ? 'Criar cópia' : podeEnviar ? 'Enviar para aprovação' : 'Cadastrar material'}
               </button>
             </div>
           </form>
@@ -910,10 +1074,10 @@ export default function Conteudos() {
           className="w-full max-w-[530px] rounded-[22px] border border-red-500/35 bg-[#1b1718] p-6 shadow-2xl sm:p-8">
           <ShieldAlert size={34} className="text-red-400" />
           <p className="mt-4 text-xs font-bold uppercase tracking-[.14em] text-red-300">CONFIRMAÇÃO {exclusao.etapa} DE 2</p>
-          <h2 id="titulo-excluir" className="mt-2 text-2xl font-extrabold">Excluir permanentemente?</h2>
+          <h2 id="titulo-excluir" className="mt-2 text-2xl font-extrabold">{podeSolicitarExclusao?'Solicitar exclusão?':'Excluir permanentemente?'}</h2>
           <p id="descricao-excluir" className="mt-4 text-sm leading-6 text-white/65">
             {exclusao.etapa === 1
-              ? 'Você está prestes a excluir este material do banco. A ação é irreversível. O histórico de auditoria será preservado.'
+              ? (podeSolicitarExclusao ? 'O material será retirado da grade e ficará pendente de decisão do coordenador. Nenhum arquivo será apagado agora.' : 'Você está prestes a excluir este material do banco. A ação é irreversível. O histórico de auditoria será preservado.')
               : 'Para confirmar, digite exatamente o código (ou o título, caso não exista código) do material abaixo.'}
           </p>
           <div className="mt-5 rounded-xl border border-white/10 bg-black/25 p-4">
@@ -921,6 +1085,7 @@ export default function Conteudos() {
             <p className="mt-2 text-xs text-white/55">Seção: {nomeSecaoExclusao ?? '—'}</p>
             <p className="mt-1 font-mono text-sm font-bold text-red-300">{exclusao.material.codigo ? `Código: ${exclusao.material.codigo}` : 'Sem código — confirmar pelo título'}</p>
           </div>
+          {podeSolicitarExclusao && <label className="mt-4 block text-xs text-white/65">Motivo da exclusão (obrigatório)<textarea value={motivoExclusao} onChange={e=>setMotivoExclusao(e.target.value)} rows={3} maxLength={2000} className={campo+' mt-2'}/></label>}
           {exclusao.etapa === 2 && <div className="mt-5">
             <label className={rotulo} htmlFor="confirmacao-exclusao">Digite {exclusao.material.codigo ? 'o código' : 'o título'}: {exclusao.material.codigo ?? exclusao.material.titulo}</label>
             <input id="confirmacao-exclusao" autoComplete="off" spellCheck={false}
@@ -933,10 +1098,10 @@ export default function Conteudos() {
             {exclusao.etapa === 1
               ? <button type="button" onClick={() => setExclusao({ ...exclusao, etapa: 2 })}
                   className="rounded-xl border border-red-400/45 px-5 py-3 text-sm font-bold text-red-200 hover:bg-red-400/10">Continuar para confirmação</button>
-              : <button type="button" disabled={salvando || confirmacao !== (exclusao.material.codigo ?? exclusao.material.titulo)}
+              : <button type="button" disabled={salvando || (podeSolicitarExclusao && motivoExclusao.trim().length<3) || confirmacao !== (exclusao.material.codigo ?? exclusao.material.titulo)}
                   onClick={() => void confirmarExclusao()}
                   className="inline-flex items-center gap-2 rounded-xl bg-red-500 px-5 py-3 text-sm font-extrabold text-white disabled:cursor-not-allowed disabled:opacity-35">
-                  <Trash2 size={16}/>{salvando ? 'Excluindo...' : 'Excluir definitivamente'}
+                  <Trash2 size={16}/>{salvando ? 'Processando...' : podeSolicitarExclusao ? 'Enviar solicitação' : 'Excluir definitivamente'}
                 </button>}
           </div>
         </section>
