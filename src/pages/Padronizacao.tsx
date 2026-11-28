@@ -3,25 +3,13 @@ import { CheckCircle2, ClipboardCopy, FileCheck2, Film, Plus, Pencil, Trash2, Up
 
 import { useAuth } from '../context/AuthContext'
 import { modoDemo, supabase } from '../lib/supabase'
+import { dataLocal, normalizeName, nomeMaterial } from '../lib/nomeMaterial'
 
 type TipoMaterial = { codigo: string; nome: string; ativo: boolean; drive_folder_id?: string | null }
 type Destino = { id: string; tipo: string; nome: string; drive_folder_id: string | null; ativo: boolean }
 type UploadRecente = { id: string; nome_padronizado: string; drive_url: string | null; criado_em: string }
 
 const tiposIniciais: TipoMaterial[] = [{codigo:'CH',nome:'Chamada',ativo:true},{codigo:'VT',nome:'Videotape',ativo:true},{codigo:'VH',nome:'Vinheta',ativo:true},{codigo:'CALHAU',nome:'Calhau',ativo:true}]
-
-function dataLocal() {
-  const agora = new Date()
-  const ano = agora.getFullYear()
-  const mes = String(agora.getMonth() + 1).padStart(2, '0')
-  const dia = String(agora.getDate()).padStart(2, '0')
-  return `${ano}-${mes}-${dia}`
-}
-
-function normalizeName(value: string) {
-  return value.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toUpperCase()
-    .replace(/[^A-Z0-9 -]/g, '').replace(/\s+/g, ' ').trim()
-}
 
 export default function Padronizacao() {
   const { perfil } = useAuth()
@@ -272,13 +260,8 @@ export default function Padronizacao() {
   const destinoSelecionado = opcoes.find(item => item.nome === program)
 
   const filename = useMemo(() => {
-    const name = normalizeName(program)
-    const extra = normalizeName(complemento)
-    const seconds = Number(duration)
-    const dataValida = /^\d{4}-\d{2}-\d{2}$/.test(dataEnvio)
-    if (!destinoSelecionado || !name || !Number.isInteger(seconds) || seconds < 1 || seconds > 36000 || !dataValida) return ''
-    const [, mes, dia] = dataEnvio.split('-')
-    return `${type} - ${name}${extra ? ` - ${extra}` : ''} - ${seconds}'s - ${dia}-${mes}.mp4`
+    const nome = destinoSelecionado ? nomeMaterial(type,program,complemento,duration,dataEnvio) : ''
+    return nome ? nome+'.mp4' : ''
   }, [type, program, complemento, duration, dataEnvio, destinoSelecionado])
 
   async function confirm(event: FormEvent<HTMLFormElement>) {
