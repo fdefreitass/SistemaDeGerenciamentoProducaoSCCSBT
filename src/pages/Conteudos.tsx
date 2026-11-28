@@ -9,6 +9,7 @@ import { useCoresSecoes, corDaSecao, paletaSecoes } from '../lib/coresSecoes'
 import { useConfigGrade, opcoesStatus, type StatusConfig, type IndicadorConfig } from '../lib/configGrade'
 import PersonalizarGrade from '../components/PersonalizarGrade'
 import OrdenarMateriais from '../components/OrdenarMateriais'
+import Avatar from '../components/Avatar'
 import { useAuth } from '../context/AuthContext'
 import CampoData from '../components/CampoData'
 import EnvioMaterialModal, { type EstadoEnvioMaterial } from '../components/EnvioMaterialModal'
@@ -326,6 +327,28 @@ export default function Conteudos() {
     return () => { window.clearInterval(timer); window.removeEventListener('focus', atualizarHoje) }
   }, [])
   const [materialAtribuir,setMaterialAtribuir]=useState<Material|null>(null)
+  const [responsaveisGrade,setResponsaveisGrade]=useState<Record<string,{usuario_id:string;nome:string}>>({})
+  const [revisaoResponsaveis,setRevisaoResponsaveis]=useState(0)
+  const [erroResponsaveis,setErroResponsaveis]=useState(false)
+  useEffect(()=>{
+    if(modoDemo||!supabase||!perfil?.id)return
+    let ativo=true
+    const db=supabase
+    const atualizar=async()=>{
+      try{
+        const {data,error}=await db.from('responsaveis_visiveis_grade').select('material_id,usuario_id,nome')
+        if(!ativo)return
+        if(error)throw error
+        setResponsaveisGrade(Object.fromEntries((data??[]).map(r=>[r.material_id,{usuario_id:r.usuario_id,nome:r.nome}])))
+        setErroResponsaveis(false)
+      }catch{if(ativo)setErroResponsaveis(true)}
+    }
+    const recarregar=()=>{void atualizar()}
+    recarregar()
+    const timer=window.setInterval(recarregar,15000)
+    window.addEventListener('focus',recarregar)
+    return()=>{ativo=false;window.clearInterval(timer);window.removeEventListener('focus',recarregar)}
+  },[perfil?.id,revisaoResponsaveis])
   const [abaGrade, setAbaGrade] = useState<'grade'|'gerenciamento'>(()=>new URLSearchParams(search).get('aba')==='gerenciamento'?'gerenciamento':'grade')
   const alvoNotificacao=new URLSearchParams(search).get('material')
   const referenciaNotificacao=new URLSearchParams(search).get('referencia')??undefined
@@ -1043,18 +1066,19 @@ export default function Conteudos() {
 
             {ordenandoSecao===secao.id&&podePersonalizar&&<OrdenarMateriais key={secao.id} secaoId={secao.id} itens={todosSecao} fechar={()=>setOrdenandoSecao(null)} aoSalvar={ids=>{setOrdensMateriais(v=>{const nova={...v};if(ids===null)delete nova[secao.id];else nova[secao.id]=ids;return nova});setOrdenandoSecao(null);setSucesso('Ordem dos materiais salva para toda a equipe.')}}/>}
             {aberta && <div className="overflow-x-auto">
-              <table className="scc-material-table min-w-[1120px] w-full table-fixed border-collapse text-left" aria-label={'Materiais da seção ' + secao.nome}>
+              <table className="scc-material-table min-w-[1300px] w-full table-fixed border-collapse text-left" aria-label={'Materiais da seção ' + secao.nome}>
                 <colgroup>
                   <col style={{ width: '10%' }} />
-                  <col style={{ width: '25%' }} />
-                  <col style={{ width: '8%' }} />
-                  <col style={{ width: '17%' }} />
-                  <col style={{ width: '17%' }} />
-                  <col style={{ width: '11%' }} />
+                  <col style={{ width: '21%' }} />
+                  <col style={{ width: '6%' }} />
+                  <col style={{ width: '14%' }} />
+                  <col style={{ width: '14%' }} />
+                  <col style={{ width: '10%' }} />
+                  <col style={{ width: '13%' }} />
                   <col style={{ width: '12%' }} />
                 </colgroup>
                 <thead><tr className="bg-[#181818] text-[11px] font-bold uppercase tracking-[.04em] text-white/50">
-                  {['Código', 'Título', 'Duração', 'Situação na grade', 'Status produção', 'Arquivo', 'Ações'].map(nome => <th key={nome} scope="col" className={'px-4 py-4 ' + (nome === 'Ações' ? 'text-center' : '')}>{nome}</th>)}
+                  {['Código', 'Título', 'Duração', 'Situação na grade', 'Status produção', 'Arquivo', 'Responsável', 'Ações'].map(nome => <th key={nome} scope="col" className={'px-4 py-4 ' + (nome === 'Ações' ? 'text-center' : '')}>{nome}</th>)}
                 </tr></thead>
                 <tbody>
                   {itens.map(m => <tr key={m.id} className="scc-material-row border-t border-white/[0.06] bg-[#1f1f1f] transition hover:bg-[#292929]">
@@ -1085,6 +1109,9 @@ export default function Conteudos() {
                         ? <a href={m.link_externo} target="_blank" rel="noopener noreferrer" className="inline-flex items-center gap-1 font-bold text-[#e2fa00] hover:underline">Abrir arquivo <ArrowUpRight size={13} /></a>
                         : <span className="text-white/35">Sem link</span>}
                     </td>
+                    <td className="px-3 py-3">
+                      {responsaveisGrade[m.id]?<div className="flex min-w-0 items-center gap-2" title={responsaveisGrade[m.id].nome}><Avatar id={responsaveisGrade[m.id].usuario_id} nome={responsaveisGrade[m.id].nome} tamanho={30}/><span className="min-w-0 break-words text-xs font-semibold leading-tight text-white/85">{responsaveisGrade[m.id].nome}</span></div>:<span className="text-[11px] text-white/35">{erroResponsaveis?'Indisponível':'Sem responsável'}</span>}
+                    </td>
                     <td className="px-3 py-4 text-center">
                       {podeEditar ? <div className="flex items-center justify-center gap-1.5">
                         <button type="button" disabled={salvando} onClick={() => abrirMaterial('editar', m)}
@@ -1100,7 +1127,7 @@ export default function Conteudos() {
                       </div> : <span className="text-xs text-white/35">Leitura</span>}
                     </td>
                   </tr>)}
-                  {!itens.length && <tr><td colSpan={7} className="px-5 py-9 text-center text-sm text-white/45">Nenhum material nesta seção.</td></tr>}
+                  {!itens.length && <tr><td colSpan={8} className="px-5 py-9 text-center text-sm text-white/45">Nenhum material nesta seção.</td></tr>}
                 </tbody>
               </table>
             </div>}
@@ -1113,7 +1140,7 @@ export default function Conteudos() {
 
       </div>}
       {semPermissaoCodigo&&dialogo&&createPortal(<div className="fixed inset-0 z-[170] flex items-center justify-center bg-black/75 p-4 backdrop-blur-sm"><section role="alertdialog" aria-modal="true" aria-label="Sem permissão para editar código" className="w-full max-w-sm rounded-2xl border border-white/15 bg-[#1f1f1f] p-6 text-center shadow-2xl"><div className="mx-auto mb-4 flex h-12 w-12 items-center justify-center rounded-xl bg-amber-400/10 text-amber-300"><LockKeyhole size={25}/></div><h2 className="text-lg font-bold">Sem permissão</h2><p className="mt-3 text-sm leading-6 text-white/65">O código do material é definido exclusivamente pelo OPEC, pelos coordenadores ou pelo ADM Desenvolvedor. Você pode continuar o cadastro normalmente.</p><button type="button" onClick={()=>setSemPermissaoCodigo(false)} className="mt-5 w-full rounded-xl bg-[#e2fa00] px-4 py-3 text-sm font-bold text-black">Entendi</button></section></div>,document.body)}
-      {materialAtribuir&&administrador&&<AtribuirMaterial material={materialAtribuir} fechar={()=>setMaterialAtribuir(null)} aoSalvar={()=>{setMaterialAtribuir(null);setSucesso('Atribuição atualizada.')}}/>}
+      {materialAtribuir&&administrador&&<AtribuirMaterial material={materialAtribuir} fechar={()=>setMaterialAtribuir(null)} aoSalvar={()=>{setMaterialAtribuir(null);setRevisaoResponsaveis(n=>n+1);setSucesso('Atribuição atualizada.')}}/>}
       {dialogo && createPortal(<div className="scc-modal-backdrop fixed inset-0 z-[120] flex items-center justify-center overflow-hidden bg-black/85 p-2 backdrop-blur-md sm:p-4" role="presentation">
         <section role="dialog" aria-modal="true" aria-labelledby="titulo-formulario" className="flex max-h-[calc(100dvh-16px)] w-full max-w-[840px] min-h-0 flex-col overflow-hidden rounded-[22px] border border-white/15 bg-[#1f1f1f] shadow-2xl sm:max-h-[calc(100dvh-32px)]">
           <div className="flex shrink-0 items-start justify-between gap-3 border-b border-white/10 px-4 py-3 sm:px-7 sm:py-4">
