@@ -90,7 +90,7 @@ export default function CentralNotificacoes({usuarioId,podePublicar}:{usuarioId:
     inicial=false
     if(novas.length&&!painelAberto.current){
      resumoExibido.current=true
-     setPopUp({notificacao:novas[0],quantidade:novas.length,inicial:false})
+     setPopUp(anterior=>({notificacao:novas[0],quantidade:novas.length+(anterior&&!anterior.inicial?anterior.quantidade:0),inicial:false}))
     }
    }catch{/* a proxima consulta tenta novamente */}
    finally{consultando=false;if(repetir&&ativo){repetir=false;void verificarNovas()}}
@@ -115,11 +115,7 @@ export default function CentralNotificacoes({usuarioId,podePublicar}:{usuarioId:
   try{if(sessionStorage.getItem(chave))return;sessionStorage.setItem(chave,'1')}catch{/* armazenamento opcional */}
   setPopUp({quantidade:total,inicial:true})
  },[total,usuarioId])
- useEffect(()=>{
-  if(!popUp)return
-  const timer=window.setTimeout(()=>setPopUp(null),8000)
-  return()=>window.clearTimeout(timer)
- },[popUp])
+ // O aviso permanece visível até ser dispensado ou aberto pelo colaborador.
  useEffect(()=>{
   if(!aberta)return
   painelRef.current?.focus()
