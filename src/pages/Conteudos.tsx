@@ -9,6 +9,7 @@ import { useCoresSecoes, corDaSecao, paletaSecoes } from '../lib/coresSecoes'
 import { useCoresIndicadores, indicadores, coresPadrao, type CoresIndicadores, type IndicadorId } from '../lib/coresIndicadores'
 import { useAuth } from '../context/AuthContext'
 import CampoData from '../components/CampoData'
+import EnvioMaterialModal, { type EstadoEnvioMaterial } from '../components/EnvioMaterialModal'
 import GerenciarCatalogoMaterial from '../components/GerenciarCatalogoMaterial'
 import { dataLocal, normalizeName, nomeMaterial } from '../lib/nomeMaterial'
 import { uploadDrive, type UploadDriveResultado } from '../services/uploadDrive'
@@ -362,6 +363,9 @@ export default function Conteudos() {
   const [uploadConcluido,setUploadConcluido]=useState<UploadDriveResultado|null>(null)
   const [progressoVideo,setProgressoVideo]=useState(0)
   const [enviandoVideo,setEnviandoVideo]=useState(false)
+  const [estadoEnvio,setEstadoEnvio]=useState<EstadoEnvioMaterial|null>(null)
+  const [tituloEnvio,setTituloEnvio]=useState('')
+  const [mensagemEnvio,setMensagemEnvio]=useState('')
   const [chaveVideo,setChaveVideo]=useState(0)
   useEffect(()=>{setVideoMaterial(null);setUploadConcluido(null);setProgressoVideo(0);setEnviandoVideo(false);setChaveVideo(n=>n+1)},[dialogo])
   const [gerenciarCatalogo,setGerenciarCatalogo]=useState<'tipo'|'destino'|null>(null)
@@ -422,7 +426,7 @@ export default function Conteudos() {
   useEffect(() => {
     if (!dialogo && !exclusao && !exclusaoSecao) return
     const aoTeclar = (event: KeyboardEvent) => {
-      if (event.key === 'Escape' && !salvando) {
+      if (event.key === 'Escape' && !salvando && !estadoEnvio && !catalogoOcupado) {
         setDialogo(null)
         setExclusao(null)
         setExclusaoSecao(null)
@@ -430,7 +434,7 @@ export default function Conteudos() {
     }
     window.addEventListener('keydown', aoTeclar)
     return () => window.removeEventListener('keydown', aoTeclar)
-  }, [dialogo, exclusao, exclusaoSecao, salvando])
+  }, [dialogo, exclusao, exclusaoSecao, salvando, estadoEnvio, catalogoOcupado])
 
   useEffect(()=>{if(!alvoNotificacao)return;const m=materiais.find(i=>i.id===alvoNotificacao);if(m)setAbertas(v=>({...v,[m.secao_id]:true}))},[alvoNotificacao,materiais])
   const mudar = <K extends keyof Formulario,>(chave: K, valor: Formulario[K]) => {
@@ -474,9 +478,18 @@ export default function Conteudos() {
     setSucesso('')
   }
 
-  async function salvarFormulario(event: FormEvent<HTMLFormElement>) {
-    event.preventDefault()
-    if (!dialogo || salvando || catalogoOcupado || (!podeEditar && !(podeEnviar && dialogo.modo === 'novo'))) return
+  function finalizarEnvio(){setEstadoEnvio(null);setDialogo(null);setErro('');if(podeEnviar)setAbaGrade('gerenciamento')}
+  function enviarOutroMaterial(){
+    const secao=formulario.secao_id
+    setEstadoEnvio(null);setMensagemEnvio('');setTituloEnvio('');setErro('');setSucesso('')
+    setFormulario(formularioInicial(secao));setComplementoNome('');setDataNome(dataLocal());setConfirmouRevisao(false);setSemPermissaoCodigo(false)
+    setVideoMaterial(null);setUploadConcluido(null);setProgressoVideo(0);setChaveVideo(n=>n+1)
+    setDialogo({modo:'novo'})
+    requestAnimationFrame(()=>document.getElementById('material-secao')?.focus())
+  }
+  async function salvarFormulario(event?: FormEvent<HTMLFormElement>) {
+    event?.preventDefault()
+    if (!dialogo || salvando || estadoEnvio==='sucesso' || catalogoOcupado || (!podeEditar && !(podeEnviar && dialogo.modo === 'novo'))) return
     const entrada = formulario
     const codigo = podeCodigo ? entrada.codigo.trim() || null : dialogo.modo==='editar' ? dialogo.original?.codigo??null : null
     const titulo = usarPadrao ? tituloPadrao : entrada.titulo.trim()
@@ -514,15 +527,17 @@ export default function Conteudos() {
       setErro('Já existe um material com esse código na seção escolhida.')
       return
     }
+    const mostrarEnvio=dialogo.modo!=='editar'
     setSalvando(true)
-    setErro('')
+    setErro('');setMensagemEnvio('')
+    if(mostrarEnvio){setTituloEnvio(titulo);setEstadoEnvio(videoMaterial&&!uploadConcluido?'upload':'registro')}
     try {
       if(videoMaterial&&destinoPadrao&&duracao!==null){
         if(uploadConcluido){if(uploadConcluido.nome!==titulo+'.mp4')throw new Error('O nome do vídeo enviado não corresponde mais à prévia. Use o arquivo já enviado ou reabra o formulário.');link=uploadConcluido.url}
         else {
           setEnviandoVideo(true);setProgressoVideo(0)
           const resultado=await uploadDrive({arquivo:videoMaterial,destinoId:destinoPadrao.id,complemento:complementoNome,duracao,nomePrevisto:titulo+'.mp4',progresso:setProgressoVideo})
-          setUploadConcluido(resultado);setFormulario(v=>({...v,link_externo:resultado.url}));link=resultado.url;setEnviandoVideo(false)
+          setUploadConcluido(resultado);setFormulario(v=>({...v,link_externo:resultado.url}));link=resultado.url;setEnviandoVideo(false);if(mostrarEnvio)setEstadoEnvio('registro')
         }
       }
       const campos = {
@@ -537,7 +552,7 @@ export default function Conteudos() {
         const { error } = await supabase.from('solicitacoes_grade').insert({ tipo: 'entrada', dados: {...campos,destino_padrao_id:destinoNome,tipo_padrao:tipoNome,complemento_padrao:complementoNome,data_nome:dataNome} })
         if (error) throw error
         setSucesso('Material enviado para conferência. Ainda não está na grade.')
-        setAbaGrade('gerenciamento')
+        setAbaGrade('gerenciamento');setRevisaoGrade(n=>n+1)
       } else if (dialogo.modo === 'editar' && dialogo.original) {
         // Atualiza somente os campos realmente alterados: alterações comuns
         // continuam funcionando antes do grant para código e seção.
@@ -566,12 +581,14 @@ export default function Conteudos() {
         setSucesso(dialogo.modo === 'duplicar' ? 'Material duplicado com um novo código.' : 'Material cadastrado.')
       }
       setAbertas(atual => ({ ...atual, [campos.secao_id]: true }))
-      setDialogo(null)
+      if(mostrarEnvio)setEstadoEnvio('sucesso');else setDialogo(null)
       setBusca('')
       setFiltroProducao('todos')
       setFiltroGrade('todas')
     } catch (e) {
-      setErro(e instanceof Error ? e.message : erroAmigavel(e, 'Não foi possível salvar. Verifique as permissões e tente novamente.'))
+      const mensagem=e instanceof Error ? e.message : erroAmigavel(e, 'Não foi possível salvar. Verifique as permissões e tente novamente.')
+      setErro(mensagem)
+      if(mostrarEnvio){setMensagemEnvio(mensagem);setEstadoEnvio('erro')}
     } finally {
       setEnviandoVideo(false);setSalvando(false)
     }
@@ -784,7 +801,7 @@ export default function Conteudos() {
       </nav>}
       {abaGrade==='gerenciamento' && acessoGerenciamento ? <>
         {sucesso && <p role="status" className="mb-4 rounded-xl bg-emerald-400/10 p-3 text-sm text-emerald-200">{sucesso}</p>}
-        <CentralAprovacao podeCodigo={podeCodigo} podeStatus={administrador} referencia={referenciaNotificacao} meuId={perfil?.id} revisarEntrada={podeRevisarEntrada} revisarExclusao={podeRevisarExclusao} enviar={podeEnviar}
+        <CentralAprovacao key={revisaoGrade} podeCodigo={podeCodigo} podeStatus={administrador} referencia={referenciaNotificacao} meuId={perfil?.id} revisarEntrada={podeRevisarEntrada} revisarExclusao={podeRevisarExclusao} enviar={podeEnviar}
           aoRevisar={()=>setRevisaoGrade(n=>n+1)} aoReenviar={pedido=>{
             setTipoNome(pedido.dados.tipo_padrao??'CH');setDestinoNome(pedido.dados.destino_padrao_id??'');setComplementoNome(pedido.dados.complemento_padrao??'');setDataNome(pedido.dados.data_nome??dataLocal());setSemPermissaoCodigo(false)
             setFormulario({...formularioInicial(pedido.dados.secao_id),codigo:'',titulo:pedido.dados.titulo,duracao_segundos:String(pedido.dados.duracao_segundos??''),link_externo:pedido.dados.link_externo??'',observacoes:pedido.dados.observacoes??'',vigencia_inicio:pedido.dados.vigencia_inicio??'',vigencia_fim:pedido.dados.vigencia_fim??''})
@@ -1140,7 +1157,7 @@ export default function Conteudos() {
           </div>
           <form onSubmit={e => void salvarFormulario(e)} className="flex min-h-0 flex-1 flex-col">
             <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain px-4 py-4 sm:px-7 sm:py-5" style={{scrollbarGutter:"stable"}}>
-            <fieldset disabled={salvando} className="grid min-w-0 gap-3 sm:grid-cols-2 sm:gap-4">
+            <fieldset disabled={salvando||!!estadoEnvio} className="grid min-w-0 gap-3 sm:grid-cols-2 sm:gap-4">
             <div className="min-w-0"><div className="flex flex-wrap items-start justify-between gap-x-2"><label htmlFor="material-secao" className={rotulo}>Seção</label>{podeCategorias&&<button type="button" disabled={salvando||catalogoOcupado} onClick={()=>{setAdicionarSecaoModal(v=>!v);setErroSecaoModal('')}} className="inline-flex items-center gap-1 text-xs font-bold text-blue-400 hover:text-blue-300 disabled:opacity-40">{adicionarSecaoModal?'Fechar cadastro':<><Plus size={13}/> Adicionar seção</>}</button>}</div>
               <select id="material-secao" className={campo} required value={formulario.secao_id} onChange={e => mudar('secao_id', e.target.value)}>
                 <option value="" disabled>Selecione uma seção</option>
@@ -1215,7 +1232,6 @@ export default function Conteudos() {
             </fieldset>
             </div>
             <div className="shrink-0 border-t border-white/10 bg-[#1f1f1f] px-4 py-3 sm:px-7 sm:py-4">
-              {enviandoVideo&&<div role="status" className="mb-3"><div className="mb-1 flex justify-between text-xs text-white/70"><span>Enviando vídeo ao Google Drive…</span><span>{progressoVideo}%</span></div><progress value={progressoVideo} max={100} className="block h-2 w-full accent-[#e2fa00]"/></div>}
               {erro && <p role="alert" className="mb-2 max-h-20 overflow-y-auto rounded-lg border border-red-500/30 bg-red-500/10 p-2 text-xs text-red-200">{erro}</p>}
               <div className="flex flex-wrap justify-end gap-2 sm:gap-3">
               <button type="button" disabled={salvando||catalogoOcupado} onClick={() => { setDialogo(null); setErro('') }} className="flex-1 rounded-xl border border-white/15 px-3 py-3 text-sm font-bold text-white/70 sm:flex-none sm:px-5">Cancelar</button>
@@ -1228,6 +1244,7 @@ export default function Conteudos() {
         </section>
       </div>,document.body)}
 
+      {estadoEnvio&&<EnvioMaterialModal estado={estadoEnvio} progresso={progressoVideo} titulo={tituloEnvio} aprovacao={podeEnviar} arquivoEnviado={!!uploadConcluido} mensagem={mensagemEnvio} aoOutro={enviarOutroMaterial} aoFinalizar={finalizarEnvio} aoTentar={()=>{setEstadoEnvio(null);void salvarFormulario()}} aoVoltar={()=>setEstadoEnvio(null)}/>}
       {exclusaoSecao && (() => {
         const origem = exclusaoSecao.secao
         const itensOrigem = materiais.filter(m => m.secao_id === origem.id)
