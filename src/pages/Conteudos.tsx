@@ -603,7 +603,7 @@ export default function Conteudos() {
     (!busca.trim() && filtroProducao === 'todos' && filtroGrade === 'todas') || filtrados.some(m => m.secao_id === secao.id)
   )
   const vencidos = materiais.filter(m => vencidoGrade(m, hoje))
-  const totalUso = materiais.filter(m => m.status_grade === 'em_utilizacao' && !vencidoGrade(m, hoje)).length
+  const totalUso = materiais.filter(m => m.status_grade === 'em_utilizacao' && !vencidoGrade(m, hoje) && (!m.vigencia_inicio || m.vigencia_inicio <= hoje)).length
   const totalAtualizar = materiais.filter(m => m.status_producao === 'precisa_atualizar').length
   const totalGravar = materiais.filter(m => m.status_producao === 'precisa_gravar').length
   const nomeSecaoExclusao = exclusao ? secoes.find(s => s.id === exclusao.material.secao_id)?.nome : ''
@@ -636,7 +636,7 @@ export default function Conteudos() {
     <main className="scc-materials-page scc-fluid-content min-h-[calc(100svh-90px)] pb-20 pt-7 sm:pt-9">
       {acessoGerenciamento && <nav aria-label="Grade e gerenciamento" className="mb-5 flex w-fit gap-1 rounded-xl border border-white/10 bg-[#1f1f1f] p-1">
         <button type="button" onClick={() => { setAbaGrade('grade'); setRevisaoGrade(n=>n+1) }} className={'rounded-lg px-4 py-3 text-xs font-bold '+(abaGrade==='grade'?'bg-white text-black':'text-white/60')}>Grade</button>
-        <button type="button" onClick={() => setAbaGrade('gerenciamento')} className={'rounded-lg px-4 py-3 text-xs font-bold '+(abaGrade==='gerenciamento'?'bg-white text-black':'text-white/60')} >Gerenciamento{administrador && vencidos.length > 0 && <span className="ml-2 rounded-md bg-red-500/20 px-1.5 py-0.5 text-red-300">{vencidos.length}</span>}</button>
+        <button type="button" onClick={() => { setAbaGrade('gerenciamento'); setRevisaoGrade(n=>n+1) }} className={'rounded-lg px-4 py-3 text-xs font-bold '+(abaGrade==='gerenciamento'?'bg-white text-black':'text-white/60')} >Gerenciamento{administrador && vencidos.length > 0 && <span className="ml-2 rounded-md bg-red-500/20 px-1.5 py-0.5 text-red-300">{vencidos.length}</span>}</button>
       </nav>}
       {abaGrade==='gerenciamento' && acessoGerenciamento ? <>
         {sucesso && <p role="status" className="mb-4 rounded-xl bg-emerald-400/10 p-3 text-sm text-emerald-200">{sucesso}</p>}
