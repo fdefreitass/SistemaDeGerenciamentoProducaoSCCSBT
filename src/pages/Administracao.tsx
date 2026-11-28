@@ -1,14 +1,13 @@
 import { useEffect, useState } from 'react'
 import { Link } from 'react-router'
-import { Check, Copy, KeyRound, LockKeyhole, RefreshCw, Search, ShieldAlert, ShieldCheck, Trash2, UserRoundCog, UserRoundX, UserRoundCheck, X } from 'lucide-react'
+import { Check, Copy, KeyRound, LockKeyhole, RefreshCw, Search, ShieldAlert, ShieldCheck, Trash2, UserRoundX, UserRoundCheck, X } from 'lucide-react'
 import { useAuth } from '../context/AuthContext'
 import { modoDemo, obterSupabase } from '../lib/supabase'
 import { listarUsuarios, redefinirSenhaUsuario, gerenciarUsuario, type AcaoGerenciamento, type UsuarioResumo } from '../services/usuarios'
 import ConviteUsuario from '../components/ConviteUsuario'
 import Avatar from '../components/Avatar'
-import type { Papel } from '../types/materiais'
 
-const nomesPapel: Record<Papel, string> = { admin: 'Administrador', editor: 'Editor', leitor: 'Leitor', opec: 'OPEC', producao: 'Produção' }
+type AcaoConta = Exclude<AcaoGerenciamento, 'alterar_papel'>
 
 
 type SetorOrganizacional = 'producao' | 'master' | 'opec'
@@ -17,7 +16,7 @@ type Hierarquia = { perfil_id: string; setor: SetorOrganizacional | null; cargo:
 const setores: Record<SetorOrganizacional, string> = { producao: 'Produção', master: 'Master', opec: 'OPEC' }
 const cargos: Record<CargoOrganizacional, string> = { adm_desenvolvedor: 'ADM Desenvolvedor', diretor: 'Diretor', coordenador: 'Coordenador', colaborador: 'Colaborador' }
 
-function HierarquiaOrganizacional({ usuarios, meuId }: { usuarios: UsuarioResumo[]; meuId?: string }) {
+function HierarquiaOrganizacional({ usuarios, meuId, aoAtualizar }: { usuarios: UsuarioResumo[]; meuId?: string; aoAtualizar: (dados: Hierarquia[]) => void }) {
   const [registros, setRegistros] = useState<Hierarquia[]>([])
   const [selecionado, setSelecionado] = useState('')
   const [cargo, setCargo] = useState<Exclude<CargoOrganizacional, 'adm_desenvolvedor'>>('colaborador')
@@ -36,12 +35,12 @@ function HierarquiaOrganizacional({ usuarios, meuId }: { usuarios: UsuarioResumo
     let ativo = true
     setPronto(false)
     void consultar().then(dados => {
-      if (ativo) { setRegistros(dados); setPronto(true) }
+      if (ativo) { setRegistros(dados); aoAtualizar(dados); setPronto(true) }
     }).catch(() => {
       if (ativo) { setFalha(true); setMensagem('Não foi possível carregar a hierarquia.') }
     })
     return () => { ativo = false }
-  }, [usuarios])
+  }, [usuarios, aoAtualizar])
 
   function selecionar(id: string) {
     setSelecionado(id)
@@ -68,8 +67,10 @@ function HierarquiaOrganizacional({ usuarios, meuId }: { usuarios: UsuarioResumo
         ? await tabela.update(valores).eq('perfil_id', selecionado).select('perfil_id').single()
         : await tabela.insert({ perfil_id: selecionado, ...valores }).select('perfil_id').single()
       if (resultado.error || !resultado.data) throw new Error('Não foi possível salvar. Verifique sua autorização.')
-      setRegistros(await consultar())
-      setMensagem('Hierarquia atualizada. As permissões operacionais legadas permanecem inalteradas.')
+      const dados = await consultar()
+      setRegistros(dados)
+      aoAtualizar(dados)
+      setMensagem('Cargo e setor atualizados. O acesso compatível foi sincronizado no banco.')
     } catch (e) {
       setFalha(true)
       setMensagem(e instanceof Error ? e.message : 'Falha ao salvar a hierarquia.')
@@ -98,7 +99,7 @@ function HierarquiaOrganizacional({ usuarios, meuId }: { usuarios: UsuarioResumo
   })
   return <section className="mt-7 rounded-2xl border border-white/10 bg-[#1f1f1f] p-5 sm:p-6">
     <h2 className="text-xl font-extrabold">Hierarquia organizacional</h2>
-    <p className="mt-2 text-xs leading-5 text-white/55">V3 · Defina setor e cargo sem recriar contas. Durante a transição, o perfil de acesso atual continua valendo.</p>
+    <p className="mt-2 text-xs leading-5 text-white/55">Defina setor e cargo em um único lugar. Os acessos compatíveis são atualizados automaticamente.</p>
     {pronto && <>
       <div className="mt-5 space-y-3">
         {grupo('ADM Desenvolvedor', ordenados.filter(u => registros.some(h => h.perfil_id === u.id && h.cargo === 'adm_desenvolvedor')))}
@@ -137,6 +138,11 @@ export default function Administracao() {
   const { perfil } = useAuth()
   const administrador = Boolean(!modoDemo && perfil?.ativo && perfil.papel === 'admin')
   const [usuarios, setUsuarios] = useState<UsuarioResumo[]>([])
+  const [hierarquia, setHierarquia] = useState<Hierarquia[]>([])
+  function descricaoCargo(id: string) {
+    const h = hierarquia.find(item => item.perfil_id === id)
+    return h ? cargos[h.cargo] + (h.setor ? ' · ' + setores[h.setor] : '') : 'Não definido'
+  }
   const [carregando, setCarregando] = useState(true)
   const [atualizando, setAtualizando] = useState(false)
   const [erro, setErro] = useState('')
@@ -147,11 +153,9 @@ export default function Administracao() {
   const [copiado, setCopiado] = useState(false)
   const [processando, setProcessando] = useState(false)
   const [alvoGestao, setAlvoGestao] = useState<UsuarioResumo | null>(null)
-  const [acaoGestao, setAcaoGestao] = useState<AcaoGerenciamento>('alterar_papel')
-  const [novoPapel, setNovoPapel] = useState<Papel>('leitor')
+  const [acaoGestao, setAcaoGestao] = useState<AcaoConta>('desativar')
   const [confirmaGestao, setConfirmaGestao] = useState(false)
   const [nomeDigitado, setNomeDigitado] = useState('')
-  const [adminDigitado, setAdminDigitado] = useState('')
   const [processandoGestao, setProcessandoGestao] = useState(false)
   const [sucesso, setSucesso] = useState('')
 
@@ -215,14 +219,12 @@ export default function Administracao() {
     }
   }
 
-  function abrirGestao(usuario: UsuarioResumo, acao: AcaoGerenciamento) {
+  function abrirGestao(usuario: UsuarioResumo, acao: AcaoConta) {
     if (usuario.id === perfil?.id) return
     setAlvoGestao(usuario)
     setAcaoGestao(acao)
-    setNovoPapel(usuario.papel)
     setConfirmaGestao(false)
     setNomeDigitado('')
-    setAdminDigitado('')
     setErro('')
     setSucesso('')
   }
@@ -232,26 +234,20 @@ export default function Administracao() {
     setAlvoGestao(null)
     setConfirmaGestao(false)
     setNomeDigitado('')
-    setAdminDigitado('')
   }
 
   async function executarGestao() {
     if (!administrador || !alvoGestao || !confirmaGestao || processandoGestao || alvoGestao.id === perfil?.id) return
-    if (acaoGestao === 'alterar_papel' && (novoPapel === alvoGestao.papel ||
-      (novoPapel === 'admin' && adminDigitado !== 'ADMIN'))) return
     if (acaoGestao === 'excluir' && nomeDigitado !== alvoGestao.nome) return
 
-    const confirmacao = acaoGestao === 'alterar_papel'
-      ? novoPapel === 'admin' ? 'CONCEDER ADMIN' : 'ALTERAR PERMISSAO'
-      : acaoGestao === 'excluir' ? nomeDigitado
+    const confirmacao = acaoGestao === 'excluir' ? nomeDigitado
       : acaoGestao === 'desativar' ? 'DESATIVAR' : 'REATIVAR'
 
     setProcessandoGestao(true)
     setErro('')
     setSucesso('')
     try {
-      const resultado = await gerenciarUsuario(alvoGestao.id, acaoGestao, confirmacao,
-        acaoGestao === 'alterar_papel' ? novoPapel : undefined)
+      const resultado = await gerenciarUsuario(alvoGestao.id, acaoGestao, confirmacao)
       await carregar()
       setAlvoGestao(null)
       setSucesso(resultado.mensagem)
@@ -271,7 +267,7 @@ export default function Administracao() {
   }
 
   const termo = busca.trim().toLocaleLowerCase('pt-BR')
-  const filtrados = usuarios.filter(u => (u.nome + ' ' + u.papel).toLocaleLowerCase('pt-BR').includes(termo))
+  const filtrados = usuarios.filter(u => (u.nome + ' ' + descricaoCargo(u.id)).toLocaleLowerCase('pt-BR').includes(termo))
   const ativos = usuarios.filter(u => u.ativo).length
   const pendentes = usuarios.filter(u => u.troca_senha_pendente).length
 
@@ -290,7 +286,7 @@ export default function Administracao() {
         </button>
       </div>
       <ConviteUsuario aoConvidar={() => void carregar()} />
-      <HierarquiaOrganizacional usuarios={usuarios} meuId={perfil?.id} />
+      <HierarquiaOrganizacional usuarios={usuarios} meuId={perfil?.id} aoAtualizar={setHierarquia} />
 
       <div className="mt-7 grid grid-cols-2 gap-3 lg:grid-cols-4">
         {[
@@ -324,7 +320,7 @@ export default function Administracao() {
             <thead className="bg-[#262626] text-[11px] uppercase tracking-wider text-white/55">
               <tr>
                 <th scope="col" className="px-5 py-4">Colaborador</th>
-                <th scope="col" className="px-5 py-4">Perfil</th>
+                <th scope="col" className="px-5 py-4">Cargo e setor</th>
                 <th scope="col" className="px-5 py-4">Situação</th>
                 <th scope="col" className="px-5 py-4">Cadastrado</th>
                 <th scope="col" className="px-5 py-4 text-right">Ações</th>
@@ -339,7 +335,7 @@ export default function Administracao() {
                       <span className="min-w-0 truncate font-semibold" title={usuario.nome}>{usuario.nome}</span>
                     </div>
                   </td>
-                  <td className="px-5 py-3.5 text-white/70">{nomesPapel[usuario.papel]}</td>
+                  <td className="px-5 py-3.5 text-white/70">{descricaoCargo(usuario.id)}</td>
                   <td className="px-5 py-3.5">
                     <span className={usuario.ativo ? 'text-emerald-400' : 'text-red-400'}>
                       {usuario.ativo ? 'Ativo' : 'Inativo'}
@@ -352,11 +348,6 @@ export default function Administracao() {
                       <span className="text-xs text-white/40">Sua conta</span>
                     ) : (
                       <div className="flex items-center justify-end gap-2">
-                        <button type="button" onClick={() => abrirGestao(usuario, 'alterar_papel')}
-                          title="Alterar permissão" aria-label={`Alterar permissão de ${usuario.nome}`}
-                          className="inline-flex h-9 w-9 items-center justify-center rounded-lg border border-white/15 text-white/65 transition hover:border-blue-400/50 hover:bg-blue-400/10 hover:text-blue-300">
-                          <UserRoundCog size={16}/>
-                        </button>
                         {usuario.papel !== 'admin' && (
                           <button type="button" title="Redefinir senha" aria-label={`Redefinir senha de ${usuario.nome}`}
                             disabled={processando} onClick={() => {
@@ -409,8 +400,7 @@ export default function Administracao() {
                   ? <Trash2 size={28} className="text-red-400"/>
                   : <ShieldCheck size={28} className="text-blue-400"/>}
                 <h2 id="titulo-gestao" className="mt-4 text-2xl font-extrabold">
-                  {acaoGestao === 'alterar_papel' ? 'Alterar permissões'
-                    : acaoGestao === 'excluir' ? 'Excluir usuário'
+                  {acaoGestao === 'excluir' ? 'Excluir usuário'
                     : acaoGestao === 'desativar' ? 'Desativar acesso' : 'Reativar acesso'}
                 </h2>
               </div>
@@ -421,38 +411,9 @@ export default function Administracao() {
               <Avatar id={alvoGestao.id} nome={alvoGestao.nome} tamanho={42}/>
               <div className="min-w-0">
                 <p className="truncate text-sm font-bold">{alvoGestao.nome}</p>
-                <p className="text-xs text-white/50">Atual: {nomesPapel[alvoGestao.papel]} · {alvoGestao.ativo ? 'Ativo' : 'Inativo'}</p>
+                <p className="text-xs text-white/50">Atual: {descricaoCargo(alvoGestao.id)} · {alvoGestao.ativo ? 'Ativo' : 'Inativo'}</p>
               </div>
             </div>
-
-            {acaoGestao === 'alterar_papel' && (
-              <div className="mt-6">
-                <label htmlFor="novo-papel" className="text-xs font-semibold text-white/65">Novo perfil de acesso</label>
-                <select id="novo-papel" value={novoPapel} onChange={e => {
-                    setNovoPapel(e.target.value as Papel)
-                    setAdminDigitado('')
-                    setConfirmaGestao(false)
-                  }}
-                  className="mt-2 w-full rounded-xl border border-white/15 bg-[#050505] px-4 py-3 text-sm text-white outline-none focus:border-blue-400">
-                  <option value="leitor">Leitor — somente consulta</option>
-                  <option value="editor">Editor — gerencia materiais (legado)</option>
-                  <option value="opec">OPEC — gerencia a grade</option>
-                  <option value="producao">PRODUÇÃO — tarefas e consulta à grade</option>
-                  <option value="admin">Administrador — acesso total</option>
-                </select>
-                {novoPapel === 'admin' && (
-                  <div className="mt-4 space-y-3 rounded-xl border border-amber-400/20 bg-amber-400/5 p-4">
-                    <p className="text-sm leading-5 text-amber-100">Atenção: conceder Administrador permite gerenciar usuários e materiais. Só é possível promover contas ativas com primeiro acesso concluído.</p>
-                    <label htmlFor="confirmar-admin" className="block text-xs font-semibold text-white/65">
-                      Para confirmar, digite <strong>ADMIN</strong>
-                    </label>
-                    <input id="confirmar-admin" value={adminDigitado} autoComplete="off"
-                      onChange={e => setAdminDigitado(e.target.value)} placeholder="ADMIN"
-                      className="w-full rounded-xl border border-white/15 bg-[#050505] px-4 py-3 text-sm outline-none focus:border-amber-400" />
-                  </div>
-                )}
-              </div>
-            )}
 
             {acaoGestao === 'excluir' && (
               <div className="mt-6 space-y-4">
@@ -496,13 +457,11 @@ export default function Administracao() {
               </button>
               <button type="button" onClick={() => void executarGestao()}
                 disabled={processandoGestao || !confirmaGestao ||
-                  (acaoGestao === 'alterar_papel' && (novoPapel === alvoGestao.papel || (novoPapel === 'admin' && adminDigitado !== 'ADMIN'))) ||
                   (acaoGestao === 'excluir' && nomeDigitado !== alvoGestao.nome)}
                 className={`inline-flex items-center gap-2 rounded-xl px-5 py-3 text-sm font-extrabold disabled:cursor-not-allowed disabled:opacity-35 ${acaoGestao === 'excluir' ? 'bg-red-500 text-white' : 'bg-white text-black'}`}>
                 {acaoGestao === 'excluir' && <Trash2 size={16}/>}
                 {processandoGestao ? 'Processando...' :
                   acaoGestao === 'excluir' ? 'Excluir definitivamente' :
-                  acaoGestao === 'alterar_papel' ? 'Salvar permissão' :
                   acaoGestao === 'desativar' ? 'Desativar conta' : 'Reativar conta'}
               </button>
             </div>
