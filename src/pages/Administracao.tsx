@@ -2,13 +2,136 @@ import { useEffect, useState } from 'react'
 import { Link } from 'react-router'
 import { Check, Copy, KeyRound, LockKeyhole, RefreshCw, Search, ShieldAlert, ShieldCheck, Trash2, UserRoundCog, UserRoundX, UserRoundCheck, X } from 'lucide-react'
 import { useAuth } from '../context/AuthContext'
-import { modoDemo } from '../lib/supabase'
+import { modoDemo, obterSupabase } from '../lib/supabase'
 import { listarUsuarios, redefinirSenhaUsuario, gerenciarUsuario, type AcaoGerenciamento, type UsuarioResumo } from '../services/usuarios'
 import ConviteUsuario from '../components/ConviteUsuario'
 import Avatar from '../components/Avatar'
 import type { Papel } from '../types/materiais'
 
 const nomesPapel: Record<Papel, string> = { admin: 'Administrador', editor: 'Editor', leitor: 'Leitor', opec: 'OPEC', producao: 'Produção' }
+
+
+type SetorOrganizacional = 'producao' | 'master' | 'opec'
+type CargoOrganizacional = 'adm_desenvolvedor' | 'diretor' | 'coordenador' | 'colaborador'
+type Hierarquia = { perfil_id: string; setor: SetorOrganizacional | null; cargo: CargoOrganizacional }
+const setores: Record<SetorOrganizacional, string> = { producao: 'Produção', master: 'Master', opec: 'OPEC' }
+const cargos: Record<CargoOrganizacional, string> = { adm_desenvolvedor: 'ADM Desenvolvedor', diretor: 'Diretor', coordenador: 'Coordenador', colaborador: 'Colaborador' }
+
+function HierarquiaOrganizacional({ usuarios, meuId }: { usuarios: UsuarioResumo[]; meuId?: string }) {
+  const [registros, setRegistros] = useState<Hierarquia[]>([])
+  const [selecionado, setSelecionado] = useState('')
+  const [cargo, setCargo] = useState<Exclude<CargoOrganizacional, 'adm_desenvolvedor'>>('colaborador')
+  const [setor, setSetor] = useState<SetorOrganizacional>('producao')
+  const [ocupado, setOcupado] = useState(false)
+  const [pronto, setPronto] = useState(false)
+  const [mensagem, setMensagem] = useState('')
+  const [falha, setFalha] = useState(false)
+
+  async function consultar() {
+    const { data, error } = await obterSupabase().from('hierarquia_perfis').select('perfil_id,setor,cargo')
+    if (error) throw new Error('Não foi possível consultar a hierarquia.')
+    return (data ?? []) as Hierarquia[]
+  }
+  useEffect(() => {
+    let ativo = true
+    setPronto(false)
+    void consultar().then(dados => {
+      if (ativo) { setRegistros(dados); setPronto(true) }
+    }).catch(() => {
+      if (ativo) { setFalha(true); setMensagem('Não foi possível carregar a hierarquia.') }
+    })
+    return () => { ativo = false }
+  }, [usuarios])
+
+  function selecionar(id: string) {
+    setSelecionado(id)
+    setMensagem('')
+    setFalha(false)
+    const atual = registros.find(item => item.perfil_id === id)
+    setCargo(atual?.cargo === 'diretor' || atual?.cargo === 'coordenador' ? atual.cargo : 'colaborador')
+    setSetor(atual?.setor ?? 'producao')
+  }
+
+  const alvoHierarquia = usuarios.find(u => u.id === selecionado)
+  const registroAtual = registros.find(item => item.perfil_id === selecionado)
+  const podeSalvar = pronto && Boolean(alvoHierarquia) && selecionado !== meuId && registroAtual?.cargo !== 'adm_desenvolvedor' && !ocupado
+
+  async function salvar() {
+    if (!podeSalvar) return
+    setOcupado(true)
+    setMensagem('')
+    setFalha(false)
+    try {
+      const valores = { setor: cargo === 'diretor' ? null : setor, cargo }
+      const tabela = obterSupabase().from('hierarquia_perfis')
+      const resultado = registroAtual
+        ? await tabela.update(valores).eq('perfil_id', selecionado).select('perfil_id').single()
+        : await tabela.insert({ perfil_id: selecionado, ...valores }).select('perfil_id').single()
+      if (resultado.error || !resultado.data) throw new Error('Não foi possível salvar. Verifique sua autorização.')
+      setRegistros(await consultar())
+      setMensagem('Hierarquia atualizada. As permissões operacionais legadas permanecem inalteradas.')
+    } catch (e) {
+      setFalha(true)
+      setMensagem(e instanceof Error ? e.message : 'Falha ao salvar a hierarquia.')
+    } finally { setOcupado(false) }
+  }
+
+  function grupo(titulo: string, pessoas: UsuarioResumo[]) {
+    return <div className="rounded-xl border border-white/10 bg-[#050505]/50 p-4">
+      <h3 className="text-xs font-bold uppercase tracking-wider text-white/65">{titulo}</h3>
+      {pessoas.length === 0 ? <p className="mt-3 text-xs text-white/40">Nenhum colaborador</p> :
+        pessoas.map(u => {
+          const h = registros.find(r => r.perfil_id === u.id)
+          return <button key={u.id} type="button" disabled={ocupado || u.id === meuId || h?.cargo === 'adm_desenvolvedor'}
+            onClick={() => selecionar(u.id)}
+            className="mt-3 flex w-full items-center gap-2 rounded-lg p-2 text-left hover:bg-white/10 disabled:cursor-default">
+            <Avatar id={u.id} nome={u.nome} tamanho={32}/>
+            <span className="min-w-0 flex-1"><span className="block truncate text-sm font-semibold">{u.nome}</span>
+              <span className="block text-xs text-white/50">{h ? cargos[h.cargo] : 'Não definido'}{!u.ativo ? ' · Inativo' : ''}</span></span>
+          </button>
+        })}
+    </div>
+  }
+  const ordenados = [...usuarios].sort((a,b) => {
+    const nivel = (u: UsuarioResumo) => registros.find(r => r.perfil_id === u.id)?.cargo === 'coordenador' ? 0 : 1
+    return nivel(a) - nivel(b) || a.nome.localeCompare(b.nome, 'pt-BR')
+  })
+  return <section className="mt-7 rounded-2xl border border-white/10 bg-[#1f1f1f] p-5 sm:p-6">
+    <h2 className="text-xl font-extrabold">Hierarquia organizacional</h2>
+    <p className="mt-2 text-xs leading-5 text-white/55">V3 · Defina setor e cargo sem recriar contas. Durante a transição, o perfil de acesso atual continua valendo.</p>
+    {pronto && <>
+      <div className="mt-5 space-y-3">
+        {grupo('ADM Desenvolvedor', ordenados.filter(u => registros.some(h => h.perfil_id === u.id && h.cargo === 'adm_desenvolvedor')))}
+        {grupo('Diretoria', ordenados.filter(u => registros.some(h => h.perfil_id === u.id && h.cargo === 'diretor')))}
+        <div className="grid gap-3 lg:grid-cols-3">
+          {(Object.keys(setores) as SetorOrganizacional[]).map(s => <div key={s}>{grupo(setores[s], ordenados.filter(u => registros.some(h => h.perfil_id === u.id && h.setor === s)))}</div>)}
+        </div>
+        {grupo('Sem hierarquia definida', ordenados.filter(u => !registros.some(h => h.perfil_id === u.id)))}
+      </div>
+      <div className="mt-5 grid gap-3 sm:grid-cols-3">
+        <label className="text-xs font-semibold text-white/65">Colaborador
+          <select value={selecionado} disabled={ocupado} onChange={e => selecionar(e.target.value)} className="mt-2 w-full rounded-xl border border-white/15 bg-[#050505] px-3 py-3 text-sm text-white">
+            <option value="">Selecione...</option>
+            {ordenados.filter(u => u.id !== meuId && !registros.some(h => h.perfil_id === u.id && h.cargo === 'adm_desenvolvedor')).map(u => <option key={u.id} value={u.id}>{u.nome}</option>)}
+          </select>
+        </label>
+        <label className="text-xs font-semibold text-white/65">Cargo
+          <select value={cargo} disabled={ocupado || !selecionado} onChange={e => setCargo(e.target.value as typeof cargo)} className="mt-2 w-full rounded-xl border border-white/15 bg-[#050505] px-3 py-3 text-sm text-white">
+            <option value="diretor">Diretor</option><option value="coordenador">Coordenador</option><option value="colaborador">Colaborador</option>
+          </select>
+        </label>
+        <label className="text-xs font-semibold text-white/65">Setor
+          <select value={cargo === 'diretor' ? '' : setor} disabled={ocupado || !selecionado || cargo === 'diretor'} onChange={e => setSetor(e.target.value as SetorOrganizacional)} className="mt-2 w-full rounded-xl border border-white/15 bg-[#050505] px-3 py-3 text-sm text-white disabled:opacity-40">
+            {cargo === 'diretor' && <option value="">Todos os setores</option>}
+            {(Object.keys(setores) as SetorOrganizacional[]).map(s => <option key={s} value={s}>{setores[s]}</option>)}
+          </select>
+        </label>
+      </div>
+      <button type="button" disabled={!podeSalvar} onClick={() => void salvar()} className="mt-4 rounded-xl bg-white px-5 py-3 text-sm font-bold text-black disabled:opacity-35">{ocupado ? 'Salvando...' : 'Salvar hierarquia'}</button>
+    </>}
+    {mensagem && <p role={falha ? 'alert' : 'status'} className={`mt-4 text-sm ${falha ? 'text-red-300' : 'text-emerald-300'}`}>{mensagem}</p>}
+  </section>
+}
 
 export default function Administracao() {
   const { perfil } = useAuth()
@@ -167,6 +290,7 @@ export default function Administracao() {
         </button>
       </div>
       <ConviteUsuario aoConvidar={() => void carregar()} />
+      <HierarquiaOrganizacional usuarios={usuarios} meuId={perfil?.id} />
 
       <div className="mt-7 grid grid-cols-2 gap-3 lg:grid-cols-4">
         {[
