@@ -18,6 +18,7 @@ import { can } from './lib/permissoes'
 import GestaoTarefas from './pages/GestaoTarefas'
 import Padronizacao from './pages/Padronizacao'
 import MontarGrade from './pages/MontarGrade'
+import CentralNotificacoes from './components/CentralNotificacoes'
 
 const navegacao = [
   { rota: '/painel', texto: 'Visão geral', Icone: LayoutDashboard },
@@ -159,6 +160,7 @@ export default function App() {
             {titulos[pathname.toLowerCase()] ?? 'PRODUÇÃO SCC SBT'}
           </div>
           <div className="flex items-center justify-end gap-2.5">
+            {!modoDemo && perfil?.id && <CentralNotificacoes key={perfil.id} usuarioId={perfil.id} podePublicar={administrador} />}
             <div className="relative" ref={menuContaRef}>
               <button
                 type="button"
