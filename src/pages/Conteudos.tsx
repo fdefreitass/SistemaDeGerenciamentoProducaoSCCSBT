@@ -87,8 +87,8 @@ type PedidoGrade = {
   solicitante_id: string; solicitante_nome: string; motivo: string | null;
   estado: 'pendente' | 'aprovada' | 'devolvida'; criado_em: string; parecer: string | null;
 }
-function CentralAprovacao({ meuId, revisarEntrada, revisarExclusao, enviar, aoRevisar, aoReenviar, referencia, podeCodigo }: {
-  meuId?: string; revisarEntrada: boolean; revisarExclusao: boolean; enviar: boolean; referencia?: string; podeCodigo:boolean;
+function CentralAprovacao({ meuId, revisarEntrada, revisarExclusao, enviar, aoRevisar, aoReenviar, referencia, podeCodigo, podeStatus }: {
+  meuId?: string; revisarEntrada: boolean; revisarExclusao: boolean; enviar: boolean; referencia?: string; podeCodigo:boolean; podeStatus:boolean;
   aoRevisar: () => void; aoReenviar: (pedido: PedidoGrade) => void;
 }) {
   const [pedidos, setPedidos] = useState<PedidoGrade[]>([])
@@ -97,6 +97,8 @@ function CentralAprovacao({ meuId, revisarEntrada, revisarExclusao, enviar, aoRe
   const [decisao, setDecisao] = useState<{ pedido: PedidoGrade; estado: 'aprovada' | 'devolvida' } | null>(null)
   const [parecer, setParecer] = useState('')
   const [codigoAprovacao,setCodigoAprovacao]=useState('')
+  const [gradeAprovacao,setGradeAprovacao]=useState<StatusGrade>('aguardando_entrada')
+  const [producaoAprovacao,setProducaoAprovacao]=useState<StatusProducao>('precisa_gravar')
   const [confirmacao, setConfirmacao] = useState('')
   const [salvando, setSalvando] = useState(false)
   const [erro, setErro] = useState('')
@@ -123,7 +125,7 @@ function CentralAprovacao({ meuId, revisarEntrada, revisarExclusao, enviar, aoRe
     return () => { ativo = false }
   }, [meuId, revisarEntrada, revisarExclusao, enviar])
   function abrir(pedido: PedidoGrade, estado: 'aprovada' | 'devolvida') {
-    setDecisao({ pedido, estado }); setCodigoAprovacao(pedido.dados.codigo??''); setParecer(''); setConfirmacao(''); setErro(''); setSucesso('')
+    setDecisao({ pedido, estado }); setGradeAprovacao('aguardando_entrada'); setProducaoAprovacao('precisa_gravar'); setCodigoAprovacao(pedido.dados.codigo??''); setParecer(''); setConfirmacao(''); setErro(''); setSucesso('')
   }
   const exigeCodigo = decisao?.estado === 'aprovada' && decisao.pedido.tipo === 'exclusao'
   const codigoConfirmacao = decisao?.pedido.dados.codigo ?? decisao?.pedido.dados.titulo ?? ''
@@ -133,7 +135,7 @@ function CentralAprovacao({ meuId, revisarEntrada, revisarExclusao, enviar, aoRe
     setSalvando(true); setErro('')
     try {
       const { error } = await supabase.from('solicitacoes_grade')
-        .update({ estado: decisao.estado, parecer: parecer.trim() || null, ...(decisao.estado==='aprovada'&&decisao.pedido.tipo==='entrada'&&podeCodigo?{codigo_aprovacao:codigoAprovacao.trim()||null}:{}) })
+        .update({ estado: decisao.estado, parecer: parecer.trim() || null, ...(decisao.estado==='aprovada'&&decisao.pedido.tipo==='entrada'&&podeCodigo?{codigo_aprovacao:codigoAprovacao.trim()||null}:{}), ...(decisao.estado==='aprovada'&&decisao.pedido.tipo==='entrada'&&podeStatus?{status_grade_aprovacao:gradeAprovacao,status_producao_aprovacao:producaoAprovacao}:{}) })
         .eq('id', decisao.pedido.id).eq('estado', 'pendente').select('id').single()
       if (error) throw error
       setSucesso(decisao.estado === 'aprovada' ? 'Solicitação aprovada.' : 'Solicitação devolvida.')
@@ -198,6 +200,11 @@ function CentralAprovacao({ meuId, revisarEntrada, revisarExclusao, enviar, aoRe
           <textarea value={parecer} onChange={e=>setParecer(e.target.value)} maxLength={2000} rows={3} className={campo+' mt-2'}/>
         </label>
         {decisao.estado==='aprovada'&&decisao.pedido.tipo==='entrada'&&podeCodigo&&<label className="mt-4 block text-xs text-white/65">Código do material (OPEC / Coordenação)<input maxLength={20} value={codigoAprovacao} onChange={e=>setCodigoAprovacao(e.target.value)} placeholder="0001" className={campo+' mt-2'}/><span className="mt-1 block text-white/40">Pode ser definido agora ou posteriormente na grade.</span></label>}
+        {decisao.estado==='aprovada'&&decisao.pedido.tipo==='entrada'&&<div className="mt-4 grid gap-3 sm:grid-cols-2">
+          <label className="block text-xs text-white/65">Situação na grade<select disabled={!podeStatus||salvando} value={gradeAprovacao} onChange={e=>setGradeAprovacao(e.target.value as StatusGrade)} className={campo+' mt-2 disabled:!opacity-70'}>{statusGrade.map(s=><option key={s.value} value={s.value}>{s.label}</option>)}</select></label>
+          <label className="block text-xs text-white/65">Status de produção<select disabled={!podeStatus||salvando} value={producaoAprovacao} onChange={e=>setProducaoAprovacao(e.target.value as StatusProducao)} className={campo+' mt-2 disabled:!opacity-70'}>{statusProducao.map(s=><option key={s.value} value={s.value}>{s.label}</option>)}</select></label>
+          {!podeStatus&&<p className="sm:col-span-2 flex items-center gap-2 text-xs text-white/45"><LockKeyhole size={13}/> Apenas coordenadores e ADM podem alterar os status.</p>}
+        </div>}
         {exigeCodigo && <label className="mt-4 block text-xs text-red-200">Digite exatamente: {codigoConfirmacao}
           <input value={confirmacao} onChange={e=>setConfirmacao(e.target.value)} className={campo+' mt-2'}/>
         </label>}
@@ -411,8 +418,8 @@ export default function Conteudos() {
       titulo: material.titulo,
       duracao_segundos: material.duracao_segundos === null ? '' : String(material.duracao_segundos),
       vigencia_inicio: modo === 'duplicar' ? '' : material.vigencia_inicio ?? '', vigencia_fim: modo === 'duplicar' ? '' : material.vigencia_fim ?? '',
-      status_grade: modo === 'duplicar' ? '' : material.status_grade ?? '',
-      status_producao: modo === 'duplicar' ? '' : material.status_producao ?? '',
+      status_grade: modo === 'duplicar' ? 'aguardando_entrada' : material.status_grade ?? '',
+      status_producao: modo === 'duplicar' ? 'precisa_gravar' : material.status_producao ?? '',
       link_externo: material.link_externo ?? '',
       observacoes: material.observacoes ?? '',
     })
@@ -485,7 +492,8 @@ export default function Conteudos() {
         secao_id: entrada.secao_id, codigo, titulo,
         duracao_segundos: duracao, link_externo: link, observacoes,
         vigencia_inicio: entrada.vigencia_inicio || null, vigencia_fim: entrada.vigencia_fim || null,
-        status_grade: entrada.status_grade || null, status_producao: entrada.status_producao || null,
+        status_grade: administrador ? entrada.status_grade || null : dialogo.modo==='editar' ? dialogo.original?.status_grade??null : 'aguardando_entrada' as const,
+        status_producao: administrador ? entrada.status_producao || null : dialogo.modo==='editar' ? dialogo.original?.status_producao??null : 'precisa_gravar' as const,
       }
       if (podeEnviar && dialogo.modo === 'novo') {
         if (!supabase) throw new Error('Banco indisponível.')
@@ -536,7 +544,7 @@ export default function Conteudos() {
     material: Material, chave: 'status_grade' | 'status_producao',
     valor: StatusGrade | StatusProducao | null,
   ) {
-    if (!podeEditar || salvando) return
+    if (!administrador || salvando) return
     setSalvando(true)
     setErro('')
     setSucesso('')
@@ -732,7 +740,7 @@ export default function Conteudos() {
       </nav>}
       {abaGrade==='gerenciamento' && acessoGerenciamento ? <>
         {sucesso && <p role="status" className="mb-4 rounded-xl bg-emerald-400/10 p-3 text-sm text-emerald-200">{sucesso}</p>}
-        <CentralAprovacao podeCodigo={podeCodigo} referencia={referenciaNotificacao} meuId={perfil?.id} revisarEntrada={podeRevisarEntrada} revisarExclusao={podeRevisarExclusao} enviar={podeEnviar}
+        <CentralAprovacao podeCodigo={podeCodigo} podeStatus={administrador} referencia={referenciaNotificacao} meuId={perfil?.id} revisarEntrada={podeRevisarEntrada} revisarExclusao={podeRevisarExclusao} enviar={podeEnviar}
           aoRevisar={()=>setRevisaoGrade(n=>n+1)} aoReenviar={pedido=>{
             setTipoNome(pedido.dados.tipo_padrao??'CH');setDestinoNome(pedido.dados.destino_padrao_id??'');setComplementoNome(pedido.dados.complemento_padrao??'');setDataNome(pedido.dados.data_nome??dataLocal());setSemPermissaoCodigo(false)
             setFormulario({...formularioInicial(pedido.dados.secao_id),codigo:'',titulo:pedido.dados.titulo,duracao_segundos:String(pedido.dados.duracao_segundos??''),link_externo:pedido.dados.link_externo??'',observacoes:pedido.dados.observacoes??'',vigencia_inicio:pedido.dados.vigencia_inicio??'',vigencia_fim:pedido.dados.vigencia_fim??''})
@@ -1021,7 +1029,7 @@ export default function Conteudos() {
                     <td className="px-4 py-4 text-xs tabular-nums text-white/75">{m.duracao_segundos === null ? '—' : `${m.duracao_segundos}s`}</td>
                     <td className="px-4 py-3">
                       <select aria-label={'Situação na grade: ' + m.titulo} value={m.status_grade ?? ''}
-                        disabled={!podeEditar || salvando || (vencidoGrade(m,hoje) && !administrador)} onChange={e => void atualizarStatus(m, 'status_grade', e.target.value ? e.target.value as StatusGrade : null)}
+                        disabled={!administrador || salvando} onChange={e => void atualizarStatus(m, 'status_grade', e.target.value ? e.target.value as StatusGrade : null)}
                         className="w-full min-w-0 rounded-lg border border-white/10 bg-[#050505] px-2 py-2 text-xs text-white/85 outline-none focus:border-[#e2fa00]/50 disabled:opacity-55">
                         <option value="">Sem classificação</option>
                         {statusGrade.map(item => <option key={item.value} value={item.value}>{item.label}</option>)}
@@ -1029,7 +1037,7 @@ export default function Conteudos() {
                     </td>
                     <td className="px-4 py-3">
                       <select aria-label={'Status de produção: ' + m.titulo} value={m.status_producao ?? ''}
-                        disabled={!podeEditar || salvando} onChange={e => void atualizarStatus(m, 'status_producao', e.target.value ? e.target.value as StatusProducao : null)}
+                        disabled={!administrador || salvando} onChange={e => void atualizarStatus(m, 'status_producao', e.target.value ? e.target.value as StatusProducao : null)}
                         className="w-full min-w-0 rounded-lg border border-white/10 bg-[#050505] px-2 py-2 text-xs text-white/85 outline-none focus:border-[#e2fa00]/50 disabled:opacity-55">
                         <option value="">Sem classificação</option>
                         {statusProducao.map(item => <option key={item.value} value={item.value}>{item.label}</option>)}
@@ -1110,19 +1118,19 @@ export default function Conteudos() {
             <CampoData portal label="Início da vigência (opcional)" value={formulario.vigencia_inicio} max={formulario.vigencia_fim||undefined} disabled={Boolean(dialogo.original && dialogo.modo==='editar' && vencidoGrade(dialogo.original,hoje) && !administrador)} onChange={v=>mudar('vigencia_inicio',v)}/>
             <CampoData portal label="Fim da vigência (opcional)" value={formulario.vigencia_fim} min={formulario.vigencia_inicio||undefined} alinhar="right" disabled={Boolean(dialogo.original && dialogo.modo==='editar' && vencidoGrade(dialogo.original,hoje) && !administrador)} onChange={v=>mudar('vigencia_fim',v)}/>
             {dialogo.original && dialogo.modo==='editar' && vencidoGrade(dialogo.original,hoje) && administrador && <p className="sm:col-span-2 rounded-xl bg-amber-400/10 p-3 text-xs text-amber-200">Para renovar o material vencido, informe uma nova data final e substitua o link pelo arquivo atualizado.</p>}
-            {!podeEnviar && <><div><label htmlFor="material-grade" className={rotulo}>Situação na grade</label>
-              <select id="material-grade" className={campo} value={formulario.status_grade} onChange={e => mudar('status_grade', e.target.value as StatusGrade)}>
+            <div><label htmlFor="material-grade" className={rotulo}>Situação na grade</label>
+              <select id="material-grade" disabled={!administrador} title={!administrador?"Restrito à coordenação e ADM":undefined} className={campo+" disabled:!opacity-70"} value={formulario.status_grade} onChange={e => mudar('status_grade', e.target.value as StatusGrade)}>
                 <option value="">Sem classificação</option>
                 {statusGrade.map(s => <option key={s.value} value={s.value}>{s.label}</option>)}
               </select>
             </div>
             <div><label htmlFor="material-producao" className={rotulo}>Status de produção</label>
-              <select id="material-producao" className={campo} value={formulario.status_producao} onChange={e => mudar('status_producao', e.target.value as StatusProducao)}>
+              <select id="material-producao" disabled={!administrador} title={!administrador?"Restrito à coordenação e ADM":undefined} className={campo+" disabled:!opacity-70"} value={formulario.status_producao} onChange={e => mudar('status_producao', e.target.value as StatusProducao)}>
                 <option value="">Sem classificação</option>
                 {statusProducao.map(s => <option key={s.value} value={s.value}>{s.label}</option>)}
               </select>
             </div>
-            </>}
+            {!administrador&&<p className="sm:col-span-2 flex items-center gap-2 text-xs text-white/45"><LockKeyhole size={13}/> Somente coordenadores e ADM podem alterar a situação na grade e o status de produção.</p>}
             <div><label htmlFor="material-link" className={rotulo}>Link do arquivo (HTTPS)</label>
               <input id="material-link" required={podeEnviar&&!videoMaterial} readOnly={!!videoMaterial} type="url" className={campo} placeholder={videoMaterial?"Preenchido automaticamente após o upload":"https://..."} value={formulario.link_externo} onChange={e => mudar('link_externo', e.target.value)} />
             </div>
