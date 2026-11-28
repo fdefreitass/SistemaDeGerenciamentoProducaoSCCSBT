@@ -6,7 +6,8 @@ import {
 } from 'lucide-react'
 import { useLocation, useNavigate } from 'react-router'
 import { useCoresSecoes, corDaSecao, paletaSecoes } from '../lib/coresSecoes'
-import { useCoresIndicadores, indicadores, coresPadrao, type CoresIndicadores, type IndicadorId } from '../lib/coresIndicadores'
+import { useConfigGrade, opcoesStatus, type StatusConfig, type IndicadorConfig } from '../lib/configGrade'
+import PersonalizarGrade from '../components/PersonalizarGrade'
 import { useAuth } from '../context/AuthContext'
 import CampoData from '../components/CampoData'
 import EnvioMaterialModal, { type EstadoEnvioMaterial } from '../components/EnvioMaterialModal'
@@ -27,7 +28,7 @@ type FiltroProducao = StatusProducao | 'todos'
 
 function filtroProducaoInicial(params: URLSearchParams): FiltroProducao {
   const direto = params.get('producao')
-  if (statusProducao.some(item => item.value === direto)) return direto as StatusProducao
+  if (direto && (statusProducao.some(item => item.value === direto)||/^custom_[a-f0-9]{32}$/.test(direto))) return direto as StatusProducao
   const antigo = params.get('filtro')
   if (antigo === 'atualizar') return 'precisa_atualizar'
   if (antigo === 'gravar') return 'precisa_gravar'
@@ -35,7 +36,7 @@ function filtroProducaoInicial(params: URLSearchParams): FiltroProducao {
 }
 function filtroGradeInicial(params: URLSearchParams): StatusGrade | 'todas' {
   const grade = params.get('grade')
-  if (statusGrade.some(item => item.value === grade)) return grade as StatusGrade
+  if (grade && (statusGrade.some(item => item.value === grade)||/^custom_[a-f0-9]{32}$/.test(grade))) return grade as StatusGrade
   return params.get('filtro') === 'uso' ? 'em_utilizacao' : 'todas'
 }
 type ModoFormulario = 'novo' | 'editar' | 'duplicar'
@@ -89,8 +90,8 @@ type PedidoGrade = {
   solicitante_id: string; solicitante_nome: string; motivo: string | null;
   estado: 'pendente' | 'aprovada' | 'devolvida'; criado_em: string; parecer: string | null;
 }
-function CentralAprovacao({ meuId, revisarEntrada, revisarExclusao, enviar, aoRevisar, aoReenviar, referencia, podeCodigo, podeStatus }: {
-  meuId?: string; revisarEntrada: boolean; revisarExclusao: boolean; enviar: boolean; referencia?: string; podeCodigo:boolean; podeStatus:boolean;
+function CentralAprovacao({ meuId, revisarEntrada, revisarExclusao, enviar, aoRevisar, aoReenviar, referencia, podeCodigo, podeStatus, catalogoStatus }: {
+  meuId?: string; revisarEntrada: boolean; revisarExclusao: boolean; enviar: boolean; referencia?: string; podeCodigo:boolean; podeStatus:boolean; catalogoStatus:StatusConfig[];
   aoRevisar: () => void; aoReenviar: (pedido: PedidoGrade) => void;
 }) {
   const [pedidos, setPedidos] = useState<PedidoGrade[]>([])
@@ -203,8 +204,8 @@ function CentralAprovacao({ meuId, revisarEntrada, revisarExclusao, enviar, aoRe
         </label>
         {decisao.estado==='aprovada'&&decisao.pedido.tipo==='entrada'&&podeCodigo&&<label className="mt-4 block text-xs text-white/65">Código do material (OPEC / Coordenação)<input maxLength={20} value={codigoAprovacao} onChange={e=>setCodigoAprovacao(e.target.value)} placeholder="0001" className={campo+' mt-2'}/><span className="mt-1 block text-white/40">Pode ser definido agora ou posteriormente na grade.</span></label>}
         {decisao.estado==='aprovada'&&decisao.pedido.tipo==='entrada'&&<div className="mt-4 grid gap-3 sm:grid-cols-2">
-          <label className="block text-xs text-white/65">Situação na grade<select disabled={!podeStatus||salvando} value={gradeAprovacao} onChange={e=>setGradeAprovacao(e.target.value as StatusGrade)} className={campo+' mt-2 disabled:!opacity-70'}>{statusGrade.map(s=><option key={s.value} value={s.value}>{s.label}</option>)}</select></label>
-          <label className="block text-xs text-white/65">Status de produção<select disabled={!podeStatus||salvando} value={producaoAprovacao} onChange={e=>setProducaoAprovacao(e.target.value as StatusProducao)} className={campo+' mt-2 disabled:!opacity-70'}>{statusProducao.map(s=><option key={s.value} value={s.value}>{s.label}</option>)}</select></label>
+          <label className="block text-xs text-white/65">Situação na grade<select disabled={!podeStatus||salvando} value={gradeAprovacao} onChange={e=>setGradeAprovacao(e.target.value as StatusGrade)} className={campo+' mt-2 disabled:!opacity-70'}>{opcoesStatus(catalogoStatus,'grade',gradeAprovacao).map(s=><option key={s.value} value={s.value}>{s.label}</option>)}</select></label>
+          <label className="block text-xs text-white/65">Status de produção<select disabled={!podeStatus||salvando} value={producaoAprovacao} onChange={e=>setProducaoAprovacao(e.target.value as StatusProducao)} className={campo+' mt-2 disabled:!opacity-70'}>{opcoesStatus(catalogoStatus,'producao',producaoAprovacao).map(s=><option key={s.value} value={s.value}>{s.label}</option>)}</select></label>
           {!podeStatus&&<p className="sm:col-span-2 flex items-center gap-2 text-xs text-white/45"><LockKeyhole size={13}/> Apenas coordenadores e ADM podem alterar os status.</p>}
         </div>}
         {exigeCodigo && <label className="mt-4 block text-xs text-red-200">Digite exatamente: {codigoConfirmacao}
@@ -291,7 +292,7 @@ export default function Conteudos() {
   const navegar=useNavigate()
   const { perfil } = useAuth()
   const { cores, definirCor } = useCoresSecoes()
-  const { cores: coresIndicadores, definirCor: definirCorIndicador } = useCoresIndicadores()
+  const { status: catalogoStatus, visores, pronto: configPronta, erro: erroConfig, carregar: carregarConfig } = useConfigGrade()
   const [hierarquiaGrade, setHierarquiaGrade] = useState<{ perfil_id: string; setor: string | null; cargo: string } | null>(null)
   useEffect(() => {
     let ativo = true
@@ -308,6 +309,7 @@ export default function Conteudos() {
   const podeEditar = modoDemo || liderGrade || (cargoGrade === 'colaborador' && hierarquiaGrade?.setor === 'opec')
   const podeCategorias = podeEditar
   const podeCores = modoDemo || liderGrade
+  const podePersonalizar = !modoDemo && cargoGrade === 'adm_desenvolvedor'
   const administrador = modoDemo || cargoGrade === 'adm_desenvolvedor' || cargoGrade === 'coordenador'
   const podeCodigo = modoDemo || administrador || (cargoGrade!==null && hierarquiaGrade?.setor==='opec')
   const podeEnviar = !modoDemo && cargoGrade === 'colaborador' && hierarquiaGrade?.setor === 'producao'
@@ -337,7 +339,6 @@ export default function Conteudos() {
   const [filtroGrade, setFiltroGrade] = useState<StatusGrade | 'todas'>(() => filtroGradeInicial(new URLSearchParams(search)))
   const [filtroSecao,setFiltroSecao]=useState('todas')
   const [personalizandoIndicadores, setPersonalizandoIndicadores] = useState(false)
-  const [coresEmEdicao, setCoresEmEdicao] = useState<CoresIndicadores>({ ...coresPadrao })
   const [novaSecao, setNovaSecao] = useState('')
   const [adicionarSecaoModal,setAdicionarSecaoModal]=useState(false)
   const [nomeSecaoModal,setNomeSecaoModal]=useState('')
@@ -763,34 +764,15 @@ export default function Conteudos() {
     (filtroSecao==='todas'||secao.id===filtroSecao) && ((!alvoNotificacao && !busca.trim() && filtroProducao === 'todos' && filtroGrade === 'todas') || filtrados.some(m => m.secao_id === secao.id))
   )
   const vencidos = materiais.filter(m => vencidoGrade(m, hoje))
-  const totalUso = materiais.filter(m => m.status_grade === 'em_utilizacao' && !vencidoGrade(m, hoje) && (!m.vigencia_inicio || m.vigencia_inicio <= hoje)).length
-  const totalAtualizar = materiais.filter(m => m.status_producao === 'precisa_atualizar').length
-  const totalGravar = materiais.filter(m => m.status_producao === 'precisa_gravar').length
   const nomeSecaoExclusao = exclusao ? secoes.find(s => s.id === exclusao.material.secao_id)?.nome : ''
-  const totaisIndicadores: Record<IndicadorId, number> = {
-    total: materiais.length, em_utilizacao: totalUso,
-    precisa_atualizar: totalAtualizar, precisa_gravar: totalGravar,
+  function contarVisor(kpi:IndicadorConfig){
+    return materiais.filter(m=>!kpi.grupo || (kpi.grupo==='grade' ? m.status_grade===kpi.valor && (kpi.valor!=='em_utilizacao'||(!vencidoGrade(m,hoje)&&(!m.vigencia_inicio||m.vigencia_inicio<=hoje))) : m.status_producao===kpi.valor)).length
   }
-
-  function filtrarPorIndicador(id: IndicadorId) {
-    setBusca('')
-    if(id==='total')setFiltroSecao('todas')
-    setFiltroGrade(id === 'em_utilizacao' ? 'em_utilizacao' : 'todas')
-    setFiltroProducao(id === 'precisa_atualizar' ? 'precisa_atualizar' : id === 'precisa_gravar' ? 'precisa_gravar' : 'todos')
-  }
-
-  async function salvarCorIndicador(id: IndicadorId) {
-    if (!podeCores || salvando || !hexValido(coresEmEdicao[id])) return
-    setSalvando(true)
-    setErro('')
-    try {
-      await definirCorIndicador(id, coresEmEdicao[id])
-      setSucesso('Cor do indicador salva para toda a equipe.')
-    } catch (e) {
-      setErro(e instanceof Error ? e.message : 'Não foi possível salvar a cor do indicador.')
-    } finally {
-      setSalvando(false)
-    }
+  function filtrarPorIndicador(kpi:IndicadorConfig){
+    setBusca('');setFiltroSecao('todas')
+    setFiltroGrade(kpi.grupo==='grade'?kpi.valor as StatusGrade:'todas')
+    setFiltroProducao(kpi.grupo==='producao'?kpi.valor as StatusProducao:'todos')
+    if(alvoNotificacao)navegar('/grade'+(kpi.grupo?'?'+kpi.grupo+'='+encodeURIComponent(kpi.valor??''):''))
   }
 
   return (
@@ -801,7 +783,7 @@ export default function Conteudos() {
       </nav>}
       {abaGrade==='gerenciamento' && acessoGerenciamento ? <>
         {sucesso && <p role="status" className="mb-4 rounded-xl bg-emerald-400/10 p-3 text-sm text-emerald-200">{sucesso}</p>}
-        <CentralAprovacao key={revisaoGrade} podeCodigo={podeCodigo} podeStatus={administrador} referencia={referenciaNotificacao} meuId={perfil?.id} revisarEntrada={podeRevisarEntrada} revisarExclusao={podeRevisarExclusao} enviar={podeEnviar}
+        <CentralAprovacao key={revisaoGrade} catalogoStatus={catalogoStatus} podeCodigo={podeCodigo} podeStatus={administrador} referencia={referenciaNotificacao} meuId={perfil?.id} revisarEntrada={podeRevisarEntrada} revisarExclusao={podeRevisarExclusao} enviar={podeEnviar}
           aoRevisar={()=>setRevisaoGrade(n=>n+1)} aoReenviar={pedido=>{
             setTipoNome(pedido.dados.tipo_padrao??'CH');setDestinoNome(pedido.dados.destino_padrao_id??'');setComplementoNome(pedido.dados.complemento_padrao??'');setDataNome(pedido.dados.data_nome??dataLocal());setSemPermissaoCodigo(false)
             setFormulario({...formularioInicial(pedido.dados.secao_id),codigo:'',titulo:pedido.dados.titulo,duracao_segundos:String(pedido.dados.duracao_segundos??''),link_externo:pedido.dados.link_externo??'',observacoes:pedido.dados.observacoes??'',vigencia_inicio:pedido.dados.vigencia_inicio??'',vigencia_fim:pedido.dados.vigencia_fim??''})
@@ -833,13 +815,7 @@ export default function Conteudos() {
             <p className="mt-2 max-w-3xl text-[clamp(13px,.85vw,18px)] leading-relaxed text-white/50">Acompanhe sua programação, encontre pendências e mantenha os conteúdos organizados.</p>
           </div>
           <div className="flex flex-wrap items-center gap-2">
-            {podeCores && <button type="button" onClick={() => {
-              setCoresEmEdicao({ ...coresIndicadores })
-              setPersonalizandoIndicadores(aberto => !aberto)
-            }}
-              className="inline-flex h-12 items-center justify-center gap-2 rounded-xl border border-white/20 bg-[#151515] px-4 text-xs font-bold text-white/80 transition hover:border-white/40 hover:bg-[#292929]">
-              <Palette size={16}/> Cores dos indicadores
-            </button>}
+            {podePersonalizar&&<button type="button" disabled={!configPronta} onClick={()=>setPersonalizandoIndicadores(v=>!v)} className="inline-flex h-12 items-center justify-center gap-2 rounded-xl border border-white/20 bg-[#151515] px-4 text-xs font-bold text-white/80 transition hover:border-white/40 hover:bg-[#292929] disabled:opacity-40"><Palette size={16}/> Personalizar</button>}
             {(podeEditar || podeEnviar) && <button type="button" onClick={novoMaterial} disabled={(!secoes.length&&!podeCategorias) || salvando}
               className="inline-flex h-12 shrink-0 items-center justify-center gap-2 rounded-xl bg-[#e2fa00] px-5 text-sm font-extrabold text-[#050505] transition hover:bg-[#efff70] disabled:cursor-not-allowed disabled:opacity-50">
               <Plus size={18} /> Adicionar material
@@ -847,64 +823,27 @@ export default function Conteudos() {
           </div>
         </div>
 
-        {personalizandoIndicadores && podeCores && <section aria-label="Personalizar cores dos indicadores"
-          className="relative z-10 mt-5 rounded-2xl border border-white/10 bg-[#161616] p-4 sm:p-5">
-          <div className="mb-4 flex flex-wrap items-center justify-between gap-3">
-            <div>
-              <h2 className="text-sm font-bold">Personalizar indicadores</h2>
-              <p className="mt-1 text-xs text-white/45">Escolha a cor de cada indicador. Ela será usada também no brilho ao passar o mouse.</p>
-            </div>
-            <button type="button" onClick={() => setPersonalizandoIndicadores(false)}
-              className="rounded-lg border border-white/15 p-2 text-white/65 transition hover:text-white" aria-label="Fechar personalização"><X size={17}/></button>
-          </div>
-          <div className="grid gap-3 sm:grid-cols-2 2xl:grid-cols-4">
-            {indicadores.map(kpi => <div key={kpi.id} className="min-w-0 rounded-xl border border-white/10 bg-[#1f1f1f] p-3">
-              <label htmlFor={'cor-indicador-' + kpi.id} className="mb-2 block text-xs font-semibold text-white/70">{kpi.titulo}</label>
-              <div className="flex min-w-0 items-center gap-2">
-                <label title={'Escolher cor de ' + kpi.titulo} className="relative h-9 w-9 shrink-0 cursor-pointer overflow-hidden rounded-lg border border-white/25"
-                  style={{ backgroundColor: hexValido(coresEmEdicao[kpi.id]) ? coresEmEdicao[kpi.id] : coresIndicadores[kpi.id] }}>
-                  <input type="color" aria-label={'Abrir seletor de cor para ' + kpi.titulo}
-                    value={hexValido(coresEmEdicao[kpi.id]) ? coresEmEdicao[kpi.id] : coresIndicadores[kpi.id]}
-                    onChange={e => setCoresEmEdicao(atual => ({ ...atual, [kpi.id]: e.target.value.toUpperCase() }))}
-                    className="absolute inset-0 h-full w-full cursor-pointer opacity-0" />
-                </label>
-                <input id={'cor-indicador-' + kpi.id} type="text" maxLength={7} spellCheck={false}
-                  aria-label={'Código HEX de ' + kpi.titulo}
-                  aria-invalid={!hexValido(coresEmEdicao[kpi.id])}
-                  value={coresEmEdicao[kpi.id]}
-                  onChange={e => setCoresEmEdicao(atual => ({ ...atual, [kpi.id]: e.target.value.toUpperCase() }))}
-                  className="min-w-0 flex-1 rounded-lg border border-white/15 bg-[#050505] px-2 py-2.5 font-mono text-xs text-white outline-none focus:border-[#e2fa00]/60" />
-                <button type="button" onClick={() => void salvarCorIndicador(kpi.id)}
-                  disabled={salvando || !hexValido(coresEmEdicao[kpi.id]) || coresEmEdicao[kpi.id].toUpperCase() === coresIndicadores[kpi.id].toUpperCase()}
-                  className="rounded-lg bg-white px-3 py-2.5 text-xs font-bold text-black transition hover:bg-[#e2fa00] disabled:cursor-not-allowed disabled:opacity-30">
-                  Salvar
-                </button>
-              </div>
-            </div>)}
-          </div>
-        </section>}
-
-        <div className="relative z-10 mt-8 grid grid-cols-2 gap-3 md:gap-4 xl:grid-cols-4">
-          {indicadores.map(kpi => {
-            const cor = coresIndicadores[kpi.id]
-            const selecionado = kpi.id === 'total'
-              ? filtroSecao==='todas' && !busca.trim() && !alvoNotificacao && filtroGrade === 'todas' && filtroProducao === 'todos'
-              : kpi.id === 'em_utilizacao'
-                ? filtroGrade === 'em_utilizacao' && filtroProducao === 'todos'
-                : filtroGrade === 'todas' && filtroProducao === kpi.id
+        {erroConfig&&<p role="alert" className="mt-4 text-xs text-red-300">{erroConfig}</p>}
+        {personalizandoIndicadores&&podePersonalizar&&configPronta&&<PersonalizarGrade status={catalogoStatus} visores={visores} recarregar={carregarConfig} fechar={()=>setPersonalizandoIndicadores(false)}/>}
+        {visores.length>0&&<div className="relative z-10 mt-8 grid grid-cols-2 gap-3 md:gap-4" >
+          <div className="col-span-2 grid grid-cols-2 gap-3 md:gap-4 lg:grid-cols-[repeat(auto-fit,minmax(180px,1fr))]">
+          {visores.map(kpi=>{
+            const cor=kpi.cor_hex
+            const selecionado=!busca.trim()&&!alvoNotificacao&&filtroSecao==='todas'&&(kpi.grupo==='grade'?filtroGrade===kpi.valor&&filtroProducao==='todos':kpi.grupo==='producao'?filtroProducao===kpi.valor&&filtroGrade==='todas':filtroGrade==='todas'&&filtroProducao==='todos')
             return <button key={kpi.id} type="button" aria-label={'Filtrar materiais: ' + kpi.titulo}
-              aria-pressed={selecionado} onClick={() => filtrarPorIndicador(kpi.id)}
+              aria-pressed={selecionado} onClick={() => filtrarPorIndicador(kpi)}
               style={{ '--kpi-cor': cor } as CSSProperties}
               className="scc-materials-stat relative flex min-h-[132px] cursor-pointer flex-col justify-between overflow-hidden rounded-[18px] border border-white/[0.085] bg-[#141414] px-5 py-5 text-left sm:px-6">
               <span className="absolute inset-x-0 top-0 h-[3px] opacity-80" style={{ backgroundColor: cor }} aria-hidden="true" />
               <p className="text-[clamp(11px,.7vw,15px)] font-semibold leading-snug text-white/55">{kpi.titulo}</p>
               <div className="mt-3 flex items-end justify-between gap-3">
-                <strong className="text-[clamp(32px,2.55vw,56px)] font-extrabold leading-none tracking-tight tabular-nums text-white">{carregando ? '—' : String(totaisIndicadores[kpi.id]).padStart(2, '0')}</strong>
+                <strong className="text-[clamp(32px,2.55vw,56px)] font-extrabold leading-none tracking-tight tabular-nums text-white">{carregando ? '—' : String(contarVisor(kpi)).padStart(2, '0')}</strong>
                 <span className="h-2 w-2 shrink-0 rounded-full" style={{ backgroundColor: cor }} aria-hidden="true" />
               </div>
             </button>
           })}
-        </div>
+          </div>
+        </div>}
 
         <div className="relative z-10 mt-8 border-t border-white/[0.085] pt-7">
           <div className="mb-4 flex flex-wrap items-center justify-between gap-3">
@@ -937,7 +876,7 @@ export default function Conteudos() {
                 value={filtroGrade}
                 onChange={e => setFiltroGrade(e.target.value as StatusGrade | 'todas')}>
                 <option value="todas">Aplique um filtro</option>
-                {statusGrade.map(item => <option key={item.value} value={item.value}>{item.label}</option>)}
+                {opcoesStatus(catalogoStatus,'grade',filtroGrade,true).map(item => <option key={item.value} value={item.value}>{item.label}</option>)}
               </select>
             </div>
             <div className="min-w-0">
@@ -947,7 +886,7 @@ export default function Conteudos() {
                 value={filtroProducao}
                 onChange={e => setFiltroProducao(e.target.value as FiltroProducao)}>
                 <option value="todos">Aplique um filtro</option>
-                {statusProducao.map(item => <option key={item.value} value={item.value}>{item.label}</option>)}
+                {opcoesStatus(catalogoStatus,'producao',filtroProducao,true).map(item => <option key={item.value} value={item.value}>{item.label}</option>)}
               </select>
             </div>
           </div>
@@ -1098,17 +1037,17 @@ export default function Conteudos() {
                     <td className="px-4 py-3">
                       <select aria-label={'Situação na grade: ' + m.titulo} value={m.status_grade ?? ''}
                         disabled={!administrador || salvando} onChange={e => void atualizarStatus(m, 'status_grade', e.target.value ? e.target.value as StatusGrade : null)}
-                        className="w-full min-w-0 rounded-lg border border-white/10 bg-[#050505] px-2 py-2 text-xs text-white/85 outline-none focus:border-[#e2fa00]/50 disabled:opacity-55">
+                        style={{borderColor:catalogoStatus.find(s=>s.grupo==='grade'&&s.valor===m.status_grade)?.cor_hex+'66'}} className="w-full min-w-0 rounded-lg border border-white/10 bg-[#050505] px-2 py-2 text-xs text-white/85 outline-none focus:border-[#e2fa00]/50 disabled:opacity-55">
                         <option value="">Sem classificação</option>
-                        {statusGrade.map(item => <option key={item.value} value={item.value}>{item.label}</option>)}
+                        {opcoesStatus(catalogoStatus,'grade',m.status_grade).map(item => <option key={item.value} value={item.value}>{item.label}</option>)}
                       </select>
                     </td>
                     <td className="px-4 py-3">
                       <select aria-label={'Status de produção: ' + m.titulo} value={m.status_producao ?? ''}
                         disabled={!administrador || salvando} onChange={e => void atualizarStatus(m, 'status_producao', e.target.value ? e.target.value as StatusProducao : null)}
-                        className="w-full min-w-0 rounded-lg border border-white/10 bg-[#050505] px-2 py-2 text-xs text-white/85 outline-none focus:border-[#e2fa00]/50 disabled:opacity-55">
+                        style={{borderColor:catalogoStatus.find(s=>s.grupo==='producao'&&s.valor===m.status_producao)?.cor_hex+'66'}} className="w-full min-w-0 rounded-lg border border-white/10 bg-[#050505] px-2 py-2 text-xs text-white/85 outline-none focus:border-[#e2fa00]/50 disabled:opacity-55">
                         <option value="">Sem classificação</option>
-                        {statusProducao.map(item => <option key={item.value} value={item.value}>{item.label}</option>)}
+                        {opcoesStatus(catalogoStatus,'producao',m.status_producao).map(item => <option key={item.value} value={item.value}>{item.label}</option>)}
                       </select>
                     </td>
                     <td className="px-4 py-4 text-xs">
@@ -1198,13 +1137,13 @@ export default function Conteudos() {
             <div><label htmlFor="material-grade" className={rotulo}>Situação na grade</label>
               <select id="material-grade" disabled={!administrador} title={!administrador?"Restrito à coordenação e ADM":undefined} className={campo+" disabled:!opacity-70"} value={formulario.status_grade} onChange={e => mudar('status_grade', e.target.value as StatusGrade)}>
                 <option value="">Sem classificação</option>
-                {statusGrade.map(s => <option key={s.value} value={s.value}>{s.label}</option>)}
+                {opcoesStatus(catalogoStatus,'grade',formulario.status_grade).map(s => <option key={s.value} value={s.value}>{s.label}</option>)}
               </select>
             </div>
             <div><label htmlFor="material-producao" className={rotulo}>Status de produção</label>
               <select id="material-producao" disabled={!administrador} title={!administrador?"Restrito à coordenação e ADM":undefined} className={campo+" disabled:!opacity-70"} value={formulario.status_producao} onChange={e => mudar('status_producao', e.target.value as StatusProducao)}>
                 <option value="">Sem classificação</option>
-                {statusProducao.map(s => <option key={s.value} value={s.value}>{s.label}</option>)}
+                {opcoesStatus(catalogoStatus,'producao',formulario.status_producao).map(s => <option key={s.value} value={s.value}>{s.label}</option>)}
               </select>
             </div>
             {!administrador&&<p className="sm:col-span-2 flex items-center gap-2 text-xs text-white/45"><LockKeyhole size={13}/> Somente coordenadores e ADM podem alterar a situação na grade e o status de produção.</p>}
