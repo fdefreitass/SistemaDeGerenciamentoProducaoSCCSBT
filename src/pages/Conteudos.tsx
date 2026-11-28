@@ -38,6 +38,8 @@ type Formulario = {
   codigo: string
   titulo: string
   duracao_segundos: string
+  vigencia_inicio: string
+  vigencia_fim: string
   status_grade: StatusGrade | ''
   status_producao: StatusProducao | ''
   link_externo: string
@@ -52,7 +54,7 @@ const campo = 'w-full min-w-0 rounded-xl border border-white/15 bg-[#050505] px-
 const rotulo = 'mb-2 block text-xs font-semibold text-white/60'
 
 const formularioInicial = (secao_id: string): Formulario => ({
-  secao_id, codigo: '', titulo: '', duracao_segundos: '15',
+  secao_id, codigo: '', titulo: '', duracao_segundos: '15', vigencia_inicio: '', vigencia_fim: '',
   status_grade: 'aguardando_entrada', status_producao: 'precisa_gravar',
   link_externo: '', observacoes: '',
 })
@@ -77,7 +79,7 @@ function erroAmigavel(erro: unknown, mensagem: string) {
 
 type PedidoGrade = {
   id: string; tipo: 'entrada' | 'exclusao'; material_id: string | null;
-  dados: Pick<Material,'secao_id'|'codigo'|'titulo'|'duracao_segundos'|'link_externo'|'observacoes'> & { secao_nome?: string };
+  dados: Pick<Material,'secao_id'|'codigo'|'titulo'|'duracao_segundos'|'link_externo'|'observacoes'|'vigencia_inicio'|'vigencia_fim'> & { secao_nome?: string };
   solicitante_id: string; solicitante_nome: string; motivo: string | null;
   estado: 'pendente' | 'aprovada' | 'devolvida'; criado_em: string; parecer: string | null;
 }
@@ -151,6 +153,7 @@ function CentralAprovacao({ meuId, revisarEntrada, revisarExclusao, enviar, aoRe
             <p className="mt-1 text-xs text-white/50">{p.solicitante_nome} · {new Date(p.criado_em).toLocaleString('pt-BR')}</p></div>
             <span className={'rounded-lg px-3 py-1.5 text-xs font-semibold '+(p.estado==='pendente'?'bg-amber-400/10 text-amber-300':p.estado==='aprovada'?'bg-emerald-400/10 text-emerald-300':'bg-red-400/10 text-red-300')}>{p.estado==='pendente'?'Aguardando revisão':p.estado==='aprovada'?'Aprovada':'Devolvida'}</span>
           </div>
+          {(p.dados.vigencia_inicio || p.dados.vigencia_fim) && <p className="mt-2 text-xs text-white/60">Vigência: {dataGrade(p.dados.vigencia_inicio)} até {dataGrade(p.dados.vigencia_fim)}</p>}
           {p.dados.observacoes && <p className="mt-3 whitespace-pre-wrap break-words text-sm text-white/65">{p.dados.observacoes}</p>}
           {p.motivo && <p className="mt-3 break-words text-sm text-red-200">Motivo da exclusão: {p.motivo}</p>}
           {p.parecer && <p className="mt-3 break-words text-sm text-white/65">Parecer: {p.parecer}</p>}
@@ -200,6 +203,17 @@ function CentralAprovacao({ meuId, revisarEntrada, revisarExclusao, enviar, aoRe
   </div>
 }
 
+function hojeGrade() {
+  const partes = new Intl.DateTimeFormat('en-CA',{timeZone:'America/Sao_Paulo',year:'numeric',month:'2-digit',day:'2-digit'}).formatToParts(new Date())
+  const parte = (tipo: string) => partes.find(p=>p.type===tipo)?.value ?? ''
+  return parte('year')+'-'+parte('month')+'-'+parte('day')
+}
+function dataGrade(data?: string | null) {
+  return data ? data.split('-').reverse().join('/') : 'Sem prazo'
+}
+function vencidoGrade(m: Material, hoje: string) {
+  return Boolean(m.vigencia_fim && m.vigencia_fim < hoje && m.status_grade !== 'removido')
+}
 export default function Conteudos() {
   const { search } = useLocation()
   const { perfil } = useAuth()
@@ -227,6 +241,13 @@ export default function Conteudos() {
   const podeRevisarEntrada = !modoDemo && (liderGrade || podeSolicitarExclusao)
   const podeRevisarExclusao = !modoDemo && administrador
   const acessoGerenciamento = podeEnviar || podeRevisarEntrada || podeRevisarExclusao
+  const [hoje, setHoje] = useState(hojeGrade)
+  useEffect(() => {
+    const atualizarHoje = () => setHoje(hojeGrade())
+    const timer = window.setInterval(atualizarHoje, 30000)
+    window.addEventListener('focus', atualizarHoje)
+    return () => { window.clearInterval(timer); window.removeEventListener('focus', atualizarHoje) }
+  }, [])
   const [abaGrade, setAbaGrade] = useState<'grade'|'gerenciamento'>('grade')
   const [motivoExclusao, setMotivoExclusao] = useState('')
   const [confirmouRevisao, setConfirmouRevisao] = useState(false)
@@ -308,6 +329,7 @@ export default function Conteudos() {
       codigo: modo === 'duplicar' ? sugerirCodigo(material, materiais) : material.codigo ?? '',
       titulo: material.titulo,
       duracao_segundos: material.duracao_segundos === null ? '' : String(material.duracao_segundos),
+      vigencia_inicio: modo === 'duplicar' ? '' : material.vigencia_inicio ?? '', vigencia_fim: modo === 'duplicar' ? '' : material.vigencia_fim ?? '',
       status_grade: modo === 'duplicar' ? '' : material.status_grade ?? '',
       status_producao: modo === 'duplicar' ? '' : material.status_producao ?? '',
       link_externo: material.link_externo ?? '',
@@ -344,6 +366,12 @@ export default function Conteudos() {
       setErro('Revise a seção, o código (até 20 caracteres), o título e a duração.')
       return
     }
+    if (entrada.vigencia_inicio && entrada.vigencia_fim && entrada.vigencia_inicio > entrada.vigencia_fim) {
+      setErro('A data final não pode ser anterior à data inicial.'); return
+    }
+    if (dialogo.modo === 'editar' && dialogo.original && vencidoGrade(dialogo.original, hoje) && entrada.vigencia_fim !== (dialogo.original.vigencia_fim ?? '') && (!entrada.vigencia_fim || entrada.vigencia_fim >= hoje) && entrada.status_grade !== 'removido' && (!entrada.vigencia_fim || !link || link === dialogo.original.link_externo)) {
+      setErro('Para renovar, informe uma nova data final e o link do material atualizado.'); return
+    }
     if (podeEnviar && (!link || duracao === null || !confirmouRevisao)) { setErro('Informe duração e link do arquivo e confirme a revisão interna.'); return }
     if (link) {
       try {
@@ -364,6 +392,7 @@ export default function Conteudos() {
       const campos = {
         secao_id: entrada.secao_id, codigo, titulo,
         duracao_segundos: duracao, link_externo: link, observacoes,
+        vigencia_inicio: entrada.vigencia_inicio || null, vigencia_fim: entrada.vigencia_fim || null,
         status_grade: entrada.status_grade || null, status_producao: entrada.status_producao || null,
       }
       if (podeEnviar && dialogo.modo === 'novo') {
@@ -383,6 +412,8 @@ export default function Conteudos() {
         if (campos.duracao_segundos !== original.duracao_segundos) alteracoes.duracao_segundos = campos.duracao_segundos
         if (campos.link_externo !== original.link_externo) alteracoes.link_externo = campos.link_externo
         if (campos.observacoes !== original.observacoes) alteracoes.observacoes = campos.observacoes
+        if (campos.vigencia_inicio !== (original.vigencia_inicio ?? null)) alteracoes.vigencia_inicio = campos.vigencia_inicio
+        if (campos.vigencia_fim !== (original.vigencia_fim ?? null)) alteracoes.vigencia_fim = campos.vigencia_fim
         if (campos.status_grade !== original.status_grade) alteracoes.status_grade = campos.status_grade
         if (campos.status_producao !== original.status_producao) alteracoes.status_producao = campos.status_producao
         const atualizado = Object.keys(alteracoes).length
@@ -571,7 +602,8 @@ export default function Conteudos() {
   const secoesVisiveis = secoes.filter(secao =>
     (!busca.trim() && filtroProducao === 'todos' && filtroGrade === 'todas') || filtrados.some(m => m.secao_id === secao.id)
   )
-  const totalUso = materiais.filter(m => m.status_grade === 'em_utilizacao').length
+  const vencidos = materiais.filter(m => vencidoGrade(m, hoje))
+  const totalUso = materiais.filter(m => m.status_grade === 'em_utilizacao' && !vencidoGrade(m, hoje)).length
   const totalAtualizar = materiais.filter(m => m.status_producao === 'precisa_atualizar').length
   const totalGravar = materiais.filter(m => m.status_producao === 'precisa_gravar').length
   const nomeSecaoExclusao = exclusao ? secoes.find(s => s.id === exclusao.material.secao_id)?.nome : ''
@@ -604,15 +636,30 @@ export default function Conteudos() {
     <main className="scc-materials-page scc-fluid-content min-h-[calc(100svh-90px)] pb-20 pt-7 sm:pt-9">
       {acessoGerenciamento && <nav aria-label="Grade e gerenciamento" className="mb-5 flex w-fit gap-1 rounded-xl border border-white/10 bg-[#1f1f1f] p-1">
         <button type="button" onClick={() => { setAbaGrade('grade'); setRevisaoGrade(n=>n+1) }} className={'rounded-lg px-4 py-3 text-xs font-bold '+(abaGrade==='grade'?'bg-white text-black':'text-white/60')}>Grade</button>
-        <button type="button" onClick={() => setAbaGrade('gerenciamento')} className={'rounded-lg px-4 py-3 text-xs font-bold '+(abaGrade==='gerenciamento'?'bg-white text-black':'text-white/60')}>Gerenciamento</button>
+        <button type="button" onClick={() => setAbaGrade('gerenciamento')} className={'rounded-lg px-4 py-3 text-xs font-bold '+(abaGrade==='gerenciamento'?'bg-white text-black':'text-white/60')} >Gerenciamento{administrador && vencidos.length > 0 && <span className="ml-2 rounded-md bg-red-500/20 px-1.5 py-0.5 text-red-300">{vencidos.length}</span>}</button>
       </nav>}
       {abaGrade==='gerenciamento' && acessoGerenciamento ? <>
         {sucesso && <p role="status" className="mb-4 rounded-xl bg-emerald-400/10 p-3 text-sm text-emerald-200">{sucesso}</p>}
         <CentralAprovacao meuId={perfil?.id} revisarEntrada={podeRevisarEntrada} revisarExclusao={podeRevisarExclusao} enviar={podeEnviar}
           aoRevisar={()=>setRevisaoGrade(n=>n+1)} aoReenviar={pedido=>{
-            setFormulario({...formularioInicial(pedido.dados.secao_id),codigo:pedido.dados.codigo??'',titulo:pedido.dados.titulo,duracao_segundos:String(pedido.dados.duracao_segundos??''),link_externo:pedido.dados.link_externo??'',observacoes:pedido.dados.observacoes??''})
+            setFormulario({...formularioInicial(pedido.dados.secao_id),codigo:pedido.dados.codigo??'',titulo:pedido.dados.titulo,duracao_segundos:String(pedido.dados.duracao_segundos??''),link_externo:pedido.dados.link_externo??'',observacoes:pedido.dados.observacoes??'',vigencia_inicio:pedido.dados.vigencia_inicio??'',vigencia_fim:pedido.dados.vigencia_fim??''})
             setConfirmouRevisao(false); setErro(''); setSucesso(''); setDialogo({modo:'novo'})
           }}/>
+        {podeRevisarEntrada && <section className="mt-5 rounded-2xl border border-white/10 bg-[#1f1f1f] p-4 sm:p-6">
+          <div className="flex flex-wrap items-center justify-between gap-3"><h2 className="text-lg font-bold">Vigência dos materiais</h2><span className="rounded-lg bg-red-400/10 px-3 py-1 text-xs font-bold text-red-300">{vencidos.length} vencidos</span></div>
+          <p className="mt-2 text-sm text-white/50">Materiais com prazo encerrado aguardam renovação ou retirada. A data final é inclusiva.</p>
+          {!vencidos.length && <p className="mt-4 text-sm text-white/45">Nenhum material com vigência vencida.</p>}
+          {vencidos.map(m=><article key={m.id} className="mt-4 rounded-xl border border-red-400/20 bg-[#101010] p-4">
+            <p className="text-xs text-white/50">{secoes.find(s=>s.id===m.secao_id)?.nome??'Seção'} · {m.codigo??'Sem código'}</p>
+            <h3 className="mt-1 break-words text-sm font-bold">{m.titulo}</h3>
+            <p className="mt-2 text-xs font-bold text-red-300">Vencido em {dataGrade(m.vigencia_fim)}</p>
+            {administrador && <div className="mt-4 flex flex-wrap gap-2">
+              <button type="button" disabled={salvando} onClick={()=>abrirMaterial('editar',m)} className="rounded-xl bg-[#e2fa00] px-4 py-2.5 text-xs font-bold text-black">Renovar material</button>
+              <button type="button" disabled={salvando} onClick={()=>{if(window.confirm('Retirar este material da grade? O registro e o histórico serão preservados.')) void atualizarStatus(m,'status_grade','removido')}} className="rounded-xl border border-red-400/35 px-4 py-2.5 text-xs font-bold text-red-300">Retirar da grade</button>
+            </div>}
+          </article>)}
+        </section>}
+        {erro && <p role="alert" className="mt-4 rounded-xl bg-red-400/10 p-3 text-sm text-red-200">{erro}</p>}
         {podeEnviar && <button type="button" onClick={novoMaterial} disabled={!secoes.length} className="mt-5 rounded-xl bg-[#e2fa00] px-5 py-3 text-sm font-bold text-black disabled:opacity-40">Enviar novo material</button>}
       </> : <div>
       {/* ÁREA 01 — cabeçalho, indicadores e filtros. */}
@@ -874,11 +921,14 @@ export default function Conteudos() {
                 <tbody>
                   {itens.map(m => <tr key={m.id} className="scc-material-row border-t border-white/[0.06] bg-[#1f1f1f] transition hover:bg-[#292929]">
                     <td className="px-4 py-4 font-mono text-[12px] font-bold text-white">{m.codigo || '—'}</td>
-                    <td className="px-4 py-4 text-[12px] font-semibold text-white/90"><span className="block truncate" title={m.titulo}>{m.titulo}</span></td>
+                    <td className="px-4 py-4 text-[12px] font-semibold text-white/90"><span className="block truncate" title={m.titulo}>{m.titulo}</span>
+                      {(m.vigencia_inicio || m.vigencia_fim) && <span className="mt-1 block text-[10px] font-normal text-white/50">{dataGrade(m.vigencia_inicio)} até {dataGrade(m.vigencia_fim)}</span>}
+                      {vencidoGrade(m,hoje) ? <span className="mt-1 inline-block rounded-md bg-red-400/15 px-2 py-1 text-[10px] font-bold text-red-300">VIGÊNCIA VENCIDA</span> : m.vigencia_inicio && m.vigencia_inicio>hoje && m.status_grade!=='removido' ? <span className="mt-1 inline-block rounded-md bg-blue-400/10 px-2 py-1 text-[10px] font-bold text-blue-300">VIGÊNCIA FUTURA</span> : null}
+                    </td>
                     <td className="px-4 py-4 text-xs tabular-nums text-white/75">{m.duracao_segundos === null ? '—' : `${m.duracao_segundos}s`}</td>
                     <td className="px-4 py-3">
                       <select aria-label={'Situação na grade: ' + m.titulo} value={m.status_grade ?? ''}
-                        disabled={!podeEditar || salvando} onChange={e => void atualizarStatus(m, 'status_grade', e.target.value ? e.target.value as StatusGrade : null)}
+                        disabled={!podeEditar || salvando || (vencidoGrade(m,hoje) && !administrador)} onChange={e => void atualizarStatus(m, 'status_grade', e.target.value ? e.target.value as StatusGrade : null)}
                         className="w-full min-w-0 rounded-lg border border-white/10 bg-[#050505] px-2 py-2 text-xs text-white/85 outline-none focus:border-[#e2fa00]/50 disabled:opacity-55">
                         <option value="">Sem classificação</option>
                         {statusGrade.map(item => <option key={item.value} value={item.value}>{item.label}</option>)}
@@ -948,6 +998,13 @@ export default function Conteudos() {
             <div><label htmlFor="material-duracao" className={rotulo}>Duração em segundos</label>
               <input id="material-duracao" className={campo} type="number" min={1} max={36000} step={1} value={formulario.duracao_segundos} onChange={e => mudar('duracao_segundos', e.target.value)} />
             </div>
+            <div><label htmlFor="vigencia-inicio" className={rotulo}>Início da vigência (opcional)</label>
+              <input id="vigencia-inicio" type="date" className={campo} value={formulario.vigencia_inicio} disabled={Boolean(dialogo.original && dialogo.modo==='editar' && vencidoGrade(dialogo.original,hoje) && !administrador)} onChange={e=>mudar('vigencia_inicio',e.target.value)}/>
+            </div>
+            <div><label htmlFor="vigencia-fim" className={rotulo}>Fim da vigência (opcional)</label>
+              <input id="vigencia-fim" type="date" min={formulario.vigencia_inicio || undefined} className={campo} value={formulario.vigencia_fim} disabled={Boolean(dialogo.original && dialogo.modo==='editar' && vencidoGrade(dialogo.original,hoje) && !administrador)} onChange={e=>mudar('vigencia_fim',e.target.value)}/>
+            </div>
+            {dialogo.original && dialogo.modo==='editar' && vencidoGrade(dialogo.original,hoje) && administrador && <p className="sm:col-span-2 rounded-xl bg-amber-400/10 p-3 text-xs text-amber-200">Para renovar o material vencido, informe uma nova data final e substitua o link pelo arquivo atualizado.</p>}
             {!podeEnviar && <><div><label htmlFor="material-grade" className={rotulo}>Situação na grade</label>
               <select id="material-grade" className={campo} value={formulario.status_grade} onChange={e => mudar('status_grade', e.target.value as StatusGrade)}>
                 <option value="">Sem classificação</option>
