@@ -4,6 +4,7 @@ export type StatusGrade =
   | 'fora_da_grade'
   | 'aguardando_entrada'
   | 'removido'
+  | `custom_${string}`
 export type StatusProducao =
   | 'em_dia'
   | 'precisa_atualizar'
@@ -11,6 +12,7 @@ export type StatusProducao =
   | 'em_producao'
   | 'aguardando_aprovacao'
   | 'pronto_para_envio'
+  | `custom_${string}`
 
 export type Perfil = {
   id: string
