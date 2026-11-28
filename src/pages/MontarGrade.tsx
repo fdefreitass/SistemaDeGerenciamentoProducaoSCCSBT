@@ -1,7 +1,9 @@
 import { useEffect, useState, type FormEvent } from 'react'
-import { CalendarDays, ChevronLeft, ChevronRight, Plus, Search, Pencil, Trash2, X, RefreshCw } from 'lucide-react'
+import { createPortal } from 'react-dom'
+import { CalendarDays, ChevronLeft, ChevronRight, Plus, Search, Pencil, Trash2, X, RefreshCw, Printer, FileDown } from 'lucide-react'
 import { obterSupabase } from '../lib/supabase'
 import { listarDados } from '../services/materiais'
+import { baixarPdfGrade, organizarRelatorio, dataRelatorio, duracaoRelatorio, type RelatorioGrade } from '../lib/relatorioGrade'
 import type { Material, Secao } from '../types/materiais'
 
 type Break = { id: string; dia: string; nome: string; hora: string }
@@ -32,6 +34,64 @@ function elegivel(m: Material, dia: string) {
 function erroTexto(e: unknown) {
   return e && typeof e==='object' && 'message' in e && typeof e.message==='string' ? e.message : 'Não foi possível concluir a operação.'
 }
+async function carregarPaginas<T>(consulta: (inicio: number, fim: number) => PromiseLike<{data:T[]|null;error:unknown}>): Promise<T[]> {
+  const linhas:T[]=[]
+  const lote=500
+  for(let inicio=0;;inicio+=lote){
+    const {data,error}=await consulta(inicio,inicio+lote-1)
+    if(error)throw error
+    linhas.push(...(data??[]))
+    if((data?.length??0)<lote)return linhas
+  }
+}
+function RelatorioImpresso({relatorio:r}: {relatorio:RelatorioGrade}) {
+  return createPortal(<div id="scc-grade-print">
+    <style>{`
+      #scc-grade-print{display:none}
+      @media print {
+        @page {size:A4 portrait;margin:13mm 12mm}
+        html,body{background:#fff!important;color:#111!important;height:auto!important;overflow:visible!important}
+        body:has(> #scc-grade-print)>:not(#scc-grade-print){display:none!important}
+        #scc-grade-print{display:block!important;font-family:Arial,sans-serif;font-size:10pt;color:#111;background:white;width:100%;overflow:visible}
+        #scc-grade-print *{box-sizing:border-box}
+        #scc-grade-print .grade-marca{border-left:4px solid #667b35;padding-left:10px;margin-bottom:14px}
+        #scc-grade-print .grade-marca strong{display:block;font-size:17pt}
+        #scc-grade-print .grade-marca span{font-size:9pt;color:#444}
+        #scc-grade-print h1{font-size:21pt;font-weight:bold;margin:0 0 7px}
+        #scc-grade-print p{margin:5px 0}
+        #scc-grade-print section{margin-top:18px}
+        #scc-grade-print h2{font-size:12pt;font-weight:bold;background:#eee;border-bottom:1px solid #bbb;padding:8px;margin:0;break-after:avoid;print-color-adjust:exact}
+        #scc-grade-print table{border-collapse:collapse;width:100%;table-layout:fixed}
+        #scc-grade-print thead{display:table-header-group}
+        #scc-grade-print tr{break-inside:avoid}
+        #scc-grade-print th,#scc-grade-print td{border-bottom:1px solid #ccc;text-align:left;vertical-align:top;padding:7px 5px;overflow-wrap:anywhere}
+        #scc-grade-print th{font-size:8pt;text-transform:uppercase}
+        #scc-grade-print .grade-total{font-weight:bold;font-size:9pt;break-before:avoid}
+        #scc-grade-print footer{margin-top:20px;padding-top:8px;border-top:1px solid #ccc;font-size:8pt;color:#555}
+      }
+    `}</style>
+    <header>
+      <div className="grade-marca"><strong>SCC SBT</strong><span>OPERAÇÃO / MASTER E OPEC</span></div>
+      <h1>GRADE DE PROGRAMAÇÃO</h1>
+      <p>Data: {dataRelatorio(r.dia)} · Emissão: {r.emitido}</p>
+      <p><strong>{r.breaks.length} breaks · {r.itens.length} inserções · Tempo total: {duracaoRelatorio(r.itens.reduce((n,i)=>n+i.duracao_segundos,0))}</strong></p>
+    </header>
+    {r.breaks.map(b=>{
+      const itens=r.itens.filter(i=>i.break_id===b.id)
+      return <section key={b.id}>
+        <h2>{b.hora.slice(0,8)} | {b.nome}</h2>
+        <table><colgroup><col style={{width:'15%'}}/><col style={{width:'16%'}}/><col style={{width:'55%'}}/><col style={{width:'14%'}}/></colgroup>
+          <thead><tr><th>Hora</th><th>Código</th><th>Nome arquivo</th><th>Duração</th></tr></thead>
+          <tbody>{itens.map(i=><tr key={i.id}><td>{i.hora.slice(0,8)}</td><td>{i.codigo??'—'}</td><td>{i.nome_arquivo}</td><td>{i.duracao_segundos}s</td></tr>)}
+          {!itens.length&&<tr><td colSpan={4}>Nenhum material neste break.</td></tr>}</tbody>
+        </table>
+        <p className="grade-total">Total do break: {itens.length} inserções · {duracaoRelatorio(itens.reduce((n,i)=>n+i.duracao_segundos,0))}</p>
+      </section>
+    })}
+    {!r.breaks.length&&<p>Nenhum break cadastrado nesta data.</p>}
+    <footer>SCC Produção · Uso interno · Horários de Brasília</footer>
+  </div>,document.body)
+}
 export default function MontarGrade({ podeEditar, podeExcluir }: { podeEditar: boolean; podeExcluir: boolean }) {
   const [dia, setDia] = useState(hoje)
   const [breaks,setBreaks] = useState<Break[]>([])
@@ -39,6 +99,7 @@ export default function MontarGrade({ podeEditar, podeExcluir }: { podeEditar: b
   const [materiais,setMateriais] = useState<Material[]>([])
   const [secoes,setSecoes] = useState<Secao[]>([])
   const [carregando,setCarregando] = useState(true)
+  const [diaCarregado,setDiaCarregado] = useState('')
   const [revisao,setRevisao] = useState(0)
   const [erro,setErro] = useState('')
   const [dialogo,setDialogo] = useState<Dialogo|null>(null)
@@ -56,26 +117,35 @@ export default function MontarGrade({ podeEditar, podeExcluir }: { podeEditar: b
   const fim = iso(ano,mes,totalDias)
   useEffect(()=>{
     let ativo=true
-    setCarregando(true); setErro('')
+    setCarregando(true); setDiaCarregado(''); setErro('')
     async function carregar() {
       const db=obterSupabase()
-      const {data,error}=await db.from('grade_breaks').select('id,dia,nome,hora').gte('dia',inicio).lte('dia',fim).order('dia').order('hora').order('id')
-      if(error) throw error
-      const b=(data??[]) as Break[]
+      const b=await carregarPaginas<Break>((ini,final)=>db.from('grade_breaks').select('id,dia,nome,hora').gte('dia',inicio).lte('dia',fim).order('dia').order('hora').order('id').range(ini,final))
       const ids=b.filter(x=>x.dia===dia).map(x=>x.id)
-      const resultado=ids.length ? await db.from('grade_break_itens').select('id,break_id,material_id,hora,codigo,nome_arquivo,duracao_segundos').in('break_id',ids).order('hora').order('id') : {data:[],error:null}
-      if(resultado.error) throw resultado.error
+      const linhas:Item[]=[]
+      for(let pos=0;pos<ids.length;pos+=100){
+        const grupo=ids.slice(pos,pos+100)
+        linhas.push(...await carregarPaginas<Item>((ini,final)=>db.from('grade_break_itens').select('id,break_id,material_id,hora,codigo,nome_arquivo,duracao_segundos').in('break_id',grupo).order('hora').order('id').range(ini,final)))
+      }
+      linhas.sort((a,b)=>a.hora.localeCompare(b.hora)||a.id.localeCompare(b.id))
       const catalogo=podeEditar ? await listarDados() : {materiais:[],secoes:[]}
-      if(ativo){setBreaks(b);setItens((resultado.data??[]) as Item[]);setMateriais(catalogo.materiais);setSecoes(catalogo.secoes)}
+      if(ativo){setBreaks(b);setItens(linhas);setMateriais(catalogo.materiais);setSecoes(catalogo.secoes);setDiaCarregado(dia)}
     }
     void carregar().catch(e=>{if(ativo){setBreaks([]);setItens([]);setErro(erroTexto(e))}}).finally(()=>{if(ativo)setCarregando(false)})
     return ()=>{ativo=false}
   },[dia,inicio,fim,revisao,podeEditar])
   const diurnos=breaks.filter(b=>b.dia===dia)
+  const podeEmitir=!carregando && !salvando && diaCarregado===dia && diurnos.length>0 && !dialogo && !exclusao
+  const relatorio=organizarRelatorio(dia,diurnos,itens)
   const disponiveis=materiais.filter(m=>elegivel(m,dia))
   const termo=busca.trim().toLocaleLowerCase('pt-BR')
   const resultados=disponiveis.filter(m=>[m.codigo,m.titulo,secoes.find(s=>s.id===m.secao_id)?.nome].join(' ').toLocaleLowerCase('pt-BR').includes(termo))
   const selecionado=disponiveis.find(m=>m.id===materialId)
+  function exportarPdf() {
+    if(!podeEmitir)return
+    try{baixarPdfGrade(organizarRelatorio(dia,diurnos,itens))}catch(e){setErro(erroTexto(e))}
+  }
+  function imprimirGrade(){if(podeEmitir)window.print()}
   function mudarMes(delta: number) {
     const d=new Date(ano,mes-1+delta,1)
     setDia(iso(d.getFullYear(),d.getMonth()+1,1))
@@ -125,6 +195,8 @@ export default function MontarGrade({ podeEditar, podeExcluir }: { podeEditar: b
         <div><h1 className="text-3xl font-extrabold tracking-tight sm:text-4xl">Montar Grade</h1><p className="mt-2 text-sm text-white/50">Organize os breaks diários com os materiais disponíveis na grade de programação.</p></div>
         <div className="flex flex-wrap gap-2">
           <button type="button" onClick={()=>setRevisao(n=>n+1)} disabled={carregando||salvando} className={botao}><RefreshCw size={15}/> Atualizar</button>
+          <button type="button" onClick={exportarPdf} disabled={!podeEmitir} className={botao}><FileDown size={16}/> Exportar PDF</button>
+          <button type="button" onClick={imprimirGrade} disabled={!podeEmitir} className={botao}><Printer size={16}/> Imprimir</button>
           {podeEditar&&<button type="button" onClick={()=>abrirBreak()} disabled={carregando||salvando} className={destaque}><Plus size={18}/> Adicionar Break</button>}
         </div>
       </div>
@@ -171,6 +243,7 @@ export default function MontarGrade({ podeEditar, podeExcluir }: { podeEditar: b
         </table></div>
       </section>
     })}
+    {podeEmitir&&<RelatorioImpresso relatorio={relatorio}/>}
     {dialogo&&<div className="fixed inset-0 z-50 flex items-start justify-center overflow-y-auto bg-black/85 p-4 backdrop-blur-sm sm:items-center">
       <section role="dialog" aria-modal="true" aria-label="Editar programação" className="w-full max-w-lg rounded-2xl border border-white/15 bg-[#1f1f1f] p-5 sm:p-7">
         <div className="flex items-center justify-between gap-2"><h2 className="text-xl font-extrabold">{dialogo.tipo==='break'?(dialogo.original?'Editar break':'Adicionar Break'):(dialogo.original?'Editar horário':'Adicionar material')}</h2><button type="button" aria-label="Fechar" disabled={salvando} onClick={()=>{setDialogo(null);setErro('')}} className={botao}><X size={17}/></button></div>
