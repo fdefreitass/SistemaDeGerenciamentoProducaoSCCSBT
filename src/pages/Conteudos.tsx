@@ -308,6 +308,7 @@ export default function Conteudos() {
   const [busca, setBusca] = useState(() => new URLSearchParams(search).get('busca') ?? '')
   const [filtroProducao, setFiltroProducao] = useState<FiltroProducao>(() => filtroProducaoInicial(new URLSearchParams(search)))
   const [filtroGrade, setFiltroGrade] = useState<StatusGrade | 'todas'>(() => filtroGradeInicial(new URLSearchParams(search)))
+  const [filtroSecao,setFiltroSecao]=useState('todas')
   const [personalizandoIndicadores, setPersonalizandoIndicadores] = useState(false)
   const [coresEmEdicao, setCoresEmEdicao] = useState<CoresIndicadores>({ ...coresPadrao })
   const [novaSecao, setNovaSecao] = useState('')
@@ -376,6 +377,7 @@ export default function Conteudos() {
     setBusca(params.get('busca') ?? '')
     setFiltroProducao(filtroProducaoInicial(params))
     setFiltroGrade(filtroGradeInicial(params))
+    setFiltroSecao('todas')
   }, [search])
 
   useEffect(() => {
@@ -691,6 +693,7 @@ export default function Conteudos() {
       setBusca('')
       setFiltroProducao('todos')
       setFiltroGrade('todas')
+      setFiltroSecao('todas')
       setSucesso(transferidos > 0
         ? `Seção removida. ${transferidos} ${transferidos === 1 ? 'material transferido' : 'materiais transferidos'} com histórico preservado.`
         : 'Seção vazia excluída com sucesso.')
@@ -710,11 +713,11 @@ export default function Conteudos() {
     const secao = secoes.find(s => s.id === m.secao_id)
     const texto = ((m.codigo ?? '') + ' ' + m.titulo + ' ' + (secao?.nome ?? '')).toLocaleLowerCase('pt-BR')
     const achou = texto.includes(busca.trim().toLocaleLowerCase('pt-BR'))
-    return (!alvoNotificacao || m.id===alvoNotificacao) && achou && (filtroProducao === 'todos' || m.status_producao === filtroProducao) &&
+    return (filtroSecao==='todas'||m.secao_id===filtroSecao) && (!alvoNotificacao || m.id===alvoNotificacao) && achou && (filtroProducao === 'todos' || m.status_producao === filtroProducao) &&
       (filtroGrade === 'todas' || m.status_grade === filtroGrade)
   })
   const secoesVisiveis = secoes.filter(secao =>
-    (!busca.trim() && filtroProducao === 'todos' && filtroGrade === 'todas') || filtrados.some(m => m.secao_id === secao.id)
+    (filtroSecao==='todas'||secao.id===filtroSecao) && ((!alvoNotificacao && !busca.trim() && filtroProducao === 'todos' && filtroGrade === 'todas') || filtrados.some(m => m.secao_id === secao.id))
   )
   const vencidos = materiais.filter(m => vencidoGrade(m, hoje))
   const totalUso = materiais.filter(m => m.status_grade === 'em_utilizacao' && !vencidoGrade(m, hoje) && (!m.vigencia_inicio || m.vigencia_inicio <= hoje)).length
@@ -728,6 +731,7 @@ export default function Conteudos() {
 
   function filtrarPorIndicador(id: IndicadorId) {
     setBusca('')
+    if(id==='total')setFiltroSecao('todas')
     setFiltroGrade(id === 'em_utilizacao' ? 'em_utilizacao' : 'todas')
     setFiltroProducao(id === 'precisa_atualizar' ? 'precisa_atualizar' : id === 'precisa_gravar' ? 'precisa_gravar' : 'todos')
   }
@@ -841,7 +845,7 @@ export default function Conteudos() {
           {indicadores.map(kpi => {
             const cor = coresIndicadores[kpi.id]
             const selecionado = kpi.id === 'total'
-              ? filtroGrade === 'todas' && filtroProducao === 'todos'
+              ? filtroSecao==='todas' && !busca.trim() && !alvoNotificacao && filtroGrade === 'todas' && filtroProducao === 'todos'
               : kpi.id === 'em_utilizacao'
                 ? filtroGrade === 'em_utilizacao' && filtroProducao === 'todos'
                 : filtroGrade === 'todas' && filtroProducao === kpi.id
@@ -865,16 +869,23 @@ export default function Conteudos() {
               <h2 className="text-base font-bold text-white/90">Encontre o que precisa</h2>
               <p className="mt-1 text-xs text-white/40">Busque pelo código, título ou nome da seção.</p>
             </div>
-            {(alvoNotificacao || busca || filtroProducao !== 'todos' || filtroGrade !== 'todas') && <button type="button" onClick={() => { setBusca(''); setFiltroProducao('todos'); setFiltroGrade('todas'); if(alvoNotificacao) navegar('/grade') }}
+            {(alvoNotificacao || busca || filtroSecao!=='todas' || filtroProducao !== 'todos' || filtroGrade !== 'todas') && <button type="button" onClick={() => { setBusca(''); setFiltroSecao('todas'); setFiltroProducao('todos'); setFiltroGrade('todas'); if(alvoNotificacao) navegar('/grade') }}
               className="rounded-lg border border-white/10 px-3 py-2 text-xs font-semibold text-white/60 transition hover:bg-white/5 hover:text-white">
               Limpar filtros
             </button>}
           </div>
-          <div className="grid gap-3 md:grid-cols-2 xl:grid-cols-[minmax(280px,1fr)_minmax(190px,240px)_minmax(210px,260px)]">
-            <div className="relative min-w-0 xl:mt-[21px]">
+          <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-[minmax(220px,1fr)_minmax(160px,220px)_minmax(160px,220px)_minmax(180px,240px)]">
+            <div className="relative min-w-0 sm:col-span-2 lg:col-span-3 xl:col-span-1 xl:mt-[21px]">
               <Search size={18} className="pointer-events-none absolute left-4 top-1/2 -translate-y-1/2 text-white/35" />
               <input aria-label="Pesquisar materiais" type="search" placeholder="Pesquisar materiais ou seções..." value={busca}
                 onChange={e => setBusca(e.target.value)} className="scc-materials-input h-12 w-full rounded-xl border border-white/10 bg-[#050505] pl-12 pr-4 text-sm text-white outline-none transition placeholder:text-white/30 focus:border-[#e2fa00]/45" />
+            </div>
+            <div className="min-w-0">
+              <label htmlFor="filtro-secao" className="mb-1.5 block text-[11px] font-semibold text-white/50">Seção</label>
+              <select id="filtro-secao" className="scc-materials-input h-12 w-full min-w-0 rounded-xl border border-white/10 bg-[#050505] px-4 text-sm text-white outline-none transition focus:border-[#e2fa00]/45" value={filtroSecao} onChange={e=>{const id=e.target.value;setFiltroSecao(id);if(id!=='todas')setAbertas(v=>({...v,[id]:true}))}}>
+                <option value="todas">Todas as seções</option>
+                {[...secoes].sort((a,b)=>a.nome.localeCompare(b.nome,'pt-BR')).map(secao=><option key={secao.id} value={secao.id}>{secao.nome}</option>)}
+              </select>
             </div>
             <div className="min-w-0">
               <label htmlFor="filtro-situacao-grade" className="mb-1.5 block text-[11px] font-semibold text-white/50">Situação na grade</label>
