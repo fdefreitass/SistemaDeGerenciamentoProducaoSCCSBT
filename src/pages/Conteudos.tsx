@@ -311,6 +311,9 @@ export default function Conteudos() {
   const [personalizandoIndicadores, setPersonalizandoIndicadores] = useState(false)
   const [coresEmEdicao, setCoresEmEdicao] = useState<CoresIndicadores>({ ...coresPadrao })
   const [novaSecao, setNovaSecao] = useState('')
+  const [adicionarSecaoModal,setAdicionarSecaoModal]=useState(false)
+  const [nomeSecaoModal,setNomeSecaoModal]=useState('')
+  const [erroSecaoModal,setErroSecaoModal]=useState('')
   const [secaoEditando, setSecaoEditando] = useState<string | null>(null)
   const [nomeSecaoEditando, setNomeSecaoEditando] = useState('')
   const [corSecaoEditando, setCorSecaoEditando] = useState('#E2FA00')
@@ -320,6 +323,7 @@ export default function Conteudos() {
   const [dialogo, setDialogo] = useState<Dialogo | null>(null)
   const [formulario, setFormulario] = useState<Formulario>(formularioInicial(''))
   const formularioAberto=Boolean(dialogo)
+  useEffect(()=>{setAdicionarSecaoModal(false);setNomeSecaoModal('');setErroSecaoModal('')},[dialogo])
   useEffect(()=>{
     if(!formularioAberto)return
     const anterior=document.body.style.overflow
@@ -406,10 +410,10 @@ export default function Conteudos() {
   }
 
   function novoMaterial() {
-    if ((!podeEditar && !podeEnviar) || !secoes.length) return
+    if ((!podeEditar && !podeEnviar) || (!secoes.length && !podeCategorias)) return
     setConfirmouRevisao(false)
     setSemPermissaoCodigo(false);setTipoNome('CH');setDestinoNome('');setComplementoNome('');setDataNome(dataLocal())
-    setFormulario(formularioInicial(modoDemo?secoes[0].id:''))
+    setFormulario(formularioInicial(modoDemo?secoes[0]?.id??'':''))
     setDialogo({ modo: 'novo' })
     setErro('')
     setSucesso('')
@@ -585,26 +589,31 @@ export default function Conteudos() {
 
   async function cadastrarSecao(event: FormEvent<HTMLFormElement>) {
     event.preventDefault()
-    if (!podeCategorias || salvando) return
-    const nome = novaSecao.trim()
+    await salvarNovaSecao(novaSecao,false)
+  }
+
+  async function salvarNovaSecao(valor:string,noModal:boolean) {
+    if (!podeCategorias || salvando || catalogoOcupado) return
+    const informarErro=noModal?setErroSecaoModal:setErro
+    const nome = valor.trim()
     if (nome.length < 2 || nome.length > 100) {
-      setErro('O nome da seção deve ter entre 2 e 100 caracteres.')
+      informarErro('O nome da seção deve ter entre 2 e 100 caracteres.')
       return
     }
-    if (secoes.some(s => s.nome.toLowerCase() === nome.toLowerCase())) {
-      setErro('Já existe uma seção com esse nome.')
+    if (secoes.some(s => s.nome.trim().toLocaleLowerCase('pt-BR') === nome.toLocaleLowerCase('pt-BR'))) {
+      informarErro('Já existe uma seção com esse nome.')
       return
     }
     setSalvando(true)
-    setErro('')
+    informarErro('')
     try {
       const criada = modoDemo ? { id: crypto.randomUUID(), nome } : await criarSecao(nome)
-      setSecoes(atual => [...atual, criada])
-      setNovaSecao('')
+      setSecoes(atual => [...atual.filter(s=>s.id!==criada.id), criada].sort((a,b)=>a.nome.localeCompare(b.nome,'pt-BR')))
+      if(noModal){mudar('secao_id',criada.id);setNomeSecaoModal('');setAdicionarSecaoModal(false)}else setNovaSecao('')
       setAbertas(atual => ({ ...atual, [criada.id]: true }))
       setSucesso('Seção criada com sucesso.')
     } catch {
-      setErro('Não foi possível cadastrar a seção. Confira suas permissões.')
+      informarErro('Não foi possível cadastrar a seção. Confira se o nome já existe e se você tem permissão.')
     } finally { setSalvando(false) }
   }
 
@@ -784,7 +793,7 @@ export default function Conteudos() {
               className="inline-flex h-12 items-center justify-center gap-2 rounded-xl border border-white/20 bg-[#151515] px-4 text-xs font-bold text-white/80 transition hover:border-white/40 hover:bg-[#292929]">
               <Palette size={16}/> Cores dos indicadores
             </button>}
-            {(podeEditar || podeEnviar) && <button type="button" onClick={novoMaterial} disabled={!secoes.length || salvando}
+            {(podeEditar || podeEnviar) && <button type="button" onClick={novoMaterial} disabled={(!secoes.length&&!podeCategorias) || salvando}
               className="inline-flex h-12 shrink-0 items-center justify-center gap-2 rounded-xl bg-[#e2fa00] px-5 text-sm font-extrabold text-[#050505] transition hover:bg-[#efff70] disabled:cursor-not-allowed disabled:opacity-50">
               <Plus size={18} /> Adicionar material
             </button>}
@@ -1095,11 +1104,20 @@ export default function Conteudos() {
           <form onSubmit={e => void salvarFormulario(e)} className="flex min-h-0 flex-1 flex-col">
             <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain px-4 py-4 sm:px-7 sm:py-5" style={{scrollbarGutter:"stable"}}>
             <fieldset disabled={salvando} className="grid min-w-0 gap-3 sm:grid-cols-2 sm:gap-4">
-            <div><label htmlFor="material-secao" className={rotulo}>Seção</label>
+            <div className="min-w-0"><div className="flex flex-wrap items-start justify-between gap-x-2"><label htmlFor="material-secao" className={rotulo}>Seção</label>{podeCategorias&&<button type="button" disabled={salvando||catalogoOcupado} onClick={()=>{setAdicionarSecaoModal(v=>!v);setErroSecaoModal('')}} className="inline-flex items-center gap-1 text-xs font-bold text-blue-400 hover:text-blue-300 disabled:opacity-40">{adicionarSecaoModal?'Fechar cadastro':<><Plus size={13}/> Adicionar seção</>}</button>}</div>
               <select id="material-secao" className={campo} required value={formulario.secao_id} onChange={e => mudar('secao_id', e.target.value)}>
                 <option value="" disabled>Selecione uma seção</option>
                 {secoes.map(s => <option key={s.id} value={s.id}>{s.nome}</option>)}
               </select>
+              {podeCategorias&&adicionarSecaoModal&&<div className="mt-3 space-y-3 rounded-xl border border-blue-400/20 bg-[#111] p-3">
+                <p className="text-xs font-bold text-white/70">Criar nova seção da grade</p>
+                <div className="flex flex-wrap gap-2">
+                  <input aria-label="Nome da nova seção no formulário" value={nomeSecaoModal} maxLength={100} onChange={e=>{setNomeSecaoModal(e.target.value);setErroSecaoModal('')}} onKeyDown={e=>{if(e.key==='Enter'){e.preventDefault();void salvarNovaSecao(nomeSecaoModal,true)}}} placeholder="EX.: PROMOCIONAIS" className={campo+' min-w-0 flex-1'}/>
+                  <button type="button" disabled={salvando||catalogoOcupado||nomeSecaoModal.trim().length<2} onClick={()=>void salvarNovaSecao(nomeSecaoModal,true)} className="inline-flex items-center gap-1 rounded-lg bg-blue-600 px-3 py-2 text-xs font-bold text-white disabled:opacity-40"><Plus size={14}/> Adicionar</button>
+                </div>
+                {erroSecaoModal&&<p role="alert" className="text-xs text-red-300">{erroSecaoModal}</p>}
+                <p className="text-[11px] leading-5 text-white/45">A seção será criada e selecionada automaticamente, sem perder o preenchimento atual.</p>
+              </div>}
             </div>
             <div><label htmlFor="material-codigo" className={rotulo}>Código</label>
               <div className="relative">{podeCodigo?<input id="material-codigo" className={campo} maxLength={20} value={formulario.codigo} onChange={e => mudar('codigo', e.target.value)} placeholder="0001" />:<button id="material-codigo" type="button" aria-label="Código: sem permissão de edição" onClick={()=>setSemPermissaoCodigo(true)} className={campo+' flex items-center justify-between gap-2 text-left text-white/40'}><span>{formulario.codigo||'Restrito ao OPEC e coordenação'}</span><LockKeyhole size={16} className="shrink-0 text-white/45"/></button>}</div>
