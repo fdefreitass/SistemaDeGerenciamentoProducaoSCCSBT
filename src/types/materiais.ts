@@ -31,6 +31,8 @@ export type Material = {
   status_producao: StatusProducao | null
   link_externo: string | null
   observacoes: string | null
+  vigencia_inicio?: string | null
+  vigencia_fim?: string | null
 }
 
 export const statusGrade: { value: StatusGrade; label: string }[] = [
