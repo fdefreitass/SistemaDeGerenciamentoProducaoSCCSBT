@@ -234,7 +234,7 @@ export default function MontarGrade({ podeEditar, podeExcluir }: { podeEditar: b
             {podeExcluir&&<button type="button" aria-label={'Excluir '+b.nome} className={botao+' text-red-300'} onClick={()=>pedirExclusao('break',b.id,b.nome)}><Trash2 size={15}/></button>}
           </div>
         </div>
-        <div className="overflow-x-auto"><table className="w-full min-w-[560px] text-left text-sm">
+        <div className="overflow-x-auto"><table className="scc-break-table w-full min-w-[560px] text-left text-sm">
           <thead className="bg-[#181818] text-[11px] font-bold uppercase text-white/50"><tr>{['Hora','Código','Nome arquivo','Duração',...(podeEditar?['Ações']:[])].map(h=><th key={h} scope="col" className="px-4 py-3">{h}</th>)}</tr></thead>
           <tbody>{linhas.map(i=><tr key={i.id} className="border-t border-white/10">
             <td className="whitespace-nowrap px-4 py-3 font-mono text-xs">{i.hora.slice(0,8)}</td><td className="px-4 py-3 font-mono text-xs">{i.codigo??'—'}</td><td className="px-4 py-3 font-semibold">{i.nome_arquivo}</td><td className="whitespace-nowrap px-4 py-3 text-xs">{i.duracao_segundos}s</td>
@@ -244,7 +244,7 @@ export default function MontarGrade({ podeEditar, podeExcluir }: { podeEditar: b
       </section>
     })}
     {podeEmitir&&<RelatorioImpresso relatorio={relatorio}/>}
-    {dialogo&&<div className="fixed inset-0 z-50 flex items-start justify-center overflow-y-auto bg-black/85 p-4 backdrop-blur-sm sm:items-center">
+    {dialogo&&<div className="scc-modal-backdrop fixed inset-0 z-50 flex items-start justify-center overflow-y-auto bg-black/85 p-4 backdrop-blur-sm sm:items-center">
       <section role="dialog" aria-modal="true" aria-label="Editar programação" className="w-full max-w-lg rounded-2xl border border-white/15 bg-[#1f1f1f] p-5 sm:p-7">
         <div className="flex items-center justify-between gap-2"><h2 className="text-xl font-extrabold">{dialogo.tipo==='break'?(dialogo.original?'Editar break':'Adicionar Break'):(dialogo.original?'Editar horário':'Adicionar material')}</h2><button type="button" aria-label="Fechar" disabled={salvando} onClick={()=>{setDialogo(null);setErro('')}} className={botao}><X size={17}/></button></div>
         <form onSubmit={e=>void salvar(e)} className="mt-5 space-y-4">
@@ -265,6 +265,6 @@ export default function MontarGrade({ podeEditar, podeExcluir }: { podeEditar: b
         </form>
       </section>
     </div>}
-    {exclusao&&<div className="fixed inset-0 z-50 flex items-center justify-center bg-black/85 p-4 backdrop-blur-sm"><section role="alertdialog" aria-modal="true" aria-label="Confirmar exclusão" className="w-full max-w-md rounded-2xl border border-red-400/25 bg-[#1f1f1f] p-6"><h2 className="text-xl font-bold">Confirmar exclusão?</h2><p className="mt-3 text-sm text-white/65">{exclusao.nome}. {exclusao.tipo==='break'?'Todas as inserções deste break serão retiradas. ':''}Os materiais originais não serão apagados.</p><label className="mt-4 block text-xs text-white/60">Digite EXCLUIR<input value={confirma} onChange={e=>setConfirma(e.target.value)} className={campo+' mt-2'}/></label>{erro&&<p className="mt-3 text-sm text-red-300">{erro}</p>}<div className="mt-5 flex justify-end gap-2"><button type="button" disabled={salvando} onClick={()=>setExclusao(null)} className={botao}>Cancelar</button><button type="button" disabled={salvando||confirma!=='EXCLUIR'} onClick={()=>void excluir()} className="rounded-xl bg-red-500 px-4 py-3 text-xs font-bold disabled:opacity-40">Excluir</button></div></section></div>}
+    {exclusao&&<div className="scc-modal-backdrop fixed inset-0 z-50 flex items-center justify-center overflow-y-auto bg-black/85 p-4 backdrop-blur-sm"><section role="alertdialog" aria-modal="true" aria-label="Confirmar exclusão" className="w-full max-w-md rounded-2xl border border-red-400/25 bg-[#1f1f1f] p-6"><h2 className="text-xl font-bold">Confirmar exclusão?</h2><p className="mt-3 text-sm text-white/65">{exclusao.nome}. {exclusao.tipo==='break'?'Todas as inserções deste break serão retiradas. ':''}Os materiais originais não serão apagados.</p><label className="mt-4 block text-xs text-white/60">Digite EXCLUIR<input value={confirma} onChange={e=>setConfirma(e.target.value)} className={campo+' mt-2'}/></label>{erro&&<p className="mt-3 text-sm text-red-300">{erro}</p>}<div className="mt-5 flex justify-end gap-2"><button type="button" disabled={salvando} onClick={()=>setExclusao(null)} className={botao}>Cancelar</button><button type="button" disabled={salvando||confirma!=='EXCLUIR'} onClick={()=>void excluir()} className="rounded-xl bg-red-500 px-4 py-3 text-xs font-bold disabled:opacity-40">Excluir</button></div></section></div>}
   </main>
 }
