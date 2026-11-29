@@ -1164,3 +1164,109 @@ body { overflow-x: hidden; }
   border-radius:999px;
 }
 .scc-task-detail-modal::-webkit-scrollbar-thumb:hover{background:#3b82f6}
+
+
+/* Revisão mobile V3 — tabelas operacionais em cartões; desktop preservado. */
+@media screen and (max-width: 767px) {
+ :root { --scc-page-gutter: clamp(10px,3vw,18px); --scc-header-height: 66px; }
+ .scc-app-body { min-height: 100svh; }
+ .scc-app-content,.scc-fluid-content { min-width: 0; max-width: 100%; }
+ .scc-app-header-inner { min-height: 66px; gap: 8px; grid-template-columns: minmax(0,1fr) auto; padding-top: env(safe-area-inset-top,0px); }
+ .scc-app-header-inner .scc-brand-logo { max-width: 112px; max-height: 38px; }
+ .scc-app-header-inner > div:last-child { gap: 6px; }
+ #menu-conta { position: fixed; right: 10px; top: calc(66px + env(safe-area-inset-top,0px)); width: min(340px,calc(100vw - 20px)); max-height: calc(100dvh - 80px - env(safe-area-inset-top,0px) - env(safe-area-inset-bottom,0px)); overflow-y: auto; overscroll-behavior: contain; }
+ #menu-conta a, #menu-conta button { min-height: 44px; }
+ .scc-app-body::before { inset-block-start: 66px; opacity: .18; }
+ .scc-glass-panel { -webkit-backdrop-filter: blur(7px); backdrop-filter: blur(7px); }
+ .scc-materials-page { padding-top: 16px; padding-bottom: calc(32px + env(safe-area-inset-bottom,0px)); }
+ .scc-materials-overview,.scc-materials-workspace { padding: 12px; border-radius: 16px; }
+ .scc-materials-overview h1 { font-size: clamp(24px,7vw,32px); line-height: 1.12; }
+ .scc-materials-overview > div:first-child { align-items: stretch; gap: 12px; }
+ .scc-materials-overview > div:first-child > div:last-child { width: 100%; }
+ .scc-materials-overview > div:first-child > div:last-child > button { flex: 1 1 auto; min-height: 44px; height: auto; padding: 10px; white-space: normal; }
+ .scc-materials-overview .scc-materials-stat { min-width: 0; min-height: 100px; padding: 12px; border-radius: 13px; }
+ .scc-materials-stat strong { font-size: 32px; }
+ .scc-materials-stat p { font-size: 12px; overflow-wrap: anywhere; }
+ .scc-materials-input { min-width: 0; }
+ .scc-section-header { gap: 7px; padding: 10px; }
+ .scc-section-header > button:first-child { flex: 1 0 100%; gap: 10px; }
+ .scc-section-header > button:not(:first-child) { flex: 1 1 auto; min-height: 40px; justify-content: center; padding: 8px; }
+ .scc-section-header > button:not(:first-child) span { display: inline; }
+ .scc-section-header strong { white-space: normal; overflow-wrap: anywhere; }
+ .scc-material-table,.scc-admin-table,.scc-break-table { width: 100% !important; min-width: 0 !important; display: block; table-layout: auto; }
+ :is(.scc-material-table,.scc-admin-table,.scc-break-table) colgroup { display: none; }
+ :is(.scc-material-table,.scc-admin-table,.scc-break-table) thead { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+ :is(.scc-material-table,.scc-admin-table,.scc-break-table) tbody { display: grid; gap: 8px; padding: 8px; }
+ :is(.scc-material-table,.scc-admin-table,.scc-break-table) tbody tr { display: grid; grid-template-columns: repeat(2,minmax(0,1fr)); gap: 10px 8px; padding: 12px; border: 1px solid #ffffff15; border-radius: 12px; background: #1d1d1d; }
+ :is(.scc-material-table,.scc-admin-table,.scc-break-table) tbody td { display: block; min-width: 0; padding: 0; text-align: left; white-space: normal; overflow-wrap: anywhere; }
+ :is(.scc-material-table,.scc-admin-table,.scc-break-table) tbody td::before { display: block; margin-bottom: 5px; color: #a5a5a5; font-size: 10px; font-weight: 650; text-transform: uppercase; letter-spacing: .035em; }
+ :is(.scc-material-table,.scc-admin-table,.scc-break-table) tbody td[colspan] { grid-column: 1/-1; padding: 14px; text-align: center; }
+ :is(.scc-material-table,.scc-admin-table,.scc-break-table) tbody td[colspan]::before { display: none; }
+ .scc-material-table td:nth-child(1) { grid-column: 1; grid-row: 1; }
+ .scc-material-table td:nth-child(3) { grid-column: 2; grid-row: 1; align-self: center; }
+ .scc-material-table td:nth-child(2) { grid-column: 1/-1; grid-row: 2; font-size: 14px; line-height: 1.4; }
+ .scc-material-table td:nth-child(2) .truncate { overflow: visible; text-overflow: clip; white-space: normal; overflow-wrap: anywhere; }
+ .scc-material-table td:nth-child(4),.scc-material-table td:nth-child(5) { grid-column: 1/-1; }
+ .scc-material-table td:nth-child(8) { grid-column: 1/-1; padding-top: 8px; border-top: 1px solid #ffffff12; }
+ .scc-material-table td:nth-child(8) > div { justify-content: flex-start; flex-wrap: wrap; }
+ .scc-material-table td:nth-child(8) button,.scc-admin-table td:last-child button { min-width: 44px; min-height: 44px; }
+ .scc-material-table td:nth-child(1) button { min-height: 40px; }
+ .scc-material-table td:nth-child(4) select,.scc-material-table td:nth-child(5) select { width: 100%; min-height: 44px; }
+ .scc-material-table td:nth-child(1)::before { content: 'Código'; }
+ .scc-material-table td:nth-child(3)::before { content: 'Duração'; }
+ .scc-material-table td:nth-child(4)::before { content: 'Situação na grade'; }
+ .scc-material-table td:nth-child(5)::before { content: 'Status de produção'; }
+ .scc-material-table td:nth-child(6)::before { content: 'Arquivo'; }
+ .scc-material-table td:nth-child(7)::before { content: 'Responsável'; }
+ .scc-material-table td:nth-child(8)::before { content: 'Ações'; }
+ .scc-admin-table td:nth-child(1),.scc-admin-table td:nth-child(5) { grid-column: 1/-1; }
+ .scc-admin-table td:nth-child(1) .truncate { white-space: normal; }
+ .scc-admin-table td:nth-child(2)::before { content: 'Cargo e setor'; }
+ .scc-admin-table td:nth-child(3)::before { content: 'Situação'; }
+ .scc-admin-table td:nth-child(4)::before { content: 'Cadastrado'; }
+ .scc-admin-table td:nth-child(5) > div { justify-content: flex-start; flex-wrap: wrap; }
+ .scc-break-table td:nth-child(3),.scc-break-table td:nth-child(5) { grid-column: 1/-1; }
+ .scc-break-table td:nth-child(1)::before { content: 'Hora'; }
+ .scc-break-table td:nth-child(2)::before { content: 'Código'; }
+ .scc-break-table td:nth-child(4)::before { content: 'Duração'; }
+ .scc-break-table td:nth-child(3) { font-size: 14px; }
+ .scc-mobile-modal { max-width: 100%; }
+ .scc-modal-backdrop { overscroll-behavior: contain; }
+ .scc-modal-backdrop > section { max-width: 100%; }
+ .scc-modal-backdrop > section:not(.scc-material-form) { max-height: calc(100dvh - 20px); overflow-y: auto; }
+ .scc-material-form { max-height: calc(100dvh - 16px); }
+ .scc-material-form > header { padding: 12px; }
+ .scc-material-form form > div { padding-inline: 12px; }
+ .scc-material-form form > div:last-child { padding-bottom: max(12px,env(safe-area-inset-bottom,0px)); }
+ .scc-material-form input[type=file] { width: 100%; min-width: 0; max-width: 100%; }
+ .scc-task-detail-modal { scrollbar-gutter: auto; }
+ .scc-bitrix-board { max-width: 100%; margin-right: 0; padding-right: 4px; scrollbar-width: thin; }
+ .scc-bitrix-board::-webkit-scrollbar { display: block; height: 6px; }
+ .scc-bitrix-column { width: min(86vw,320px); }
+ .scc-bitrix-card { padding: 12px; }
+ .scc-bitrix-card h3 { font-size: 14px; overflow-wrap: anywhere; }
+ .scc-stage-admin button { min-width: 32px; min-height: 32px; }
+ .scc-bitrix-add { min-height: 44px; }
+ .scc-calendar { padding: 10px; }
+ .scc-calendar-modes { width: 100%; }
+ .scc-calendar-modes button { flex: 1; min-height: 40px; }
+ .scc-calendar-event + button { opacity: 1; }
+ .scc-calendar-list button { align-items: flex-start; flex-direction: column; gap: 5px; }
+ .scc-calendar-list button > span:first-child { white-space: normal; overflow-wrap: anywhere; }
+ .scc-mobile-notifications { max-height: 100dvh; padding-bottom: env(safe-area-inset-bottom,0px); }
+ .scc-mobile-notifications > header { padding: 12px; padding-top: max(12px,env(safe-area-inset-top,0px)); max-height: 48dvh; overflow-y: auto; }
+ .scc-mobile-notifications > div { padding: 10px; }
+ .scc-mobile-notifications select { max-width: 115px; min-width: 0; }
+ .scc-app-body input:not([type=checkbox]):not([type=radio]):not([type=color]):not([type=file]), .scc-app-body select, .scc-app-body textarea,
+ [aria-modal=true] input:not([type=checkbox]):not([type=radio]):not([type=color]):not([type=file]), [aria-modal=true] select, [aria-modal=true] textarea { font-size: 16px; max-width: 100%; }
+}
+@media screen and (max-width: 359px) {
+ .scc-materials-overview,.scc-materials-workspace { padding: 9px; }
+ .scc-materials-stat strong { font-size: 27px; }
+ .scc-section-header > button:first-child { min-width: 0; }
+ .scc-section-header > button:not(:first-child) { font-size: 11px; }
+}
+@media (hover:none) {
+ .scc-materials-overview button.scc-materials-stat:hover { transform: none; }
+ .scc-bitrix-card:hover { transform: none; }
+}
