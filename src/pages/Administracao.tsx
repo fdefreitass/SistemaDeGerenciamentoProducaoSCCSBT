@@ -312,7 +312,7 @@ export default function Administracao() {
 
       <section className="mt-4 overflow-hidden rounded-2xl border border-white/10 bg-[#1f1f1f]">
         <div className="overflow-x-auto">
-          <table className="w-full min-w-[1080px] table-fixed text-left text-sm">
+          <table className="scc-admin-table w-full min-w-[1080px] table-fixed text-left text-sm">
             <colgroup>
               <col style={{width:'28%'}}/><col style={{width:'13%'}}/>
               <col style={{width:'17%'}}/><col style={{width:'14%'}}/><col style={{width:'28%'}}/>
@@ -386,12 +386,12 @@ export default function Administracao() {
       </section>
 
       <p className="mt-5 text-xs leading-5 text-white/45">
-        As fotos permanecem privadas e acessíveis apenas ao titular e a administradores.
+        As fotos permanecem privadas; responsáveis atribuídos a materiais visíveis também são identificados na grade.
         Ao redefinir uma senha, a anterior deixa de funcionar e o colaborador deverá criar uma nova.
       </p>
 
       {alvoGestao && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center overflow-y-auto bg-black/85 p-4 backdrop-blur-sm">
+        <div className="scc-modal-backdrop fixed inset-0 z-50 flex items-center justify-center overflow-y-auto bg-black/85 p-4 backdrop-blur-sm">
           <section role="dialog" aria-modal="true" aria-labelledby="titulo-gestao"
             className="w-full max-w-[540px] rounded-3xl border border-white/15 bg-[#1f1f1f] p-6 shadow-2xl sm:p-8">
             <div className="flex items-start justify-between gap-3">
@@ -470,7 +470,7 @@ export default function Administracao() {
       )}
 
       {alvo && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center overflow-y-auto bg-black/85 p-4 backdrop-blur-sm">
+        <div className="scc-modal-backdrop fixed inset-0 z-50 flex items-center justify-center overflow-y-auto bg-black/85 p-4 backdrop-blur-sm">
           <section role="dialog" aria-modal="true" aria-labelledby="titulo-redefinicao"
             className="w-full max-w-[520px] rounded-3xl border border-white/15 bg-[#1f1f1f] p-6 shadow-2xl sm:p-8">
             <div className="flex items-start justify-between gap-3">
