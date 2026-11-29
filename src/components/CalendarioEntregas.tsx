@@ -9,7 +9,7 @@ const feriados:Record<string,string>={'01-01':'Ano Novo','04-21':'Tiradentes','0
 const feriado=(d:Date)=>feriados[dataLocal(d).slice(5)]||null
 export default function CalendarioEntregas({tarefas,etapas,abrir}:Props){
  const [referencia,setReferencia]=useState(()=>new Date())
- const [modo,setModo]=useState<'mes'|'semana'|'lista'>('mes')
+ const [modo,setModo]=useState<'mes'|'semana'|'lista'>(()=>window.matchMedia('(max-width:767px)').matches?'lista':'mes')
  const [coresPersonalizadas,setCoresPersonalizadas]=useState<Record<string,string>>(()=>{
   try{return JSON.parse(localStorage.getItem('scc-cores-calendario')||'{}') as Record<string,string>}catch{return {}}
  })
@@ -31,7 +31,7 @@ export default function CalendarioEntregas({tarefas,etapas,abrir}:Props){
   if(modo==='lista')return []
   const inicio=modo==='mes'?new Date(primeiro):new Date(inicioSemana)
   if(modo==='mes')inicio.setDate(1-inicio.getDay())
-  const total=modo==='semana'?7:Math.ceil((inicio.getDay()+new Date(referencia.getFullYear(),referencia.getMonth()+1,0).getDate())/7)*7
+  const total=modo==='semana'?7:Math.ceil((primeiro.getDay()+new Date(referencia.getFullYear(),referencia.getMonth()+1,0).getDate())/7)*7
   return Array.from({length:total},(_,i)=>{const d=new Date(inicio);d.setDate(inicio.getDate()+i);return d})
  },[modo,referencia])
  const semanas=useMemo(()=>{
@@ -52,11 +52,12 @@ export default function CalendarioEntregas({tarefas,etapas,abrir}:Props){
  },[dias,tarefas,modo])
  const mudar=(n:number)=>{const d=new Date(referencia);if(modo==='semana')d.setDate(d.getDate()+n*7);else d.setMonth(d.getMonth()+n);setReferencia(d)}
  const cor=(t:Tarefa)=>coresPersonalizadas[t.id]||etapas.find(e=>e.id===t.etapa)?.cor||'#3b82f6'
- const ordenadas=[...tarefas].filter(t=>t.inicio||t.prazo).sort((a,b)=>(a.prazo||a.inicio||'').localeCompare(b.prazo||b.inicio||''))
+ const inicioLista=dataLocal(primeiro),fimLista=dataLocal(new Date(referencia.getFullYear(),referencia.getMonth()+1,0))
+ const ordenadas=[...tarefas].filter(t=>{const a=t.inicio||t.prazo,b=t.prazo||t.inicio;return !!a&&!!b&&a<=fimLista&&b>=inicioLista}).sort((a,b)=>(a.prazo||a.inicio||'').localeCompare(b.prazo||b.inicio||''))
  return <section className="scc-calendar mt-6 rounded-2xl border border-white/10 bg-[#191919]/95 p-3 sm:p-5" aria-label="Calendário de entregas">
-  <div className="mb-5 flex flex-wrap items-center justify-between gap-3"><div className="flex items-center gap-2"><CalendarDays size={20} className="text-blue-400"/><h2 className="text-base font-bold capitalize">{formatar(referencia)}</h2><button type="button" onClick={()=>{const d=new Date();setReferencia(d)}} className="rounded-lg border border-white/15 px-2 py-1 text-xs">Hoje</button><button type="button" aria-label="Anterior" onClick={()=>mudar(-1)} className="rounded-lg p-2 hover:bg-white/10"><ChevronLeft size={18}/></button><button type="button" aria-label="Próximo" onClick={()=>mudar(1)} className="rounded-lg p-2 hover:bg-white/10"><ChevronRight size={18}/></button></div>
+  <div className="mb-5 flex flex-wrap items-center justify-between gap-3"><div className="flex flex-wrap items-center gap-2"><CalendarDays size={20} className="text-blue-400"/><h2 className="text-base font-bold capitalize">{formatar(referencia)}</h2><button type="button" onClick={()=>{const d=new Date();setReferencia(d)}} className="rounded-lg border border-white/15 px-2 py-1 text-xs">Hoje</button><button type="button" aria-label="Anterior" onClick={()=>mudar(-1)} className="rounded-lg p-2 hover:bg-white/10"><ChevronLeft size={18}/></button><button type="button" aria-label="Próximo" onClick={()=>mudar(1)} className="rounded-lg p-2 hover:bg-white/10"><ChevronRight size={18}/></button></div>
    <div className="scc-calendar-modes flex rounded-xl border border-white/10 bg-[#111] p-1">{(['mes','semana','lista'] as const).map(v=><button key={v} type="button" aria-pressed={modo===v} onClick={()=>setModo(v)} className={'rounded-lg px-3 py-2 text-xs font-semibold '+(modo===v?'scc-view-active text-white':'text-white/60')}>{v==='mes'?'Mês':v==='semana'?'Semana':'Lista'}</button>)}</div></div>
-  {modo==='lista'?<div className="space-y-2">{ordenadas.length===0?<p className="p-5 text-sm text-white/50">Nenhuma tarefa com datas cadastradas.</p>:ordenadas.map(t=><button key={t.id} onClick={()=>abrir(t.id)} className="flex w-full items-center justify-between gap-3 rounded-xl border border-white/10 bg-[#242424] p-3 text-left hover:border-blue-400/50"><span className="min-w-0 truncate text-sm font-semibold" style={{borderLeft:'3px solid '+cor(t),paddingLeft:10}}>{t.titulo}</span><span className="shrink-0 text-xs text-white/55">{t.inicio||'—'} → {t.prazo||'—'}</span></button>)}</div>:
+  {modo==='lista'?<div className="scc-calendar-list space-y-2">{ordenadas.length===0?<p className="p-5 text-sm text-white/50">Nenhuma tarefa com datas cadastradas.</p>:ordenadas.map(t=><button key={t.id} onClick={()=>abrir(t.id)} className="flex w-full items-center justify-between gap-3 rounded-xl border border-white/10 bg-[#242424] p-3 text-left hover:border-blue-400/50"><span className="min-w-0 truncate text-sm font-semibold" style={{borderLeft:'3px solid '+cor(t),paddingLeft:10}}>{t.titulo}</span><span className="shrink-0 text-xs text-white/55">{t.inicio||'—'} → {t.prazo||'—'}</span></button>)}</div>:
   <><div className="overflow-x-auto pb-1"><div className="min-w-[700px]"><div className="grid grid-cols-7 gap-px overflow-hidden rounded-t-xl bg-[#555]">{['Dom','Seg','Ter','Qua','Qui','Sex','Sáb'].map(d=><div key={d} className="py-3 text-center text-sm font-bold text-white">{d}</div>)}</div>
    <div className="space-y-px rounded-b-xl bg-[#d7d7d7]">{semanas.map(({grupo,faixas,linhas})=><div key={dataLocal(grupo[0])} className="relative grid grid-cols-7 gap-px" style={{zIndex:faixas.some(f=>f.t.id===paletaAberta)?20:1,height:Math.max(modo==='mes'?154:116,45+linhas*29+8)}}>
     {grupo.map((d,i)=>{const chave=dataLocal(d),fora=modo==='mes'&&d.getMonth()!==referencia.getMonth(),fer=feriado(d),fimSemana=i===0||i===6;return <button type="button" key={chave}  title={fer||undefined} aria-label={'Selecionar '+d.toLocaleDateString('pt-BR')+(fer?' — '+fer:'')} className={'relative min-w-0 border-0 p-2 text-left text-[#171717] transition hover:brightness-95 '+(fora?'bg-[#999]':fer?'bg-[#f2a5a5]':fimSemana?'bg-[#c9c9c9]':'bg-[#ececec]')}><span className="absolute left-2 top-2 block text-xs font-extrabold">{String(d.getDate()).padStart(2,'0')}</span>{fer&&<span className="absolute left-2 right-2 top-7 block truncate text-[9px] font-bold text-red-900">{fer}</span>}</button>})}
