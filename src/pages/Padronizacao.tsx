@@ -470,7 +470,7 @@ export default function Padronizacao() {
           )}
         </section>
       </div>
-      {edicao && <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/80 p-4 backdrop-blur-md" role="presentation" onMouseDown={e=>{if(e.target===e.currentTarget && !salvandoEdicao)setEdicao(null)}}>
+      {edicao && <div className="scc-modal-backdrop fixed inset-0 z-50 flex items-center justify-center overflow-y-auto bg-black/80 p-4 backdrop-blur-md" role="presentation" onMouseDown={e=>{if(e.target===e.currentTarget && !salvandoEdicao)setEdicao(null)}}>
         <div role="dialog" aria-modal="true" aria-labelledby="titulo-edicao" className="w-full max-w-md rounded-2xl border border-white/15 bg-[#202124] p-6 shadow-2xl">
           <div className="mb-5 flex items-start justify-between gap-4">
             <div><p className="text-xs font-bold uppercase tracking-widest text-blue-400">SCC PRODUÇÃO · ADMINISTRAÇÃO</p><h2 id="titulo-edicao" className="mt-2 text-xl font-bold text-white">Editar {edicao.categoria==='tipo'?'tipo de material':'programa ou produto'}</h2></div>
