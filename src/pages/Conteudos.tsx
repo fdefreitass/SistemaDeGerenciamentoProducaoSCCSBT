@@ -10,6 +10,7 @@ import { useConfigGrade, opcoesStatus, type StatusConfig, type IndicadorConfig }
 import PersonalizarGrade from '../components/PersonalizarGrade'
 import OrdenarMateriais from '../components/OrdenarMateriais'
 import StatusSecaoEmMassa from '../components/StatusSecaoEmMassa'
+import { useAcessosIndividuais } from '../lib/acessosIndividuais'
 import CentralUploads from '../components/CentralUploads'
 import { useFilaUploads } from '../context/FilaUploads'
 import { confirmarScc, useFeedbackScc, processarScc, erroScc } from '../components/FeedbackScc'
@@ -23,7 +24,7 @@ import { uploadDrive, type UploadDriveResultado } from '../services/uploadDrive'
 import { demoMateriais, demoSecoes } from '../data/demo'
 import { modoDemo, supabase } from '../lib/supabase'
 import {
-  atualizarMaterial, criarMaterial, criarSecao, excluirMaterial, listarDados, renomearSecao, removerSecaoSegura,
+  atualizarMaterial, criarMaterial, criarSecao, listarDados, renomearSecao, removerSecaoSegura,
 } from '../services/materiais'
 import {
   statusGrade, statusProducao,
@@ -319,6 +320,7 @@ export default function Conteudos() {
   const { search } = useLocation()
   const navegar=useNavigate()
   const { perfil } = useAuth()
+  const acessos=useAcessosIndividuais(perfil?.ativo&&!perfil.troca_senha_pendente?perfil.id:undefined)
   const filaUploads=useFilaUploads()
   const { cores, definirCor } = useCoresSecoes()
   const { status: catalogoStatus, visores, pronto: configPronta, erro: erroConfig, carregar: carregarConfig } = useConfigGrade()
@@ -342,9 +344,10 @@ export default function Conteudos() {
   const administrador = modoDemo || cargoGrade === 'adm_desenvolvedor' || cargoGrade === 'coordenador'
   const podeCodigo = modoDemo || administrador || (cargoGrade!==null && hierarquiaGrade?.setor==='opec')
   const podeEnviar = !modoDemo && cargoGrade === 'colaborador' && hierarquiaGrade?.setor === 'producao'
-  const podeSolicitarExclusao = !modoDemo && cargoGrade === 'colaborador' && hierarquiaGrade?.setor === 'opec'
-  const podeRevisarEntrada = !modoDemo && (liderGrade || podeSolicitarExclusao)
-  const podeRevisarExclusao = !modoDemo && administrador
+  const podeExcluirIndividual=modoDemo||acessos.permite('grade.excluir_material')
+  const podeSolicitarExclusao = !modoDemo && !podeExcluirIndividual && cargoGrade === 'colaborador' && hierarquiaGrade?.setor === 'opec'
+  const podeRevisarEntrada = !modoDemo && acessos.permite('grade.aprovar')
+  const podeRevisarExclusao = !modoDemo && acessos.permite('grade.revisar_exclusao')
   const acessoGerenciamento = podeEnviar || podeRevisarEntrada || podeRevisarExclusao
   const acessoUploads=podeEnviar||podeEditar||filaUploads.itens.length>0
   const [hoje, setHoje] = useState(hojeGrade)
@@ -567,7 +570,7 @@ export default function Conteudos() {
   }
 
   function solicitarExclusao(material: Material) {
-    if (!administrador && !podeSolicitarExclusao) return
+    if (!podeExcluirIndividual && !podeSolicitarExclusao) return
     setMotivoExclusao('')
     setExclusao({ material, etapa: 1 })
     setConfirmacao('')
@@ -730,7 +733,7 @@ export default function Conteudos() {
   }
 
   async function confirmarExclusao() {
-    if ((!administrador && !podeSolicitarExclusao) || !exclusao || exclusao.etapa !== 2 || salvando || (podeSolicitarExclusao && motivoExclusao.trim().length < 3) ||
+    if ((!podeExcluirIndividual && !podeSolicitarExclusao) || !exclusao || exclusao.etapa !== 2 || salvando || (podeSolicitarExclusao && motivoExclusao.trim().length < 3) ||
         confirmacao !== (exclusao.material.codigo ?? exclusao.material.titulo)) return
     setSalvando(true)
     setErro('')
@@ -739,7 +742,11 @@ export default function Conteudos() {
         if (!supabase) throw new Error('Banco indisponível.')
         const { error } = await supabase.from('solicitacoes_grade').insert({ tipo: 'exclusao', material_id: exclusao.material.id, motivo: motivoExclusao.trim() })
         if (error) throw error
-      } else if (!modoDemo) await excluirMaterial(exclusao.material.id)
+      } else if (!modoDemo) {
+        if(!supabase)throw new Error('Banco indisponível.')
+        const {data,error}=await supabase.rpc('excluir_material_individual',{p_material:exclusao.material.id,p_confirmacao:confirmacao})
+        if(error||data!==exclusao.material.id)throw error??new Error('Exclusão não confirmada.')
+      }
       setMateriais(atual => atual.filter(m => m.id !== exclusao.material.id))
       setExclusao(null)
       setConfirmacao('')
@@ -1188,15 +1195,15 @@ export default function Conteudos() {
                       {responsaveisGrade[m.id]?<div className="flex min-w-0 items-center gap-2" title={responsaveisGrade[m.id].nome}><Avatar id={responsaveisGrade[m.id].usuario_id} nome={responsaveisGrade[m.id].nome} tamanho={30}/><span className="min-w-0 break-words text-xs font-semibold leading-tight text-white/85">{responsaveisGrade[m.id].nome}</span></div>:<span className="text-[11px] text-white/35">{erroResponsaveis?'Indisponível':'Sem responsável'}</span>}
                     </td>
                     <td className="px-3 py-4 text-center">
-                      {podeEditar ? <div className="flex items-center justify-center gap-1.5">
-                        <button type="button" disabled={salvando} onClick={() => abrirMaterial('editar', m)}
+                      {(podeEditar||podeExcluirIndividual||podeSolicitarExclusao) ? <div className="flex items-center justify-center gap-1.5">
+                        {podeEditar&&<><button type="button" disabled={salvando} onClick={() => abrirMaterial('editar', m)}
                           title={'Editar ' + m.titulo} aria-label={'Editar ' + m.titulo}
                           className="rounded-lg border border-white/10 p-2 text-white/70 transition hover:border-blue-400/50 hover:bg-blue-400/10 hover:text-blue-200 disabled:opacity-40"><Pencil size={15} /></button>
                         <button type="button" disabled={salvando} onClick={() => abrirMaterial('duplicar', m)}
                           title={'Duplicar ' + m.titulo} aria-label={'Duplicar ' + m.titulo}
-                          className="rounded-lg border border-white/10 p-2 text-white/70 transition hover:border-[#e2fa00]/50 hover:bg-[#e2fa00]/10 hover:text-[#e2fa00] disabled:opacity-40"><Copy size={15} /></button>
+                          className="rounded-lg border border-white/10 p-2 text-white/70 transition hover:border-[#e2fa00]/50 hover:bg-[#e2fa00]/10 hover:text-[#e2fa00] disabled:opacity-40"><Copy size={15} /></button></>}
                         {administrador && !modoDemo && m.status_grade!=='removido' && <button type="button" disabled={salvando} title="Atribuir responsável" aria-label={'Atribuir '+m.titulo} onClick={()=>setMaterialAtribuir(m)} className="rounded-lg border border-white/10 p-2 text-white/70 hover:border-[#e2fa00]/50 hover:text-[#e2fa00]"><UserRound size={15}/></button>}
-                        {(administrador || podeSolicitarExclusao) && <button type="button" disabled={salvando} onClick={() => solicitarExclusao(m)}
+                        {(podeExcluirIndividual || podeSolicitarExclusao) && <button type="button" disabled={salvando} onClick={() => solicitarExclusao(m)}
                           title={(podeSolicitarExclusao?'Solicitar exclusão de ':'Excluir ') + m.titulo} aria-label={(podeSolicitarExclusao?'Solicitar exclusão de ':'Excluir ') + m.titulo}
                           className="rounded-lg border border-white/10 p-2 text-white/70 transition hover:border-red-400/50 hover:bg-red-400/10 hover:text-red-300 disabled:opacity-40"><Trash2 size={15} /></button>}
                       </div> : <span className="text-xs text-white/35">Leitura</span>}
