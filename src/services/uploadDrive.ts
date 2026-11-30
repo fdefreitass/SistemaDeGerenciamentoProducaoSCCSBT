@@ -12,17 +12,27 @@ export async function uploadDrive({arquivo,destinoId,complemento,duracao,nomePre
     if(signal?.aborted)throw new DOMException('Envio interrompido','AbortError')
     const {data:{session},error}=await db.auth.getSession()
     if(error||!session||(usuarioId&&session.user.id!==usuarioId))throw new Error('Sua sessão mudou. Entre novamente na conta original.')
-    const r=await fetch(endpoint,{method:'POST',headers:{'Content-Type':'application/json',Authorization:'Bearer '+session.access_token},body:JSON.stringify(payload),signal})
-    const data=await r.json()
-    if(!r.ok){
-      if(data.duplicate)throw new Error('Já existe um arquivo com este nome no Drive. Altere o complemento ou utilize o link do arquivo existente.')
-      throw new Error(data.error||'Falha ao comunicar com o Google Drive.')
-    }
-    return data
+    const controller=new AbortController()
+    const abortar=()=>controller.abort()
+    signal?.addEventListener('abort',abortar,{once:true})
+    if(signal?.aborted)abortar()
+    const timer=window.setTimeout(abortar,120000)
+    try{
+      const r=await fetch(endpoint,{method:'POST',headers:{'Content-Type':'application/json',Authorization:'Bearer '+session.access_token},body:JSON.stringify(payload),signal:controller.signal})
+      const data=await r.json()
+      if(!r.ok){
+        if(data.duplicate)throw new Error('Já existe um arquivo com este nome no Drive. Altere o complemento ou utilize o link do arquivo existente.')
+        throw new Error(data.error||'Falha ao comunicar com o Google Drive.')
+      }
+      return data
+    }catch(e){
+      if(controller.signal.aborted&&!signal?.aborted)throw new Error('O Drive demorou a responder. Tente novamente para recuperar o envio.')
+      throw e
+    }finally{window.clearTimeout(timer);signal?.removeEventListener('abort',abortar)}
   }
   progresso(0)
   const inicio=await enviar({action:'start',destino_id:destinoId,complemento,duracao,original_name:arquivo.name,total_bytes:arquivo.size,expected_name:nomePrevisto,...(filaId?{queue_id:filaId,data_nome:dataNome}:{})})
-  if(typeof inicio.upload_id!=='string'||inicio.name!==nomePrevisto)throw new Error('Não foi possível validar o nome do arquivo no Drive.')
+  if(typeof inicio.upload_id!=='string'||inicio.name!==nomePrevisto||(filaId&&inicio.upload_id!==filaId))throw new Error('Não foi possível validar o nome do arquivo no Drive.')
   if(inicio.done){
     if(typeof inicio.url!=='string'||!inicio.url.startsWith('https://'))throw new Error('Link recuperado inválido.')
     progresso(100);return {url:inicio.url,nome:inicio.name,id:inicio.upload_id}
