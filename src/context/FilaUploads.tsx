@@ -5,8 +5,9 @@ import { uploadDrive, type UploadDriveResultado } from '../services/uploadDrive'
 
 export type EstadoFila='aguardando'|'enviando'|'registro'|'concluido'|'erro'|'cancelado'
 export type DadosFila={titulo:string;destino_padrao_id:string;tipo_padrao:string;complemento_padrao:string;data_nome:string;secao_id:string;duracao_segundos:number;[k:string]:unknown}
-type Entrada={arquivo:File;dados:DadosFila;aprovacao:boolean}
-export type ItemFila={id:string;usuario:string;dados:DadosFila;aprovacao:boolean;arquivo:File|null;nomeArquivo:string;bytes:number;estado:EstadoFila;progresso:number;ordem:number;criadoEm:number;iniciado:boolean;resultado?:UploadDriveResultado;erro?:string}
+type Reenvio={solicitacaoId:string;linkAnterior:string;tituloOriginal:string}
+type Entrada={arquivo:File;dados:DadosFila;aprovacao:boolean;reenvio?:Reenvio}
+export type ItemFila={id:string;usuario:string;dados:DadosFila;aprovacao:boolean;reenvio?:Reenvio;arquivo:File|null;nomeArquivo:string;bytes:number;estado:EstadoFila;progresso:number;ordem:number;criadoEm:number;iniciado:boolean;resultado?:UploadDriveResultado;erro?:string}
 type Contexto={itens:ItemFila[];pausada:boolean;pronta:boolean;erro:string;adicionar:(entrada:Entrada)=>Promise<void>;pausar:()=>void;repetir:(id:string)=>Promise<void>;cancelar:(id:string)=>Promise<void>;mover:(id:string,delta:number)=>Promise<void>;limpar:()=>Promise<void>;revisao:number}
 const FilaContext=createContext<Contexto|null>(null)
 let dbPromise:Promise<IDBDatabase>|undefined
@@ -104,7 +105,7 @@ export function FilaUploadsProvider({children}:{children:ReactNode}){
        await gravar(item);await atualizar(id);avisar()
       }
       await verificar()
-      const {data,error}=await supabase!.rpc('registrar_material_fila',{p_envio:item.id,p_aprovacao:item.aprovacao,p_dados:item.dados}).abortSignal(signal)
+      const {data,error}=await (item.reenvio?supabase!.rpc('registrar_reenvio_fila',{p_envio:item.id,p_solicitacao:item.reenvio.solicitacaoId,p_link_anterior:item.reenvio.linkAnterior}):supabase!.rpc('registrar_material_fila',{p_envio:item.id,p_aprovacao:item.aprovacao,p_dados:item.dados})).abortSignal(signal)
       if(error||!data)throw error??new Error('O sistema não confirmou o cadastro.')
       item={...item,estado:'concluido',arquivo:null,progresso:100,erro:undefined}
       await gravar(item)
@@ -134,6 +135,7 @@ export function FilaUploadsProvider({children}:{children:ReactNode}){
   if(navigator.storage?.persist)void navigator.storage.persist().catch(()=>false)
   const id=crypto.randomUUID(),agora=Date.now()
   try{await modificar(usuario,(lista,s)=>{
+   if(entrada.reenvio&&lista.some(i=>i.reenvio?.solicitacaoId===entrada.reenvio?.solicitacaoId&&i.reenvio?.linkAnterior===entrada.reenvio?.linkAnterior&&['aguardando','enviando','registro','erro'].includes(i.estado)))throw new Error('Já existe uma correção na fila para este card. Acompanhe ou tente novamente na Central de Uploads.')
    if(lista.some(i=>i.estado!=='cancelado'&&i.dados.destino_padrao_id===entrada.dados.destino_padrao_id&&i.dados.titulo===entrada.dados.titulo))throw new Error('Já existe este nome na sua fila. Altere o complemento ou consulte o envio existente.')
    if(entrada.dados.duracao_segundos<1)throw new Error('Informe a duração do vídeo.')
    s.add({id,usuario,...entrada,nomeArquivo:entrada.arquivo.name,bytes:entrada.arquivo.size,estado:'aguardando',progresso:0,ordem:Math.max(agora,...lista.map(i=>i.ordem+1)),criadoEm:agora,iniciado:false} satisfies ItemFila)
