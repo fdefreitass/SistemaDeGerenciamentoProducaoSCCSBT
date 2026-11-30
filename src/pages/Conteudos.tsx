@@ -9,6 +9,7 @@ import { useCoresSecoes, corDaSecao, paletaSecoes } from '../lib/coresSecoes'
 import { useConfigGrade, opcoesStatus, type StatusConfig, type IndicadorConfig } from '../lib/configGrade'
 import PersonalizarGrade from '../components/PersonalizarGrade'
 import OrdenarMateriais from '../components/OrdenarMateriais'
+import { confirmarScc } from '../components/FeedbackScc'
 import Avatar from '../components/Avatar'
 import { useAuth } from '../context/AuthContext'
 import CampoData from '../components/CampoData'
@@ -849,7 +850,7 @@ export default function Conteudos() {
             <p className="mt-2 text-xs font-bold text-red-300">Vencido em {dataGrade(m.vigencia_fim)}</p>
             {administrador && <div className="mt-4 flex flex-wrap gap-2">
               <button type="button" disabled={salvando} onClick={()=>abrirMaterial('editar',m)} className="rounded-xl bg-[#e2fa00] px-4 py-2.5 text-xs font-bold text-black">Renovar material</button>
-              <button type="button" disabled={salvando} onClick={()=>{if(window.confirm('Retirar este material da grade? O registro e o histórico serão preservados.')) void atualizarStatus(m,'status_grade','removido')}} className="rounded-xl border border-red-400/35 px-4 py-2.5 text-xs font-bold text-red-300">Retirar da grade</button>
+              <button type="button" disabled={salvando} onClick={async()=>{if(await confirmarScc('Retirar este material da grade? O registro e o histórico serão preservados.')) void atualizarStatus(m,'status_grade','removido')}} className="rounded-xl border border-red-400/35 px-4 py-2.5 text-xs font-bold text-red-300">Retirar da grade</button>
             </div>}
           </article>)}
         </section>}
