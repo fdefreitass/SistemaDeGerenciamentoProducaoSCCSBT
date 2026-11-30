@@ -28,7 +28,6 @@ import CentralNotificacoes from './components/CentralNotificacoes'
 import { PaginaErro, AvisoSemConexao, useConexao } from './components/PaginaErro'
 import NavegacaoRapida from './components/NavegacaoRapida'
 import { useSccReveal } from './lib/useSccReveal'
-import './modernizacao.css'
 
 const navegacao = [
   { rota: '/painel', texto: 'Visão geral', Icone: LayoutDashboard },

@@ -38,8 +38,8 @@ export default function NavegacaoRapida({itens,aberto,onFechar}:{itens:AtalhoMod
  }
  return <dialog ref={dialogo} aria-label="Navegação rápida" className="scc-v8-command" onCancel={e=>{e.preventDefault();fechar()}} onClose={()=>{onFechar();if(focoAnterior.current?.isConnected)focoAnterior.current.focus({preventScroll:true})}} onClick={e=>{if(e.target===e.currentTarget)fechar()}}>
   <section>
-   <header className="scc-v8-command-header"><Search size={20} aria-hidden="true"/><input ref={campo} value={busca} onChange={e=>{setBusca(e.target.value);setAtivo(0)}} onKeyDown={teclado} aria-label="Buscar módulo" placeholder="Para onde você quer ir?" autoComplete="off"/><button type="button" aria-label="Fechar navegação rápida" onClick={fechar}><X size={19}/></button></header>
-   <div className="scc-v8-command-label">Navegação · módulos disponíveis</div>
+   <header className="scc-v8-command-header"><Search size={20} aria-hidden="true"/><input ref={campo} value={busca} onChange={e=>{setBusca(e.target.value);setAtivo(0)}} onKeyDown={teclado} aria-label="Buscar módulo" aria-describedby="scc-v8-command-instructions" placeholder="Para onde você quer ir?" autoComplete="off"/><button type="button" aria-label="Fechar navegação rápida" onClick={fechar}><X size={19}/></button></header>
+   <div className="scc-v8-command-label">Navegação · módulos disponíveis</div><p className="sr-only" id="scc-v8-command-instructions">Use as setas para selecionar, Enter para abrir e Escape para fechar.</p><p className="sr-only" aria-live="polite">{filtrados[ativo]?.texto??"Nenhum módulo encontrado"}</p>
    <div className="scc-v8-command-results">
     {filtrados.length===0?<p className="scc-v8-command-empty">Nenhum módulo encontrado. Tente outro termo.</p>:filtrados.map(({rota,texto,Icone},i)=><button key={rota} ref={el=>{linhas.current[i]=el}} type="button" data-active={i===ativo} onMouseEnter={()=>setAtivo(i)} onFocus={()=>setAtivo(i)} onClick={()=>ir(rota)}><Icone size={19} aria-hidden="true"/><span>{texto}</span><ArrowUpRight size={15} aria-hidden="true"/></button>)}
    </div>

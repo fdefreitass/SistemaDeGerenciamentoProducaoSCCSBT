@@ -105,3 +105,9 @@
  .scc-v8 :is(.scc-v8-kpi-bar>span,.scc-ux-home-kpi,.scc-v8-program-card){transition:none!important}
 }
 @media print{.scc-v8 .scc-v8-entered{animation:none!important}}
+
+/* Detalhes de densidade e navegação, limitados ao V8. */
+.scc-v8 .scc-app-content .scc-v8-task-metric{background:linear-gradient(150deg,#202020,#151515);border-radius:12px;box-shadow:0 4px 16px #0002}
+.scc-v8 .scc-app-content .scc-v8-task-metric p:first-child{color:#b0b0b0}
+.scc-v8 .scc-app-content .scc-v8-task-metric p:last-child{font-variant-numeric:tabular-nums;letter-spacing:-.04em}
+@media(max-width:640px){.scc-v8 #menu-conta{top:calc(76px + env(safe-area-inset-top,0px))}}

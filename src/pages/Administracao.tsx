@@ -277,7 +277,7 @@ export default function Administracao() {
   return (
     <main className="scc-fluid-content pb-20 pt-10">
       <Link to="/painel" className="text-sm text-white/50 hover:text-white">← Voltar ao painel</Link>
-      <div className="mt-8 flex flex-wrap items-end justify-between gap-5">
+      <div className="scc-v8-reveal mt-8 flex flex-wrap items-end justify-between gap-5">
         <div>
           <p className="text-xs font-bold tracking-widest text-blue-400">ADMINISTRAÇÃO SCC SBT</p>
           <h1 className="mt-3 text-3xl font-black sm:text-4xl scc-ux-title">Gerenciamento de Usuários</h1>
