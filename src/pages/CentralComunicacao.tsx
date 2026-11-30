@@ -79,7 +79,7 @@ export default function CentralComunicacao() {
   const valor = (n: number | undefined) => carregando ? '…' : n === undefined ? '—' : n.toLocaleString('pt-BR')
 
   return <main className="scc-fluid-content min-w-0 pb-20 pt-5 sm:pt-10">
-    <div className="flex flex-wrap items-start justify-between gap-4">
+    <div className="scc-v8-reveal flex flex-wrap items-start justify-between gap-4">
       <div className="min-w-0">
         <p className="text-[10px] font-bold uppercase tracking-widest text-[#e2fa00]">Administração · V7.8</p>
         <h1 className="mt-3 text-3xl font-black sm:text-4xl scc-ux-title">Central de Comunicação</h1>
@@ -88,12 +88,12 @@ export default function CentralComunicacao() {
       <button type="button" disabled={carregando} onClick={() => void carregar()} className={botao}><RefreshCw size={16} className={carregando ? 'animate-spin' : ''}/> Atualizar</button>
     </div>
 
-    <section aria-label="Canais de comunicação" className="mt-6 grid gap-3 sm:grid-cols-2">
+    <section aria-label="Canais de comunicação" className="scc-v8-reveal mt-6 grid gap-3 sm:grid-cols-2">
       <article className={painel}><div className="flex items-start gap-3"><span className="rounded-xl bg-[#e2fa00]/10 p-3 text-[#e2fa00]"><Bell size={21}/></span><div className="min-w-0"><h2 className="font-bold">Notificações internas</h2><p className="mt-1 text-xs leading-5 text-white/55">Sino individual e avisos operacionais existentes.</p></div></div></article>
       <article className={painel}><div className="flex items-start gap-3"><span className="rounded-xl bg-white/5 p-3 text-white/70"><Mail size={21}/></span><div className="min-w-0"><h2 className="font-bold">E-mail institucional</h2><p className="mt-1 text-xs leading-5 text-white/55">Gmail API · envio global {resumoEmail ? (resumoEmail.global ? 'habilitado' : 'desativado') : 'não consultado'}. Aceite não confirma entrega.</p></div></div></article>
     </section>
 
-    <section aria-label="Indicadores" className="mt-4 grid grid-cols-2 gap-3 lg:grid-cols-4">
+    <section aria-label="Indicadores" className="scc-v8-reveal mt-4 grid grid-cols-2 gap-3 lg:grid-cols-4">
       {[
         { nome: 'Comunicados publicados', n: valor(indicadores && totalAvancados!==null ? indicadores.avisos+totalAvancados : undefined), detalhe: 'Total institucional' },
         { nome: 'Minhas notificações', n: valor(indicadores?.pessoais), detalhe: 'Somente sua conta' },
@@ -108,7 +108,7 @@ export default function CentralComunicacao() {
       {abas.map(({ id, titulo: nome, Icone }) => <Link key={id} to={'/comunicacao?aba=' + id} aria-current={aba?.id === id ? 'page' : undefined} className={botao + (aba?.id === id ? ' bg-white !text-black' : '')}><Icone size={15}/>{nome}</Link>)}
     </nav>
 
-    {!aba && <section className="mt-4 grid gap-3 md:grid-cols-2 xl:grid-cols-3">
+    {!aba && <section className="scc-v8-reveal mt-4 grid gap-3 md:grid-cols-2 xl:grid-cols-3">
       {abas.map(({ id, titulo: nome, descricao, Icone, versao }) => <Link key={id} to={'/comunicacao?aba=' + id} className={painel + ' group flex items-start gap-3 transition hover:border-white/25 focus-visible:outline-2 focus-visible:outline-[#e2fa00]'}><span className="rounded-xl bg-white/5 p-3 text-white/80"><Icone size={21}/></span><span className="min-w-0 flex-1"><span className="block font-bold">{nome}</span><span className="mt-2 block text-xs leading-5 text-white/55">{descricao}</span><span className="mt-3 block text-[10px] font-bold uppercase tracking-wide text-white/45">{id === 'automacoes' ? 'Disponível · governança de canais' : id === 'modelos' ? 'Disponível · rascunhos e teste' : id === 'historico' ? 'Disponível · fila e auditoria' : id === 'comunicados' ? 'Disponível · público e canais' : id === 'configuracoes' ? 'Consulta · controle ' + versao : 'Planejado · ' + versao}</span></span><ArrowRight size={17} className="mt-2 shrink-0 text-white/40 group-hover:text-white"/></Link>)}
     </section>}
 

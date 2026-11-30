@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react'
 import { Link, Navigate, NavLink, Route, Routes, useLocation } from 'react-router'
-import { ChevronDown, Clapperboard, LayoutDashboard, LibraryBig, LogOut, RefreshCcw, ArchiveX, Users, UserRound, ClipboardList, BarChart3, CalendarDays, Network, Mail } from 'lucide-react'
+import { ChevronDown, Clapperboard, LayoutDashboard, LibraryBig, LogOut, RefreshCcw, ArchiveX, Users, UserRound, ClipboardList, BarChart3, CalendarDays, Network, Mail, Search, PanelTop } from 'lucide-react'
 import { useAuth } from './context/AuthContext'
 import { modoDemo, supabase } from './lib/supabase'
 import logoBranca from './assets/SCC SBT BRANCA.png'
@@ -26,6 +26,9 @@ import AtividadesProducao from './components/AtividadesProducao'
 import MontarGrade from './pages/MontarGrade'
 import CentralNotificacoes from './components/CentralNotificacoes'
 import { PaginaErro, AvisoSemConexao, useConexao } from './components/PaginaErro'
+import NavegacaoRapida from './components/NavegacaoRapida'
+import { useSccReveal } from './lib/useSccReveal'
+import './modernizacao.css'
 
 const navegacao = [
   { rota: '/painel', texto: 'Visão geral', Icone: LayoutDashboard },
@@ -59,6 +62,12 @@ export default function App() {
   const acessos=useAcessosIndividuais(perfil?.ativo&&!perfil.troca_senha_pendente?perfil.id:undefined)
   const online=useConexao()
   const [menuAberto, setMenuAberto] = useState(false)
+  const [visualClassico,setVisualClassico]=useState(()=>{try{return localStorage.getItem('scc-visual')==='classico'}catch{return false}})
+  const [buscaAberta,setBuscaAberta]=useState(false)
+  const painelDisponivel=pathname!=='/'&&pathname!=='/login'&&pathname!=='/definir-senha'&&pathname!=='/primeiro-acesso'&&(modoDemo||Boolean(perfil?.ativo&&perfil.troca_senha_pendente===false&&!carregando&&!erro&&email))
+  useSccReveal(painelDisponivel&&!visualClassico,pathname)
+  useEffect(()=>{try{localStorage.setItem('scc-visual',visualClassico?'classico':'v8')}catch{/* preferência local opcional */}},[visualClassico])
+  useEffect(()=>{if(!painelDisponivel||visualClassico)return;const onKey=(e:KeyboardEvent)=>{if((e.ctrlKey||e.metaKey)&&!e.altKey&&e.key.toLowerCase()==='k'&&!document.querySelector('[aria-modal="true"],dialog[open]')){e.preventDefault();setMenuAberto(false);setBuscaAberta(true)}};document.addEventListener('keydown',onKey);return()=>document.removeEventListener('keydown',onKey)},[painelDisponivel,visualClassico])
   const [hierarquiaBreak, setHierarquiaBreak] = useState<{perfil_id:string;setor:string|null;cargo:string}|null>(null)
   const [carregandoBreak,setCarregandoBreak] = useState(true)
   useEffect(()=>{
@@ -83,6 +92,7 @@ export default function App() {
 
   useEffect(() => {
     setMenuAberto(false)
+    setBuscaAberta(false)
   }, [pathname])
 
   useEffect(() => {
@@ -157,18 +167,21 @@ export default function App() {
     ] : []),
   ]
   const nome = modoDemo ? 'Demonstração local' : perfil?.nome || email || 'Colaborador'
+  const atalhos=[...itensMenu,{rota:'/perfil',texto:'Meu Perfil',Icone:UserRound},...(administrador?[{rota:'/comunicacao',texto:'Central de Comunicação',Icone:Mail},{rota:'/administracao',texto:'Usuários e acessos',Icone:Users}]:[])]
+  const abrirBusca=()=>{setMenuAberto(false);setBuscaAberta(true)}
 
   return (
-    <div className="scc-app-body relative isolate min-h-screen bg-[#050505] text-white">
-      <header className="sticky top-0 z-30 border-b border-white/[0.07] bg-[#050505]/95 backdrop-blur-xl">
+    <div className={`scc-app-body relative isolate min-h-screen bg-[#050505] text-white ${visualClassico?'scc-classico':'scc-v8'}`}>
+      <header className="scc-v8-header sticky top-0 z-30 border-b border-white/[0.07] bg-[#050505]/95 backdrop-blur-xl">
         <div className="scc-app-header-inner grid min-h-[82px] grid-cols-[1fr_auto] items-center gap-4 lg:grid-cols-[1fr_minmax(300px,1.65fr)_1fr]">
           <Link to="/" className="flex w-fit items-center" aria-label="Voltar à apresentação SCC Produção">
             <img src={logoBranca} alt="SCC SBT" className="scc-brand-logo w-auto object-contain" />
           </Link>
           <div className="hidden h-[48px] items-center justify-center rounded-xl border border-white/[0.06] bg-[#1f1f1f] text-[12px] font-extrabold tracking-[.08em] lg:flex">
-            {titulos[pathname.toLowerCase()] ?? 'PRODUÇÃO SCC SBT'}
+            {visualClassico?(titulos[pathname.toLowerCase()] ?? 'PRODUÇÃO SCC SBT'):<button type="button" onClick={abrirBusca} className="scc-v8-header-search" aria-label="Buscar módulo (Ctrl ou Command K)"><Search size={17}/><span>{titulos[pathname.toLowerCase()] ?? 'PRODUÇÃO SCC SBT'}</span><kbd>Ctrl K</kbd></button>}
           </div>
           <div className="flex items-center justify-end gap-2.5">
+            {!visualClassico&&<button type="button" onClick={abrirBusca} aria-label="Buscar módulo" className="scc-v8-mobile-search lg:hidden"><Search size={19}/></button>}
             {!modoDemo && perfil?.id && <IndicadorUploads />}
             {!modoDemo && perfil?.id && <CentralNotificacoes key={perfil.id} usuarioId={perfil.id} podePublicar={administrador} />}
             <div className="relative" ref={menuContaRef}>
@@ -221,6 +234,7 @@ export default function App() {
                       </NavLink>
                     )}
                   </div>
+                  <div className="mt-2 border-t border-white/10 pt-2"><button type="button" onClick={()=>{setVisualClassico(v=>!v);setMenuAberto(false)}} className="flex w-full items-center gap-3 rounded-xl px-3 py-3 text-left text-sm text-white/65 transition hover:bg-white/[0.07] hover:text-white"><PanelTop size={17}/><span>{visualClassico?'Usar visual V8.0':'Usar visual clássico'}</span></button></div>
                   {!modoDemo && (
                     <div className="mt-2 border-t border-white/10 pt-2">
                       <button
@@ -240,6 +254,7 @@ export default function App() {
         </div>
       </header>
 
+      {!visualClassico&&<NavegacaoRapida itens={atalhos} aberto={buscaAberta} onFechar={()=>setBuscaAberta(false)}/>}
       {!online && <AvisoSemConexao />}
       <div className="scc-app-content relative z-10">
       <Routes>

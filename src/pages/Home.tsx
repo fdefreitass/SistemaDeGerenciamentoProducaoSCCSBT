@@ -62,7 +62,7 @@ export default function Home() {
 
   return (
     <main className="scc-fluid-content scc-ux-home pb-20 pt-7">
-      <div className="scc-ux-welcome flex flex-wrap items-center justify-between gap-4">
+      <div className="scc-ux-welcome scc-v8-reveal flex flex-wrap items-center justify-between gap-4">
         <div>
           <h1 className="scc-ux-title">Bem-vindo ao SCC Produção<span className="text-[#e2fa00]">.</span></h1>
           <p className="scc-ux-subtitle mt-2 max-w-xl">
@@ -87,21 +87,22 @@ export default function Home() {
         ].map(kpi => {
           const semAcesso=kpi.rota==='/grade?aba=gerenciamento'&&!acessoAprovacao
           const Cartao=semAcesso?'div':Link
-          return <Cartao key={kpi.nome} to={kpi.rota} className="scc-ux-home-kpi group relative overflow-hidden rounded-2xl border border-white/[0.085] bg-[#1f1f1f] p-4 transition hover:border-white/25 hover:bg-[#292929] sm:p-5">
+          return <Cartao key={kpi.nome} to={kpi.rota} className="scc-ux-home-kpi scc-v8-reveal group relative overflow-hidden rounded-2xl border border-white/[0.085] bg-[#1f1f1f] p-4 transition hover:border-white/25 hover:bg-[#292929] sm:p-5">
             <div className="flex items-center justify-between gap-3">
               <p className="text-[12px] font-semibold text-white/50">{kpi.nome}</p>
               <kpi.Icone size={19} style={{ color: kpi.cor }} />
             </div>
             <p className="scc-ux-kpi-number mt-3 leading-none tabular-nums">{(kpi.rota==='/grade?aba=gerenciamento'?kpi.numero===null:carregando) ? '—' : kpi.numero}</p>
             <div className="mt-3 flex items-center justify-between">
-              <span className="h-[3px] w-12 rounded-full" style={{ backgroundColor: kpi.cor }} />
+              <span className="scc-v8-kpi-track h-[3px] w-12 rounded-full" style={{ backgroundColor: kpi.cor }} />
               {!semAcesso&&<ArrowUpRight size={16} className="text-white/25 transition group-hover:text-white" />}
             </div>
+            {kpi.rota!=='/grade?aba=gerenciamento'&&!carregando&&!erro&&contagem.total>0&&<div className="scc-v8-kpi-share"><div className="scc-v8-kpi-bar" role="presentation"><span style={{width:Math.min(100,Number(kpi.numero)/contagem.total*100)+'%',backgroundColor:kpi.cor}}/></div><span>{Math.round(Number(kpi.numero)/contagem.total*100)}% do total cadastrado</span></div>}
           </Cartao>
         })}
       </div>
 
-      <div className="scc-ux-section-heading mt-6 flex flex-wrap items-center justify-between gap-3">
+      <div className="scc-ux-section-heading scc-v8-reveal mt-6 flex flex-wrap items-center justify-between gap-3">
         <div>
           <h2 className="scc-ux-section-title">Programas e seções</h2>
           <p className="scc-ux-subtitle mt-1">Cada seção reúne os materiais da sua produção.</p>
@@ -115,7 +116,7 @@ export default function Home() {
           const itens = materiais.filter(m => m.secao_id === secao.id)
           const emUso = itens.filter(m => m.status_grade === 'em_utilizacao').length
           return (
-            <Link key={secao.id} to={`/conteudos?busca=${encodeURIComponent(secao.nome)}`} className="group relative overflow-hidden rounded-xl border border-white/[0.085] bg-[#1f1f1f] p-4 transition hover:border-white/25 hover:bg-[#292929]">
+            <Link key={secao.id} to={`/conteudos?busca=${encodeURIComponent(secao.nome)}`} className="scc-v8-reveal scc-v8-program-card group relative overflow-hidden rounded-xl border border-white/[0.085] bg-[#1f1f1f] p-4 transition hover:border-white/25 hover:bg-[#292929]">
               <span className="absolute inset-x-0 top-0 h-[3px]" style={{ backgroundColor: cor }} />
               <div className="flex items-start justify-between gap-3">
                 <span className="flex h-8 w-8 items-center justify-center rounded-lg bg-black/20" style={{ color: cor }}>
@@ -141,7 +142,7 @@ export default function Home() {
       </div>
 
       <div className="scc-ux-home-work mt-5 grid gap-3 lg:grid-cols-[minmax(0,1.65fr)_minmax(0,1fr)]">
-        <section className="rounded-2xl border border-white/[.085] bg-[#1f1f1f]">
+        <section className="scc-v8-reveal rounded-2xl border border-white/[.085] bg-[#1f1f1f]">
           <div className="flex flex-wrap items-center justify-between gap-3 border-b border-white/[.07] px-4 py-3 sm:px-5">
             <div>
               <h2 className="scc-ux-section-title">Materiais em destaque</h2>
@@ -164,7 +165,7 @@ export default function Home() {
             </div>
           ) : <p className="px-6 py-12 text-center text-sm text-white/40">Nenhum material cadastrado.</p>}
         </section>
-        <section className="flex min-w-0 flex-col rounded-2xl border border-white/[.085] bg-[#1f1f1f] p-4 sm:p-5">
+        <section className="scc-v8-reveal flex min-w-0 flex-col rounded-2xl border border-white/[.085] bg-[#1f1f1f] p-4 sm:p-5">
           <h2 className="scc-ux-section-title">Acesso rápido</h2>
           <p className="scc-ux-subtitle mt-1">Encontre exatamente o que precisa.</p>
           <form onSubmit={pesquisar} className="mt-4 flex gap-2">
