@@ -30,17 +30,19 @@ Deno.serve(async req=>{
  let accessToken:string;
  try{accessToken=await tokenGmail(clientId,clientSecret,refreshToken)}catch{return responder({error:"Autorização Gmail indisponível"},503);}
  const db=createClient(url,service,{auth:{persistSession:false}});
+ const body=await req.json().catch(()=>({}));
+ const teste=body?.teste===true;
  let aceitos=0,falhas=0,ignorados=0;
- for(let i=0;i<5;i++){
-  const {data:f,error}=await db.rpc("reivindicar_email_scc");
+ for(let i=0;i<(teste?1:5);i++){
+  const {data:f,error}=teste?{data:{id:crypto.randomUUID(),email:remetente,evento:"teste",titulo:"Teste de integração"},error:null}:await db.rpc("reivindicar_email_scc");
   if(error)return responder({error:"Não foi possível consultar a fila",aceitos,falhas},500);
   if(!f)break;
   if(f.ignorado){ignorados++;continue}
   let estado="falha",provedor:string|null=null,erro:string|null=null;
-  const assunto=f.evento==="solicitacao_decidida"&&decisoes.has(f.titulo)?f.titulo:titulos[f.evento]??"Nova notificação";
+  const assunto=teste?"Teste de integração Gmail":f.evento==="solicitacao_decidida"&&decisoes.has(f.titulo)?f.titulo:titulos[f.evento]??"Nova notificação";
   const link="https://producaosccsbt.pages.dev/painel";
   // Apenas texto institucional: detalhes internos continuam protegidos pelo login.
-  const mensagem="Você recebeu uma atualização operacional no SCC Produção. Acesse sua conta para conferir os detalhes e as ações disponíveis.";
+  const mensagem=teste?"Este é o primeiro teste de comunicação automática do SCC Produção. Se você recebeu esta mensagem, a integração com o Gmail está funcionando. Nenhum material foi alterado.":"Você recebeu uma atualização operacional no SCC Produção. Acesse sua conta para conferir os detalhes e as ações disponíveis.";
   const html='<!doctype html><html lang="pt-BR"><head><meta name="viewport" content="width=device-width, initial-scale=1"></head><body style="margin:0;padding:0;background:#f0f0f0;font-family:Arial,sans-serif;color:#202020"><table role="presentation" width="100%" cellspacing="0" cellpadding="0" style="background:#f0f0f0"><tr><td align="center" style="padding:24px 12px"><table role="presentation" width="100%" cellspacing="0" cellpadding="0" style="max-width:560px;background:#fff;border:1px solid #ddd;border-radius:12px;overflow:hidden"><tr><td style="background:#1f1f1f;padding:26px 28px;border-bottom:4px solid #e2fa00"><div style="font-size:24px;font-weight:bold;color:#fff">SCC <span style="color:#e2fa00">Produção.</span></div><div style="font-size:11px;letter-spacing:1px;color:#ccc;margin-top:8px">CENTRAL DE NOTIFICAÇÕES</div></td></tr><tr><td style="padding:28px"><h1 style="font-size:23px;line-height:1.3;margin:0 0 16px">'+assunto+'</h1><p style="font-size:15px;line-height:1.65;color:#555">'+mensagem+'</p><table role="presentation" cellspacing="0" cellpadding="0"><tr><td style="background:#e2fa00;border-radius:8px"><a href="'+link+'" style="display:inline-block;padding:14px 20px;text-decoration:none;color:#111;font-weight:bold;font-size:14px">Acessar SCC Produção</a></td></tr></table><p style="border-top:1px solid #ddd;padding-top:20px;margin-top:28px;font-size:12px;color:#666;line-height:1.5">Mensagem automática do SCC Produção. As informações completas estão disponíveis no sistema.</p></td></tr></table></td></tr></table></body></html>';
   try{
    const raw=codificarMime(assunto,f.email,html,assunto+"\n\n"+mensagem+"\n"+link,f.id);
@@ -49,6 +51,7 @@ Deno.serve(async req=>{
    if(r.ok&&typeof j.id==="string"){estado="aceito";provedor=j.id}
    else {estado=r.status===429?"pendente":"falha";erro=r.status>=500||r.ok?"Resposta Gmail incerta; conferir antes de reenviar":"Gmail HTTP "+r.status}
   }catch{estado="falha";erro="Envio não confirmado; conferir antes de reenviar"}
+  if(teste)return responder({teste:true,aceito:estado==="aceito",destinatario:remetente,provedor_id:provedor,erro},estado==="aceito"?200:502);
   const {data:ok,error:fe}=await db.rpc("finalizar_email_scc",{p_id:f.id,p_lease:f.lease,p_estado:estado,p_provedor:provedor,p_erro:erro});
   if(fe||!ok)return responder({error:"Resultado ainda não registrado",aceitos,falhas},500);
   if(estado==="aceito")aceitos++;else falhas++;
