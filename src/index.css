@@ -1270,3 +1270,9 @@ body { overflow-x: hidden; }
  .scc-materials-overview button.scc-materials-stat:hover { transform: none; }
  .scc-bitrix-card:hover { transform: none; }
 }
+
+/* Feedback SCC: animação compartilhada com o envio de materiais. */
+@keyframes scc-feedback-entrada{from{opacity:0;transform:translateY(12px) scale(.97)}to{opacity:1;transform:translateY(0) scale(1)}}
+@keyframes scc-feedback-icone{0%{opacity:0;transform:scale(.7)}65%{opacity:1;transform:scale(1.08)}100%{transform:scale(1)}}
+@keyframes scc-feedback-progresso{from{transform:translateX(-100%)}to{transform:translateX(400%)}}
+@media(prefers-reduced-motion:no-preference){.scc-feedback-entrada{animation:scc-feedback-entrada .24s ease-out both}.scc-feedback-icone{animation:scc-feedback-icone .35s cubic-bezier(.2,.75,.3,1) both}.scc-feedback-progresso{animation:scc-feedback-progresso 1.4s ease-in-out infinite}}
