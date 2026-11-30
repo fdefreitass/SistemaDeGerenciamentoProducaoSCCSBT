@@ -1,3 +1,4 @@
+import { confirmarScc } from '../components/FeedbackScc'
 import { useEffect, useMemo, useState, type FormEvent } from 'react'
 import { CheckCircle2, ClipboardCopy, FileCheck2, Film, Plus, Pencil, Trash2, UploadCloud, Download, RotateCcw, ExternalLink, History } from 'lucide-react'
 
@@ -161,7 +162,7 @@ export default function Padronizacao() {
     setSalvandoEdicao(false)
   }
   async function desativarTipo(item: TipoMaterial) {
-    if (!supabase || !admin || !window.confirm('Ocultar este tipo da seleção? Destinos e arquivos já enviados serão preservados.')) return
+    if (!supabase || !admin || !await confirmarScc('Ocultar este tipo da seleção? Destinos e arquivos já enviados serão preservados.')) return
     const {error}=await supabase.from('tipos_padronizacao').update({ativo:false}).eq('codigo',item.codigo)
     if (error) setErroTipo('Não foi possível desativar o tipo.')
     else {setTipos(atual=>atual.map(t=>t.codigo===item.codigo?{...t,ativo:false}:t));if(type===item.codigo){setType('CH');setProgram('')}}
