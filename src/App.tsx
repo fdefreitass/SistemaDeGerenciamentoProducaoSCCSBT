@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react'
 import { Link, Navigate, NavLink, Route, Routes, useLocation } from 'react-router'
-import { ChevronDown, Clapperboard, LayoutDashboard, LibraryBig, LogOut, RefreshCcw, ArchiveX, Users, UserRound, ClipboardList, BarChart3, CalendarDays, Network } from 'lucide-react'
+import { ChevronDown, Clapperboard, LayoutDashboard, LibraryBig, LogOut, RefreshCcw, ArchiveX, Users, UserRound, ClipboardList, BarChart3, CalendarDays, Network, Mail } from 'lucide-react'
 import { useAuth } from './context/AuthContext'
 import { modoDemo, supabase } from './lib/supabase'
 import logoBranca from './assets/SCC SBT BRANCA.png'
@@ -14,6 +14,7 @@ import Home from './pages/Home'
 import Login from './pages/Login'
 import Modulo from './pages/Modulo'
 import Administracao from './pages/Administracao'
+import CentralComunicacao from './pages/CentralComunicacao'
 import Organizacao from './pages/Organizacao'
 import DefinirSenha from './pages/DefinirSenha'
 import PrimeiroAcesso from './pages/PrimeiroAcesso'
@@ -41,6 +42,7 @@ const titulos: Record<string, string> = {
   '/atualizacao': 'ATUALIZAÇÕES',
   '/remocao': 'REMOÇÕES',
   '/administracao': 'ADMINISTRAÇÃO',
+  '/comunicacao': 'CENTRAL DE COMUNICAÇÃO',
   '/organizacao': 'ESTRUTURA ORGANIZACIONAL',
   '/perfil': 'MEU PERFIL',
   '/tarefas': 'GESTÃO DE TAREFAS',
@@ -209,6 +211,11 @@ export default function App() {
                       <UserRound size={17} /> Meu Perfil
                     </NavLink>
                     {administrador && (
+                      <NavLink to="/comunicacao" onClick={() => setMenuAberto(false)} className={({ isActive }) => `flex items-center gap-3 rounded-xl px-3 py-3 text-sm transition ${isActive ? 'bg-white/10 text-white' : 'text-white/65 hover:bg-white/[0.07] hover:text-white'}`}>
+                        <Mail size={17} /> Central de Comunicação
+                      </NavLink>
+                    )}
+                    {administrador && (
                       <NavLink to="/administracao" onClick={() => setMenuAberto(false)} className={({ isActive }) => `flex items-center gap-3 rounded-xl px-3 py-3 text-sm transition ${isActive ? 'bg-white/10 text-white' : 'text-white/65 hover:bg-white/[0.07] hover:text-white'}`}>
                         <Users size={17} /> Usuários e acessos
                       </NavLink>
@@ -248,6 +255,7 @@ export default function App() {
         <Route path="/atualizacao" element={acessoGrade ? <Modulo titulo="Atualização" descricao="Materiais que precisam ser atualizados." cor="#B900E5" /> : <PaginaErro tipo="403" interno />} />
         <Route path="/remocao" element={acessoGrade ? <Modulo titulo="Remoção" descricao="Controle de materiais que devem sair da grade." cor="#E90058" /> : <PaginaErro tipo="403" interno />} />
         <Route path="/organizacao" element={carregandoBreak&&!modoDemo?<AberturaAcesso compacta fase="permissoes"/>:hBreak?.cargo==='adm_desenvolvedor'?<Organizacao/>:<PaginaErro tipo="403" interno/>} />
+        <Route path="/comunicacao" element={administrador ? <CentralComunicacao /> : <PaginaErro tipo="403" interno />} />
         <Route path="/administracao" element={administrador ? <Administracao /> : <PaginaErro tipo="403" interno />} />
         <Route path="/perfil" element={<MeuPerfil />} />
         <Route path="*" element={<PaginaErro tipo="404" interno />} />
