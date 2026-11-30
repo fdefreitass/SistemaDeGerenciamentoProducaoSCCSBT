@@ -20,7 +20,8 @@ Deno.serve(async req=>{
  if(!jwt)return reply({error:"Faça login"},401);
  const {data:{user},error:ae}=await db.auth.getUser(jwt);
  if(ae||!user)return reply({error:"Sessão inválida"},401);
- const tentativa=crypto.randomUUID();let op:string|undefined;
+ const tentativa=crypto.randomUUID();let op:string|undefined;let envioId:string|undefined;
+ const pendente=async()=>{if(!envioId)return false;const {data,error}=await db.from('correcoes_metadados_upload').select('id').eq('envio_id',envioId).eq('usuario_id',user.id).eq('estado','pendente').maybeSingle();return error?true:!!data;};
  const encerrar=async(acao:string)=>{
    const {data,error}=await db.rpc("encerrar_correcao_upload",{p_usuario:user.id,p_id:op,p_tentativa:tentativa,p_acao:acao});
    if(error)throw Error(error.message);return data;
@@ -28,9 +29,10 @@ Deno.serve(async req=>{
  try{
   const {envio_id,complemento,duracao}=await req.json();
   if(!uuid(envio_id)||typeof complemento!=="string"||complemento.length>80||!Number.isInteger(duracao)||duracao<1||duracao>36000)return reply({error:"Revise complemento e duração."},400);
+  envioId=envio_id;
   const token=await googleToken();
   const {data,error}=await db.rpc("preparar_correcao_upload",{p_usuario:user.id,p_envio:envio_id,p_complemento:complemento,p_duracao:duracao,p_tentativa:tentativa});
-  if(error)return reply({error:error.message},409);
+  if(error)return reply({error:error.message,pendente:await pendente()},409);
   if(data.sem_alteracao)return reply({ok:true,...data});
   op=data.id;
   if(!op||!data.file_id||!data.pasta||!data.nome)throw Error("Reserva inválida.");
@@ -45,7 +47,7 @@ Deno.serve(async req=>{
    const lista=await requisitar(busca,{headers});if(!lista.ok)throw Error("Não foi possível conferir duplicidade no Drive.");
    const encontrados=await lista.json();
    if(encontrados.incompleteSearch)throw Error("Não foi possível verificar toda a pasta.");
-   if(encontrados.files?.some((f:{id:string})=>f.id!==data.file_id)||encontrados.nextPageToken){await encerrar("cancelar");op=undefined;return reply({error:"Já existe um arquivo com o nome corrigido no Drive.",cancelado:true},409);}
+   if(encontrados.files?.some((f:{id:string})=>f.id!==data.file_id)||encontrados.nextPageToken){await encerrar("cancelar");op=undefined;return reply({error:"Já existe um arquivo com o nome corrigido no Drive.",cancelado:true,pendente:false},409);}
    const rename=await requisitar(url,{method:"PATCH",headers:{...headers,"Content-Type":"application/json"},body:JSON.stringify({name:data.nome})});
    if(!rename.ok)throw Error("Não foi possível confirmar a mudança de nome no Drive. Tente novamente.");
    const novo=await rename.json();if(novo.id!==data.file_id||novo.name!==data.nome)throw Error("O Drive não confirmou o nome esperado.");
@@ -54,6 +56,6 @@ Deno.serve(async req=>{
   return reply({ok:true,...resultado});
  }catch(e){
   if(op)try{await encerrar("liberar")}catch{/* a reserva permanece para nova tentativa */}
-  return reply({error:e instanceof Error?e.message:"Não foi possível concluir a correção.",pendente:!!op},409);
+  return reply({error:e instanceof Error?e.message:"Não foi possível concluir a correção.",pendente:await pendente()},409);
  }
 });
