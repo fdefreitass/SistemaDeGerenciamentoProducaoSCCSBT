@@ -9,7 +9,7 @@ import AuditoriaEmail, { type ResumoEmail } from '../components/AuditoriaEmail'
 import ComunicadosAvancados from '../components/ComunicadosAvancados'
 
 const abas = [
-  { id: 'automacoes', titulo: 'Automações', descricao: 'Eventos, destinatários e canais de comunicação.', Icone: Workflow, versao: 'V7.3' },
+  { id: 'automacoes', titulo: 'Automações', descricao: 'Duplo envio, exceções e responsáveis por aprovação.', Icone: Workflow, versao: 'V7.8' },
   { id: 'modelos', titulo: 'Modelos de mensagens', descricao: 'Personalização, variáveis e prévia dos e-mails.', Icone: FileText, versao: 'V7.2' },
   { id: 'comunicados', titulo: 'Comunicados', descricao: 'Comunicados por pessoa, setor, cargo e canal.', Icone: Megaphone, versao: 'V7.5' },
   { id: 'historico', titulo: 'Histórico', descricao: 'Consulte os avisos publicados e acompanhe os canais.', Icone: History, versao: 'V7.4' },
@@ -81,7 +81,7 @@ export default function CentralComunicacao() {
   return <main className="scc-fluid-content min-w-0 pb-20 pt-5 sm:pt-10">
     <div className="flex flex-wrap items-start justify-between gap-4">
       <div className="min-w-0">
-        <p className="text-[10px] font-bold uppercase tracking-widest text-[#e2fa00]">Administração · V7.5</p>
+        <p className="text-[10px] font-bold uppercase tracking-widest text-[#e2fa00]">Administração · V7.8</p>
         <h1 className="mt-3 text-3xl font-black sm:text-4xl scc-ux-title">Central de Comunicação</h1>
         <p className="mt-3 text-sm leading-6 text-white/55 scc-ux-subtitle">Gerencie a comunicação interna e a infraestrutura de e-mails em um só lugar.</p>
       </div>
@@ -109,7 +109,7 @@ export default function CentralComunicacao() {
     </nav>
 
     {!aba && <section className="mt-4 grid gap-3 md:grid-cols-2 xl:grid-cols-3">
-      {abas.map(({ id, titulo: nome, descricao, Icone, versao }) => <Link key={id} to={'/comunicacao?aba=' + id} className={painel + ' group flex items-start gap-3 transition hover:border-white/25 focus-visible:outline-2 focus-visible:outline-[#e2fa00]'}><span className="rounded-xl bg-white/5 p-3 text-white/80"><Icone size={21}/></span><span className="min-w-0 flex-1"><span className="block font-bold">{nome}</span><span className="mt-2 block text-xs leading-5 text-white/55">{descricao}</span><span className="mt-3 block text-[10px] font-bold uppercase tracking-wide text-white/45">{id === 'automacoes' ? 'Disponível · regras e publicação' : id === 'modelos' ? 'Disponível · rascunhos e teste' : id === 'historico' ? 'Disponível · fila e auditoria' : id === 'comunicados' ? 'Disponível · público e canais' : id === 'configuracoes' ? 'Consulta · controle ' + versao : 'Planejado · ' + versao}</span></span><ArrowRight size={17} className="mt-2 shrink-0 text-white/40 group-hover:text-white"/></Link>)}
+      {abas.map(({ id, titulo: nome, descricao, Icone, versao }) => <Link key={id} to={'/comunicacao?aba=' + id} className={painel + ' group flex items-start gap-3 transition hover:border-white/25 focus-visible:outline-2 focus-visible:outline-[#e2fa00]'}><span className="rounded-xl bg-white/5 p-3 text-white/80"><Icone size={21}/></span><span className="min-w-0 flex-1"><span className="block font-bold">{nome}</span><span className="mt-2 block text-xs leading-5 text-white/55">{descricao}</span><span className="mt-3 block text-[10px] font-bold uppercase tracking-wide text-white/45">{id === 'automacoes' ? 'Disponível · governança de canais' : id === 'modelos' ? 'Disponível · rascunhos e teste' : id === 'historico' ? 'Disponível · fila e auditoria' : id === 'comunicados' ? 'Disponível · público e canais' : id === 'configuracoes' ? 'Consulta · controle ' + versao : 'Planejado · ' + versao}</span></span><ArrowRight size={17} className="mt-2 shrink-0 text-white/40 group-hover:text-white"/></Link>)}
     </section>}
 
     {aba?.id === 'comunicados' && <ComunicadosAvancados key={usuarioId} onPublicado={()=>void carregar()}/>}
@@ -127,7 +127,7 @@ export default function CentralComunicacao() {
       <div className="mt-4 space-y-3 text-sm">
         <div className="rounded-xl border border-white/10 bg-[#101010] p-4"><h3 className="font-bold">Canal interno</h3><p className="mt-2 text-white/60">Notificações e comunicados utilizam o fluxo existente e as permissões do banco.</p></div>
         <div className="rounded-xl border border-white/10 bg-[#101010] p-4"><h3 className="font-bold">Gmail API</h3><p className="mt-2 text-white/60">Worker executado no backend. Consulte o histórico para verificar a fila, as cotas internas e os testes manuais. Esta página não inicia disparos.</p></div>
-        <div className="flex items-start gap-3 rounded-xl border border-white/10 bg-[#101010] p-4"><LockKeyhole size={18} className="shrink-0 text-white/60"/><div><h3 className="font-bold">Segurança</h3><p className="mt-2 text-white/60">Acesso administrativo. Segredos e tokens permanecem no servidor. Os controles de disparo serão liberados após validação.</p></div></div>
+        <div className="flex items-start gap-3 rounded-xl border border-white/10 bg-[#101010] p-4"><LockKeyhole size={18} className="shrink-0 text-white/60"/><div><h3 className="font-bold">Segurança</h3><p className="mt-2 text-white/60">Acesso administrativo. Segredos e tokens permanecem no servidor. Os controles globais estão na aba Automações.</p></div></div>
       </div>
     </section>}
 

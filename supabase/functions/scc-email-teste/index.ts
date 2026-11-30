@@ -1,5 +1,5 @@
 import { createClient } from "npm:@supabase/supabase-js@2.57.0";
-import { caixaTeste, eventos, renderizarTeste, validar, type Modelo } from "./modelo.ts";
+import { caixaTeste, renderizarTeste, validar, type Modelo } from "./modelo.ts";
 const env=(k:string)=>Deno.env.get(k)??"";
 const headers={"Access-Control-Allow-Origin":"https://producaosccsbt.pages.dev","Access-Control-Allow-Headers":"authorization, x-client-info, apikey, content-type","Access-Control-Allow-Methods":"POST, OPTIONS","Content-Type":"application/json","Cache-Control":"no-store"};
 const resposta=(body:unknown,status=200)=>new Response(JSON.stringify(body),{status,headers});
@@ -26,7 +26,7 @@ Deno.serve(async(req)=>{
   const {data:perfil,error:pe}=await db.from("perfis").select("papel,ativo,troca_senha_pendente").eq("id",user.user.id).maybeSingle();
   if(pe||!perfil||perfil.papel!=="admin"||perfil.ativo!==true||perfil.troca_senha_pendente!==false)return resposta({error:"Acesso restrito"},403);
   const body=await req.json().catch(()=>null);
-  if(!body||typeof body.evento!=="string"||!Object.hasOwn(eventos,body.evento)||!Number.isSafeInteger(body.revisao)||body.confirmar!==true)return resposta({error:"Dados inválidos"},400);
+  if(!body||typeof body.evento!=="string"||!/^[a-z][a-z0-9_]{1,79}$/.test(body.evento)||!Number.isSafeInteger(body.revisao)||body.confirmar!==true)return resposta({error:"Dados inválidos"},400);
   const {data,error}=await db.from("scc_modelos_email").select("evento,assunto,mensagem,botao,revisao,atualizado_em").eq("evento",body.evento).eq("revisao",body.revisao).maybeSingle();
   if(error||!data)return resposta({error:"Rascunho alterado ou indisponível. Atualize o editor."},409);
   const m=data as Modelo;
