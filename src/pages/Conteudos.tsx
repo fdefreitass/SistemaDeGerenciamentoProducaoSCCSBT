@@ -9,7 +9,7 @@ import { useCoresSecoes, corDaSecao, paletaSecoes } from '../lib/coresSecoes'
 import { useConfigGrade, opcoesStatus, type StatusConfig, type IndicadorConfig } from '../lib/configGrade'
 import PersonalizarGrade from '../components/PersonalizarGrade'
 import OrdenarMateriais from '../components/OrdenarMateriais'
-import { confirmarScc, useFeedbackScc, processarScc } from '../components/FeedbackScc'
+import { confirmarScc, useFeedbackScc, processarScc, erroScc } from '../components/FeedbackScc'
 import Avatar from '../components/Avatar'
 import { useAuth } from '../context/AuthContext'
 import CampoData from '../components/CampoData'
@@ -436,7 +436,8 @@ export default function Conteudos() {
   const [catalogoNomeCarregando,setCatalogoNomeCarregando]=useState(false)
   const usarPadrao=dialogo?.modo==='novo'&&!modoDemo
   const destinoPadrao=tiposNome.some(t=>t.codigo===tipoNome)?destinosNome.find(d=>d.id===destinoNome&&d.tipo===tipoNome):undefined
-  const tituloPadrao=destinoPadrao?nomeMaterial(tipoNome,destinoPadrao.nome,complementoNome,formulario.duracao_segundos,dataNome):''
+  const complementoValido=/[A-Z0-9]/.test(normalizeName(complementoNome))
+  const tituloPadrao=destinoPadrao&&complementoValido?nomeMaterial(tipoNome,destinoPadrao.nome,complementoNome,formulario.duracao_segundos,dataNome):''
   useEffect(()=>{
     if(!usarPadrao||!supabase)return
     let ativo=true
@@ -547,6 +548,8 @@ export default function Conteudos() {
     event?.preventDefault()
     if (!dialogo || salvando || estadoEnvio==='sucesso' || catalogoOcupado || (!podeEditar && !(podeEnviar && dialogo.modo === 'novo'))) return
     const entrada = formulario
+    if(!secoes.some(s=>s.id===entrada.secao_id)){erroScc('Selecione uma seção para o material.','Campo obrigatório');return}
+    if(usarPadrao&&!complementoValido){erroScc('Informe o complemento do material antes de continuar.','Campo obrigatório');return}
     const codigo = podeCodigo ? entrada.codigo.trim() || null : dialogo.modo==='editar' ? dialogo.original?.codigo??null : null
     const titulo = usarPadrao ? tituloPadrao : entrada.titulo.trim()
     if(usarPadrao&&(!destinoPadrao||!tituloPadrao||catalogoNomeCarregando||catalogoNomeErro)){setErro('Selecione o tipo, programa ou produto e duração para gerar o nome padronizado.');return}
@@ -1161,8 +1164,8 @@ export default function Conteudos() {
           <form onSubmit={e => void salvarFormulario(e)} className="flex min-h-0 flex-1 flex-col">
             <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain px-4 py-4 sm:px-7 sm:py-5" style={{scrollbarGutter:"stable"}}>
             <fieldset disabled={salvando||!!estadoEnvio} className="grid min-w-0 gap-3 sm:grid-cols-2 sm:gap-4">
-            <div className="min-w-0"><div className="flex flex-wrap items-start justify-between gap-x-2"><label htmlFor="material-secao" className={rotulo}>Seção</label>{podeCategorias&&<button type="button" disabled={salvando||catalogoOcupado} onClick={()=>{setAdicionarSecaoModal(v=>!v);setErroSecaoModal('')}} className="inline-flex items-center gap-1 text-xs font-bold text-blue-400 hover:text-blue-300 disabled:opacity-40">{adicionarSecaoModal?'Fechar cadastro':<><Plus size={13}/> Adicionar seção</>}</button>}</div>
-              <select id="material-secao" className={campo} required value={formulario.secao_id} onChange={e => mudar('secao_id', e.target.value)}>
+            <div className="min-w-0"><div className="flex flex-wrap items-start justify-between gap-x-2"><label htmlFor="material-secao" className={rotulo}>Seção <span className="text-[#e2fa00]">*</span></label>{podeCategorias&&<button type="button" disabled={salvando||catalogoOcupado} onClick={()=>{setAdicionarSecaoModal(v=>!v);setErroSecaoModal('')}} className="inline-flex items-center gap-1 text-xs font-bold text-blue-400 hover:text-blue-300 disabled:opacity-40">{adicionarSecaoModal?'Fechar cadastro':<><Plus size={13}/> Adicionar seção</>}</button>}</div>
+              <select id="material-secao" className={campo} required onInvalid={e=>{e.preventDefault();erroScc('Selecione uma seção para o material.','Campo obrigatório')}} value={formulario.secao_id} onChange={e => mudar('secao_id', e.target.value)}>
                 <option value="" disabled>Selecione uma seção</option>
                 {secoes.map(s => <option key={s.id} value={s.id}>{s.nome}</option>)}
               </select>
@@ -1183,7 +1186,7 @@ export default function Conteudos() {
                 <h3 className="mb-3 text-sm font-bold">Identificação do material</h3>
                 <div className="grid gap-4 sm:grid-cols-2">
                   <div className="min-w-0"><div className="flex flex-wrap items-start justify-between gap-x-2"><label htmlFor="nome-tipo" className={rotulo}>Tipo de material</label>{administrador&&!uploadConcluido&&<button type="button" disabled={catalogoOcupado} onClick={()=>setGerenciarCatalogo(v=>v==="tipo"?null:"tipo")} className="text-xs font-bold text-blue-400 hover:text-blue-300 disabled:opacity-40">{gerenciarCatalogo==="tipo"?"Fechar gerenciamento":"Gerenciar tipos"}</button>}</div><select id="nome-tipo" required value={tipoNome} disabled={catalogoNomeCarregando||!!uploadConcluido||catalogoOcupado} onChange={e=>{setTipoNome(e.target.value);setDestinoNome('');setGerenciarCatalogo(null)}} className={campo}><option value="">Selecione um tipo</option>{tiposNome.map(t=><option key={t.codigo} value={t.codigo}>{t.codigo} — {t.nome}</option>)}</select>{administrador&&gerenciarCatalogo==="tipo"&&!uploadConcluido&&<GerenciarCatalogoMaterial modo="tipo" tipo="" aoOcupar={setCatalogoOcupado} aoAlterar={()=>setRevisaoCatalogo(n=>n+1)} aoSelecionar={id=>{setTipoNome(id);setDestinoNome("")}}/>}</div>
-                  <div><label htmlFor="nome-complemento" className={rotulo}>Complemento (opcional)</label><input id="nome-complemento" disabled={!!uploadConcluido} value={complementoNome} maxLength={80} onChange={e=>setComplementoNome(e.target.value.toUpperCase())} placeholder="EX.: INSTITUCIONAL" className={campo}/></div>
+                  <div><label htmlFor="nome-complemento" className={rotulo}>Complemento <span className="text-[#e2fa00]">*</span></label><input id="nome-complemento" required onInvalid={e=>{e.preventDefault();erroScc('Informe o complemento do material antes de continuar.','Campo obrigatório')}} disabled={!!uploadConcluido} value={complementoNome} maxLength={80} onChange={e=>setComplementoNome(e.target.value.toUpperCase())} placeholder="EX.: INSTITUCIONAL, EP02, CURIOSIDADE" className={campo}/></div>
                   <div className="sm:col-span-2 min-w-0"><div className="flex flex-wrap items-start justify-between gap-x-2"><label htmlFor="nome-destino" className={rotulo}>{tipoNome==='CALHAU'?'Série do calhau':'Programa ou produto'}</label>{administrador&&tiposNome.some(t=>t.codigo===tipoNome)&&!uploadConcluido&&<button type="button" disabled={catalogoOcupado} onClick={()=>setGerenciarCatalogo(v=>v==="destino"?null:"destino")} className="text-xs font-bold text-blue-400 hover:text-blue-300 disabled:opacity-40">{gerenciarCatalogo==="destino"?"Fechar gerenciamento":"Gerenciar destinos"}</button>}</div><select id="nome-destino" required value={destinoNome} disabled={catalogoNomeCarregando||!!uploadConcluido||catalogoOcupado} onChange={e=>{const id=e.target.value;setDestinoNome(id);const d=destinosNome.find(x=>x.id===id);const sec=d&&secoes.find(x=>normalizeName(x.nome)===normalizeName(d.nome));if(sec)mudar('secao_id',sec.id)}} className={campo}><option value="">Selecione um destino</option>{destinosNome.filter(d=>d.tipo===tipoNome).map(d=><option key={d.id} value={d.id}>{d.nome}</option>)}</select>{administrador&&gerenciarCatalogo==="destino"&&tiposNome.some(t=>t.codigo===tipoNome)&&!uploadConcluido&&<GerenciarCatalogoMaterial modo="destino" tipo={tipoNome} aoOcupar={setCatalogoOcupado} aoAlterar={()=>setRevisaoCatalogo(n=>n+1)} aoSelecionar={setDestinoNome}/>}</div>
                 </div>
                 {catalogoNomeErro&&<p role="alert" className="mt-3 text-xs text-red-300">{catalogoNomeErro}</p>}
