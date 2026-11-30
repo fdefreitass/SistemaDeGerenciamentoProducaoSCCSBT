@@ -47,7 +47,7 @@ export default function AuditoriaEmail(){
    if(error||data!==true)throw Error('A ação não foi confirmada. O estado do registro pode ter mudado.')
    setFeedback(confirmar.acao==='cancelar'?'Item pendente cancelado. Nenhuma nova tentativa será feita.':'Revisão registrada. Nenhum reenvio ou confirmação de entrega foi realizado.')
    setConfirmar(null);await carregar()
-  }catch(e){setErro(e instanceof Error?e.message:'Ação não confirmada. Atualize o painel.');setConfirmar(null);await carregar()}
+  }catch(e){setConfirmar(null);await carregar();setErro(e instanceof Error?e.message:'Ação não confirmada. Atualize o painel.')}
   finally{setOcupado(false)}
  }
  const r=painel?.resumo
