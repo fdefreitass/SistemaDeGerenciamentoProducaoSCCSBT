@@ -181,7 +181,7 @@ function CentralAprovacao({ meuId, revisarEntrada, revisarExclusao, enviar, aoRe
   function grupo(tipo: PedidoGrade['tipo'], titulo: string) {
     const itens = visiveis.filter(p => p.tipo === tipo)
     return <section className="mt-5 rounded-2xl border border-white/10 bg-[#1f1f1f] p-4 sm:p-6">
-      <div className="flex items-center justify-between gap-3"><h2 className="text-lg font-bold">{titulo}</h2><span className="rounded-lg bg-white/5 px-3 py-1 text-xs text-white/60">{itens.length}</span></div>
+      <div className="flex items-center justify-between gap-3"><h2 className="text-lg font-bold scc-ux-section-title">{titulo}</h2><span className="rounded-lg bg-white/5 px-3 py-1 text-xs text-white/60">{itens.length}</span></div>
       {!itens.length && <p className="mt-4 text-sm text-white/45">Nenhuma solicitação nesta etapa.</p>}
       {itens.map(p => {
         const podeRevisar = p.estado === 'pendente' && p.solicitante_id !== meuId && (p.tipo === 'entrada' ? revisarEntrada : revisarExclusao)
@@ -208,9 +208,9 @@ function CentralAprovacao({ meuId, revisarEntrada, revisarExclusao, enviar, aoRe
   }
   return <div>
     <div className="rounded-[22px] border border-white/10 bg-[#1f1f1f] p-4 sm:p-6">
-      <p className="text-[10px] font-extrabold uppercase tracking-widest text-[#e2fa00]">SCC PRODUÇÃO / CONFERÊNCIA</p>
-      <h1 className="mt-2 flex items-center gap-2 text-xl font-extrabold sm:text-2xl"><ClipboardCheck size={22} className="shrink-0 text-[#e2fa00]"/> Central de Aprovação</h1>
-      <p className="mt-2 text-xs leading-5 text-white/55 sm:text-sm">Acompanhe a situação dos materiais enviados.</p>
+      <p className="text-[10px] font-extrabold uppercase tracking-widest text-[#e2fa00] scc-ux-eyebrow">SCC PRODUÇÃO / CONFERÊNCIA</p>
+      <h1 className="mt-2 flex items-center gap-2 text-xl font-extrabold sm:text-2xl scc-ux-title"><ClipboardCheck size={22} className="shrink-0 text-[#e2fa00]"/> Central de Aprovação</h1>
+      <p className="mt-2 text-xs leading-5 text-white/55 sm:text-sm scc-ux-subtitle">Acompanhe a situação dos materiais enviados.</p>
       <div className="mt-4 grid grid-cols-2 gap-2 sm:grid-cols-4">
         {([{id:'pendente',nome:'Em aprovação',cor:'#fbbf24'},{id:'aprovada',nome:'Aprovados',cor:'#36d6ad'},{id:'devolvida',nome:'Precisa de ajustes',cor:'#f87171'},{id:'todos',nome:'Todos',cor:'#e2fa00'}] as const).map(k=><button key={k.id} type="button" aria-pressed={filtroPedidos===k.id} onClick={()=>setFiltroPedidos(k.id)} className={'relative min-w-0 rounded-xl border bg-[#141414] p-3 text-left transition '+(filtroPedidos===k.id?'border-white/45':'border-white/10 hover:border-white/25')}><span className="block text-[11px] font-semibold leading-tight text-white/60">{k.nome}</span><span className="mt-1 flex items-center justify-between gap-1 text-xl font-extrabold tabular-nums" style={{color:k.cor}}>{carregando?'—':pedidos.filter(p=>k.id==='todos'||p.estado===k.id).length}{filtroPedidos===k.id&&<Check size={14}/>}</span></button>)}
       </div>
@@ -224,8 +224,8 @@ function CentralAprovacao({ meuId, revisarEntrada, revisarExclusao, enviar, aoRe
     </>}
     {decisao && <div className="scc-modal-backdrop fixed inset-0 z-50 flex items-center justify-center overflow-y-auto bg-black/85 p-4 backdrop-blur-sm">
       <section role="dialog" aria-modal="true" aria-label="Confirmar revisão" className="w-full max-w-lg rounded-2xl border border-white/15 bg-[#1f1f1f] p-6">
-        <h2 className="text-xl font-bold">{decisao.estado==='devolvida'?'Devolver solicitação':exigeCodigo?'Excluir definitivamente?':'Confirmar aprovação?'}</h2>
-        <p className="mt-3 break-words text-sm text-white/65">{decisao.pedido.dados.titulo}</p>
+        <h2 className="text-xl font-bold scc-ux-section-title">{decisao.estado==='devolvida'?'Devolver solicitação':exigeCodigo?'Excluir definitivamente?':'Confirmar aprovação?'}</h2>
+        <p className="mt-3 break-words text-sm text-white/65 scc-ux-subtitle">{decisao.pedido.dados.titulo}</p>
         <label className="mt-4 block text-xs text-white/65">Parecer {decisao.estado==='devolvida'?'(obrigatório)':'(opcional)'}
           <textarea value={parecer} onChange={e=>setParecer(e.target.value)} maxLength={2000} rows={3} className={campo+' mt-2'}/>
         </label>
@@ -287,7 +287,7 @@ function AtribuirMaterial({material,fechar,aoSalvar}:{material:Material;fechar:(
       aoSalvar()
     }catch{setErro('Não foi possível alterar a atribuição. Confira as permissões e o material.')}finally{setSalvando(false)}
   }
-  return <div className="scc-modal-backdrop fixed inset-0 z-[80] flex items-center justify-center overflow-y-auto bg-black/85 p-4 backdrop-blur-sm"><section role="dialog" aria-modal="true" aria-label="Atribuir material" className="w-full max-w-md rounded-2xl border border-white/15 bg-[#1f1f1f] p-6"><div className="flex items-center justify-between gap-2"><h2 className="text-xl font-bold">Atribuir material</h2><button type="button" disabled={salvando} onClick={fechar} aria-label="Fechar"><X size={20}/></button></div><p className="mt-3 break-words text-sm text-white/60">{material.codigo??'—'} · {material.titulo}</p><form onSubmit={e=>void salvar(e)} className="mt-5 space-y-4"><label className="block text-xs text-white/65">Responsável da Produção<select value={selecionado} disabled={carregando||salvando} onChange={e=>setSelecionado(e.target.value)} className={campo+' mt-2'}><option value="">Sem responsável</option>{atual&&!pessoas.some(p=>p.id===atual)&&<option value={atual}>Responsável anterior (indisponível)</option>}{pessoas.map(p=><option key={p.id} value={p.id}>{p.nome}</option>)}</select></label><p className="text-xs text-white/50">Ao atribuir, o colaborador recebe uma notificação individual com acesso ao material.</p>{erro&&<p role="alert" className="text-xs text-red-300">{erro}</p>}<button disabled={carregando||salvando||selecionado===atual} className="w-full rounded-xl bg-[#e2fa00] p-3 text-sm font-bold text-black disabled:opacity-40">{salvando?'Salvando...':'Salvar atribuição'}</button></form></section></div>
+  return <div className="scc-modal-backdrop fixed inset-0 z-[80] flex items-center justify-center overflow-y-auto bg-black/85 p-4 backdrop-blur-sm"><section role="dialog" aria-modal="true" aria-label="Atribuir material" className="w-full max-w-md rounded-2xl border border-white/15 bg-[#1f1f1f] p-6"><div className="flex items-center justify-between gap-2"><h2 className="text-xl font-bold scc-ux-section-title">Atribuir material</h2><button type="button" disabled={salvando} onClick={fechar} aria-label="Fechar"><X size={20}/></button></div><p className="mt-3 break-words text-sm text-white/60">{material.codigo??'—'} · {material.titulo}</p><form onSubmit={e=>void salvar(e)} className="mt-5 space-y-4"><label className="block text-xs text-white/65">Responsável da Produção<select value={selecionado} disabled={carregando||salvando} onChange={e=>setSelecionado(e.target.value)} className={campo+' mt-2'}><option value="">Sem responsável</option>{atual&&!pessoas.some(p=>p.id===atual)&&<option value={atual}>Responsável anterior (indisponível)</option>}{pessoas.map(p=><option key={p.id} value={p.id}>{p.nome}</option>)}</select></label><p className="text-xs text-white/50">Ao atribuir, o colaborador recebe uma notificação individual com acesso ao material.</p>{erro&&<p role="alert" className="text-xs text-red-300">{erro}</p>}<button disabled={carregando||salvando||selecionado===atual} className="w-full rounded-xl bg-[#e2fa00] p-3 text-sm font-bold text-black disabled:opacity-40">{salvando?'Salvando...':'Salvar atribuição'}</button></form></section></div>
 }
 function CodigoMaterial({codigo}:{codigo:string|null}) {
   const [retorno,setRetorno]=useState<'copiado'|'erro'|null>(null)
@@ -907,7 +907,7 @@ export default function Conteudos() {
             setConfirmouRevisao(false); setErro(''); setSucesso(''); setDialogo({modo:'novo'})
           }}/>
         {podeRevisarEntrada && <section className="mt-5 rounded-2xl border border-white/10 bg-[#1f1f1f] p-4 sm:p-6">
-          <div className="flex flex-wrap items-center justify-between gap-3"><h2 className="text-lg font-bold">Vigência dos materiais</h2><span className="rounded-lg bg-red-400/10 px-3 py-1 text-xs font-bold text-red-300">{vencidos.length} vencidos</span></div>
+          <div className="flex flex-wrap items-center justify-between gap-3"><h2 className="text-lg font-bold scc-ux-section-title">Vigência dos materiais</h2><span className="rounded-lg bg-red-400/10 px-3 py-1 text-xs font-bold text-red-300">{vencidos.length} vencidos</span></div>
           <p className="mt-2 text-sm text-white/50">Materiais com prazo encerrado aguardam renovação ou retirada. A data final é inclusiva.</p>
           {!vencidos.length && <p className="mt-4 text-sm text-white/45">Nenhum material com vigência vencida.</p>}
           {vencidos.map(m=><article key={m.id} className="mt-4 rounded-xl border border-red-400/20 bg-[#101010] p-4">
@@ -927,8 +927,8 @@ export default function Conteudos() {
         <div className="relative z-10 flex flex-wrap items-end justify-between gap-5">
           <div className="min-w-0">
             <p className="text-[11px] font-extrabold uppercase tracking-[.18em] text-[#e2fa00]">SCC PRODUÇÃO <span className="mx-2 text-white/30">/</span> GESTÃO DE CONTEÚDOS</p>
-            <h1 id="titulo-central" className="mt-3 text-[clamp(26px,2.4vw,48px)] font-extrabold tracking-[-.045em] text-white">Central de Materiais</h1>
-            <p className="mt-2 max-w-3xl text-[clamp(13px,.85vw,18px)] leading-relaxed text-white/50">Acompanhe sua programação, encontre pendências e mantenha os conteúdos organizados.</p>
+            <h1 id="titulo-central" className="mt-3 text-[clamp(26px,2.4vw,48px)] font-extrabold tracking-[-.045em] text-white scc-ux-title">Central de Materiais</h1>
+            <p className="mt-2 max-w-3xl text-[clamp(13px,.85vw,18px)] leading-relaxed text-white/50 scc-ux-subtitle">Acompanhe sua programação, encontre pendências e mantenha os conteúdos organizados.</p>
           </div>
           <div className="flex flex-wrap items-center gap-2">
             {podePersonalizar&&<button type="button" disabled={!configPronta} onClick={()=>setPersonalizandoIndicadores(v=>!v)} className="inline-flex h-12 items-center justify-center gap-2 rounded-xl border border-white/20 bg-[#151515] px-4 text-xs font-bold text-white/80 transition hover:border-white/40 hover:bg-[#292929] disabled:opacity-40"><Palette size={16}/> Personalizar</button>}
@@ -941,7 +941,7 @@ export default function Conteudos() {
 
         {erroConfig&&<p role="alert" className="mt-4 text-xs text-red-300">{erroConfig}</p>}
         {personalizandoIndicadores&&podePersonalizar&&configPronta&&<PersonalizarGrade status={catalogoStatus} visores={visores} recarregar={carregarConfig} fechar={()=>setPersonalizandoIndicadores(false)}/>}
-        {visores.length>0&&<div className="relative z-10 mt-8 grid grid-cols-2 gap-3 md:gap-4" >
+        {visores.length>0&&<div className="relative z-10 mt-5 grid grid-cols-2 gap-3 md:gap-3" >
           <div className="col-span-2 grid grid-cols-2 gap-3 md:gap-4 lg:grid-cols-[repeat(auto-fit,minmax(180px,1fr))]">
           {visores.map(kpi=>{
             const cor=kpi.cor_hex
@@ -952,7 +952,7 @@ export default function Conteudos() {
               className="scc-materials-stat relative flex min-h-[132px] cursor-pointer flex-col justify-between overflow-hidden rounded-[18px] border border-white/[0.085] bg-[#141414] px-5 py-5 text-left sm:px-6">
               <span className="absolute inset-x-0 top-0 h-[3px] opacity-80" style={{ backgroundColor: cor }} aria-hidden="true" />
               <p className="text-[clamp(11px,.7vw,15px)] font-semibold leading-snug text-white/55">{kpi.titulo}</p>
-              <div className="mt-3 flex items-end justify-between gap-3">
+              <div className="mt-2 flex items-end justify-between gap-3">
                 <strong className="text-[clamp(32px,2.55vw,56px)] font-extrabold leading-none tracking-tight tabular-nums text-white">{carregando ? '—' : String(contarVisor(kpi)).padStart(2, '0')}</strong>
                 <span className="h-2 w-2 shrink-0 rounded-full" style={{ backgroundColor: cor }} aria-hidden="true" />
               </div>
@@ -961,11 +961,10 @@ export default function Conteudos() {
           </div>
         </div>}
 
-        <div className="relative z-10 mt-8 border-t border-white/[0.085] pt-7">
-          <div className="mb-4 flex flex-wrap items-center justify-between gap-3">
+        <div className="relative z-10 mt-5 border-t border-white/[0.085] pt-4">
+          <div className="mb-3 flex flex-wrap items-center justify-between gap-3">
             <div>
-              <h2 className="text-base font-bold text-white/90">Encontre o que precisa</h2>
-              <p className="mt-1 text-xs text-white/40">Busque pelo código, título ou nome da seção.</p>
+              <h2 className="text-base font-bold text-white/90 scc-ux-section-title">Filtros</h2>
             </div>
             {(alvoNotificacao || busca || filtroSecao!=='todas' || filtroProducao !== 'todos' || filtroGrade !== 'todas' || filtroResponsavel!=='todos') && <button type="button" onClick={() => { setBusca(''); setFiltroSecao('todas'); setFiltroProducao('todos'); setFiltroGrade('todas'); setFiltroResponsavel('todos'); if(alvoNotificacao) navegar('/grade') }}
               className="rounded-lg border border-white/10 px-3 py-2 text-xs font-semibold text-white/60 transition hover:bg-white/5 hover:text-white">
@@ -1016,14 +1015,14 @@ export default function Conteudos() {
               {erroResponsaveis&&<p role="alert" className="mt-1 text-[11px] text-amber-300">Responsáveis indisponíveis. Limpe o filtro para ver todos os materiais.</p>}
             </div>
           </div>
-          {podeCategorias && <form onSubmit={cadastrarSecao} className="mt-3 flex flex-col gap-3 sm:flex-row">
+          {podeCategorias && <details className="mt-3"><summary className="w-fit cursor-pointer text-xs font-semibold text-white/65 hover:text-white">+ Criar seção</summary><form onSubmit={cadastrarSecao} className="mt-3 flex flex-col gap-3 sm:flex-row">
             <input aria-label="Nome da nova seção" required minLength={2} maxLength={100} value={novaSecao}
               onChange={e => setNovaSecao(e.target.value)} placeholder="Nome da nova seção..."
               className="scc-materials-input h-12 min-w-0 flex-1 rounded-xl border border-white/10 bg-[#050505] px-4 text-sm text-white outline-none transition placeholder:text-white/30 focus:border-[#e2fa00]/45" />
             <button type="submit" disabled={salvando} className="inline-flex h-12 shrink-0 items-center justify-center gap-2 rounded-xl border border-white/15 bg-white/[0.07] px-5 text-sm font-bold text-white transition hover:bg-white/[0.13] disabled:opacity-40">
               <Plus size={16} /> Criar seção
             </button>
-          </form>}
+          </form></details>}
         </div>
       </section>
 
@@ -1032,11 +1031,10 @@ export default function Conteudos() {
 
       {/* ÁREA 02 — seções e dados, visualmente independentes do cabeçalho. */}
       <section aria-labelledby="titulo-secoes" className="scc-glass-panel scc-materials-workspace mt-8 rounded-[26px] border border-white/[0.085] bg-[#050505] p-4 sm:p-6 xl:p-8">
-        <div className="mb-6 flex flex-wrap items-center justify-between gap-4">
+        <div className="mb-4 flex flex-wrap items-center justify-between gap-3">
           <div>
-            <p className="text-[10px] font-extrabold uppercase tracking-[.19em] text-white/35">ACERVO DE PRODUÇÃO</p>
-            <h2 id="titulo-secoes" className="mt-2 text-[clamp(20px,1.5vw,32px)] font-extrabold tracking-tight text-white">Seções e materiais</h2>
-            <p className="mt-1 text-xs text-white/45">{carregando ? 'Carregando informações...' : `${secoesVisiveis.length} ${secoesVisiveis.length === 1 ? 'seção' : 'seções'} · ${filtrados.length} ${filtrados.length === 1 ? 'material' : 'materiais'} exibidos`}</p>
+            <h2 id="titulo-secoes" className="mt-2 text-[clamp(20px,1.5vw,32px)] font-extrabold tracking-tight text-white scc-ux-section-title">Seções e materiais</h2>
+            <p className="mt-1 text-xs text-white/45 scc-ux-subtitle">{carregando ? 'Carregando informações...' : `${secoesVisiveis.length} ${secoesVisiveis.length === 1 ? 'seção' : 'seções'} · ${filtrados.length} ${filtrados.length === 1 ? 'material' : 'materiais'} exibidos`}</p>
           </div>
           {secoesVisiveis.length > 0 && <div className="flex flex-wrap gap-2">
             <button type="button" onClick={() => setAbertas({})}
@@ -1143,16 +1141,16 @@ export default function Conteudos() {
 
             {ordenandoSecao===secao.id&&podePersonalizar&&<OrdenarMateriais key={secao.id} secaoId={secao.id} itens={todosSecao} fechar={()=>setOrdenandoSecao(null)} aoSalvar={ids=>{setOrdensMateriais(v=>{const nova={...v};if(ids===null)delete nova[secao.id];else nova[secao.id]=ids;return nova});setOrdenandoSecao(null)}}/>}
             {aberta && <div className="overflow-x-auto">
-              <table className="scc-material-table min-w-[1300px] w-full table-fixed border-collapse text-left" aria-label={'Materiais da seção ' + secao.nome}>
+              <table className="scc-material-table min-w-[1120px] w-full table-fixed border-collapse text-left" aria-label={'Materiais da seção ' + secao.nome}>
                 <colgroup>
-                  <col style={{ width: '10%' }} />
-                  <col style={{ width: '21%' }} />
+                  <col style={{ width: '8%' }} />
+                  <col style={{ width: '23%' }} />
                   <col style={{ width: '6%' }} />
-                  <col style={{ width: '14%' }} />
-                  <col style={{ width: '14%' }} />
-                  <col style={{ width: '10%' }} />
-                  <col style={{ width: '13%' }} />
+                  <col style={{ width: '15%' }} />
+                  <col style={{ width: '15%' }} />
+                  <col style={{ width: '8%' }} />
                   <col style={{ width: '12%' }} />
+                  <col style={{ width: '13%' }} />
                 </colgroup>
                 <thead><tr className="bg-[#181818] text-[11px] font-bold uppercase tracking-[.04em] text-white/50">
                   {['Código', 'Título', 'Duração', 'Situação na grade', 'Status produção', 'Arquivo', 'Responsável', 'Ações'].map(nome => <th key={nome} scope="col" className={'px-4 py-4 ' + (nome === 'Ações' ? 'text-center' : '')}>{nome}</th>)}
@@ -1216,14 +1214,14 @@ export default function Conteudos() {
       <p className="mt-8 text-center text-xs text-white/30">SCC Produção · {modoDemo ? 'Protótipo local' : 'Ambiente de desenvolvimento protegido'}</p>
 
       </div>}
-      {semPermissaoCodigo&&dialogo&&createPortal(<div className="fixed inset-0 z-[170] flex items-center justify-center bg-black/75 p-4 backdrop-blur-sm"><section role="alertdialog" aria-modal="true" aria-label="Sem permissão para editar código" className="w-full max-w-sm rounded-2xl border border-white/15 bg-[#1f1f1f] p-6 text-center shadow-2xl"><div className="mx-auto mb-4 flex h-12 w-12 items-center justify-center rounded-xl bg-amber-400/10 text-amber-300"><LockKeyhole size={25}/></div><h2 className="text-lg font-bold">Sem permissão</h2><p className="mt-3 text-sm leading-6 text-white/65">O código do material é definido exclusivamente pelo OPEC, pelos coordenadores ou pelo ADM Desenvolvedor. Você pode continuar o cadastro normalmente.</p><button type="button" onClick={()=>setSemPermissaoCodigo(false)} className="mt-5 w-full rounded-xl bg-[#e2fa00] px-4 py-3 text-sm font-bold text-black">Entendi</button></section></div>,document.body)}
+      {semPermissaoCodigo&&dialogo&&createPortal(<div className="fixed inset-0 z-[170] flex items-center justify-center bg-black/75 p-4 backdrop-blur-sm"><section role="alertdialog" aria-modal="true" aria-label="Sem permissão para editar código" className="w-full max-w-sm rounded-2xl border border-white/15 bg-[#1f1f1f] p-6 text-center shadow-2xl"><div className="mx-auto mb-4 flex h-12 w-12 items-center justify-center rounded-xl bg-amber-400/10 text-amber-300"><LockKeyhole size={25}/></div><h2 className="text-lg font-bold scc-ux-section-title">Sem permissão</h2><p className="mt-3 text-sm leading-6 text-white/65 scc-ux-subtitle">O código do material é definido exclusivamente pelo OPEC, pelos coordenadores ou pelo ADM Desenvolvedor. Você pode continuar o cadastro normalmente.</p><button type="button" onClick={()=>setSemPermissaoCodigo(false)} className="mt-5 w-full rounded-xl bg-[#e2fa00] px-4 py-3 text-sm font-bold text-black">Entendi</button></section></div>,document.body)}
       {materialAtribuir&&administrador&&<AtribuirMaterial material={materialAtribuir} fechar={()=>setMaterialAtribuir(null)} aoSalvar={()=>{setMaterialAtribuir(null);setRevisaoResponsaveis(n=>n+1);setSucesso('Atribuição atualizada.')}}/>}
       {dialogo && createPortal(<div className="scc-modal-backdrop fixed inset-0 z-[120] flex items-center justify-center overflow-hidden bg-black/85 p-2 backdrop-blur-md sm:p-4" role="presentation">
         <section role="dialog" aria-modal="true" aria-labelledby="titulo-formulario" className="scc-material-form flex max-h-[calc(100dvh-16px)] w-full max-w-[840px] min-h-0 flex-col overflow-hidden rounded-[22px] border border-white/15 bg-[#1f1f1f] shadow-2xl sm:max-h-[calc(100dvh-32px)]">
           <div className="flex shrink-0 items-start justify-between gap-3 border-b border-white/10 px-4 py-3 sm:px-7 sm:py-4">
             <div>
               <p className="mb-2 text-[11px] font-bold tracking-widest text-[#e2fa00]">CENTRAL DE MATERIAIS</p>
-              <h2 id="titulo-formulario" className="text-lg font-extrabold leading-tight sm:text-2xl">{dialogo.modo === 'novo' ? (podeEnviar ? 'Enviar material para aprovação' : 'Novo material') : dialogo.modo === 'editar' ? 'Editar material' : 'Duplicar material'}</h2>
+              <h2 id="titulo-formulario" className="text-lg font-extrabold leading-tight sm:text-2xl scc-ux-section-title">{dialogo.modo === 'novo' ? (podeEnviar ? 'Enviar material para aprovação' : 'Novo material') : dialogo.modo === 'editar' ? 'Editar material' : 'Duplicar material'}</h2>
               {dialogo.modo === 'duplicar' && <p className="mt-2 text-xs leading-5 text-white/55">Os dados foram copiados. Escolha um código exclusivo. A nova cópia começa aguardando entrada e gravação.</p>}
             </div>
             <button type="button" aria-label="Fechar formulário" disabled={salvando||catalogoOcupado} onClick={() => { setDialogo(null); setErro('') }} className="rounded-lg border border-white/15 p-2 text-white/60 hover:text-white"><X size={20} /></button>
@@ -1337,7 +1335,7 @@ export default function Conteudos() {
                 <p className="mt-4 text-xs font-extrabold uppercase tracking-wider text-red-300">
                   CONFIRMAÇÃO {exclusaoSecao.etapa} DE 2
                 </p>
-                <h2 id="titulo-excluir-secao" className="mt-2 text-2xl font-extrabold">Excluir seção?</h2>
+                <h2 id="titulo-excluir-secao" className="mt-2 text-2xl font-extrabold scc-ux-section-title">Excluir seção?</h2>
               </div>
               <button type="button" disabled={salvando}
                 onClick={() => { setExclusaoSecao(null); setErro(''); setConfirmacaoSecao('') }}
@@ -1413,7 +1411,7 @@ export default function Conteudos() {
           className="w-full max-w-[530px] rounded-[22px] border border-red-500/35 bg-[#1b1718] p-6 shadow-2xl sm:p-8">
           <ShieldAlert size={34} className="text-red-400" />
           <p className="mt-4 text-xs font-bold uppercase tracking-[.14em] text-red-300">CONFIRMAÇÃO {exclusao.etapa} DE 2</p>
-          <h2 id="titulo-excluir" className="mt-2 text-2xl font-extrabold">{podeSolicitarExclusao?'Solicitar exclusão?':'Excluir permanentemente?'}</h2>
+          <h2 id="titulo-excluir" className="mt-2 text-2xl font-extrabold scc-ux-section-title">{podeSolicitarExclusao?'Solicitar exclusão?':'Excluir permanentemente?'}</h2>
           <p id="descricao-excluir" className="mt-4 text-sm leading-6 text-white/65">
             {exclusao.etapa === 1
               ? (podeSolicitarExclusao ? 'O material será retirado da grade e ficará pendente de decisão do coordenador. Nenhum arquivo será apagado agora.' : 'Você está prestes a excluir este material do banco. A ação é irreversível. O histórico de auditoria será preservado.')
