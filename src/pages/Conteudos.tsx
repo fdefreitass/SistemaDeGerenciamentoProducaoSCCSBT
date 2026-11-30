@@ -937,7 +937,7 @@ export default function Conteudos() {
       setFiltroProducao('todos')
       setFiltroGrade('todas')
       setFiltroSecao('todas')
-      setSucesso(integral?`Seção e ${excluidos} ${excluidos===1?'material excluídos':'materiais excluídos'}. Arquivos no Drive e histórico preservados.`:transferidos > 0
+      setSucesso(integral?`Seção excluída com ${excluidos} ${excluidos===1?'material':'materiais'}. Arquivos no Drive e histórico preservados.`:transferidos > 0
         ? `Seção removida. ${transferidos} ${transferidos === 1 ? 'material transferido' : 'materiais transferidos'} com histórico preservado.`
         : 'Seção vazia excluída com sucesso.')
     } catch (e) {
