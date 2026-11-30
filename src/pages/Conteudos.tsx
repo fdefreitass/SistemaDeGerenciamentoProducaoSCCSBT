@@ -333,16 +333,23 @@ export default function Conteudos() {
   const [responsaveisGrade,setResponsaveisGrade]=useState<Record<string,{usuario_id:string;nome:string}>>({})
   const [revisaoResponsaveis,setRevisaoResponsaveis]=useState(0)
   const [erroResponsaveis,setErroResponsaveis]=useState(false)
+  const [responsaveisProntos,setResponsaveisProntos]=useState(modoDemo)
   useEffect(()=>{
     if(modoDemo||!supabase||!perfil?.id)return
     let ativo=true
     const db=supabase
     const atualizar=async()=>{
       try{
-        const {data,error}=await db.from('responsaveis_visiveis_grade').select('material_id,usuario_id,nome')
-        if(!ativo)return
-        if(error)throw error
-        setResponsaveisGrade(Object.fromEntries((data??[]).map(r=>[r.material_id,{usuario_id:r.usuario_id,nome:r.nome}])))
+        const registros:{material_id:string;usuario_id:string;nome:string}[]=[]
+        for(let pagina=0;;pagina++){
+          const {data,error}=await db.from('responsaveis_visiveis_grade').select('material_id,usuario_id,nome').order('material_id').range(pagina*500,pagina*500+499)
+          if(!ativo)return
+          if(error)throw error
+          registros.push(...(data??[]))
+          if(!data||data.length<500)break
+        }
+        setResponsaveisGrade(Object.fromEntries(registros.map(r=>[r.material_id,{usuario_id:r.usuario_id,nome:r.nome}])))
+        setResponsaveisProntos(true)
         setErroResponsaveis(false)
       }catch{if(ativo)setErroResponsaveis(true)}
     }
@@ -391,6 +398,7 @@ export default function Conteudos() {
   const [filtroProducao, setFiltroProducao] = useState<FiltroProducao>(() => filtroProducaoInicial(new URLSearchParams(search)))
   const [filtroGrade, setFiltroGrade] = useState<StatusGrade | 'todas'>(() => filtroGradeInicial(new URLSearchParams(search)))
   const [filtroSecao,setFiltroSecao]=useState('todas')
+  const [filtroResponsavel,setFiltroResponsavel]=useState('todos')
   const [personalizandoIndicadores, setPersonalizandoIndicadores] = useState(false)
   const [novaSecao, setNovaSecao] = useState('')
   const [adicionarSecaoModal,setAdicionarSecaoModal]=useState(false)
@@ -465,6 +473,7 @@ export default function Conteudos() {
     setFiltroProducao(filtroProducaoInicial(params))
     setFiltroGrade(filtroGradeInicial(params))
     setFiltroSecao('todas')
+    setFiltroResponsavel('todos')
   }, [search])
 
   useEffect(() => {
@@ -644,6 +653,7 @@ export default function Conteudos() {
       setBusca('')
       setFiltroProducao('todos')
       setFiltroGrade('todas')
+      setFiltroResponsavel('todos')
     } catch (e) {
       const mensagem=e instanceof Error ? e.message : erroAmigavel(e, 'Não foi possível salvar. Verifique as permissões e tente novamente.')
       setErro(mensagem)
@@ -813,15 +823,17 @@ export default function Conteudos() {
     }
   }
 
+  const opcoesResponsaveis=[...new Map(materiais.flatMap(m=>{const r=responsaveisGrade[m.id];return r?[[r.usuario_id,r] as const]:[]})).values()].sort((a,b)=>a.nome.localeCompare(b.nome,'pt-BR'))
   const filtrados = materiais.filter(m => {
     const secao = secoes.find(s => s.id === m.secao_id)
     const texto = ((m.codigo ?? '') + ' ' + m.titulo + ' ' + (secao?.nome ?? '')).toLocaleLowerCase('pt-BR')
     const achou = texto.includes(busca.trim().toLocaleLowerCase('pt-BR'))
     return (filtroSecao==='todas'||m.secao_id===filtroSecao) && (!alvoNotificacao || m.id===alvoNotificacao) && achou && (filtroProducao === 'todos' || m.status_producao === filtroProducao) &&
-      (filtroGrade === 'todas' || m.status_grade === filtroGrade)
+      (filtroGrade === 'todas' || m.status_grade === filtroGrade) &&
+      (filtroResponsavel==='todos'||(responsaveisProntos&&!erroResponsaveis&&(filtroResponsavel==='sem_responsavel'?!responsaveisGrade[m.id]:responsaveisGrade[m.id]?.usuario_id===filtroResponsavel)))
   })
   const secoesVisiveis = secoes.filter(secao =>
-    (filtroSecao==='todas'||secao.id===filtroSecao) && ((!alvoNotificacao && !busca.trim() && filtroProducao === 'todos' && filtroGrade === 'todas') || filtrados.some(m => m.secao_id === secao.id))
+    (filtroSecao==='todas'||secao.id===filtroSecao) && ((!alvoNotificacao && !busca.trim() && filtroProducao === 'todos' && filtroGrade === 'todas' && filtroResponsavel==='todos') || filtrados.some(m => m.secao_id === secao.id))
   )
   const vencidos = materiais.filter(m => vencidoGrade(m, hoje))
   const nomeSecaoExclusao = exclusao ? secoes.find(s => s.id === exclusao.material.secao_id)?.nome : ''
@@ -829,7 +841,7 @@ export default function Conteudos() {
     return materiais.filter(m=>!kpi.grupo || (kpi.grupo==='grade' ? m.status_grade===kpi.valor && (kpi.valor!=='em_utilizacao'||(!vencidoGrade(m,hoje)&&(!m.vigencia_inicio||m.vigencia_inicio<=hoje))) : m.status_producao===kpi.valor)).length
   }
   function filtrarPorIndicador(kpi:IndicadorConfig){
-    setBusca('');setFiltroSecao('todas')
+    setBusca('');setFiltroSecao('todas');setFiltroResponsavel('todos')
     setFiltroGrade(kpi.grupo==='grade'?kpi.valor as StatusGrade:'todas')
     setFiltroProducao(kpi.grupo==='producao'?kpi.valor as StatusProducao:'todos')
     if(alvoNotificacao)navegar('/grade'+(kpi.grupo?'?'+kpi.grupo+'='+encodeURIComponent(kpi.valor??''):''))
@@ -889,7 +901,7 @@ export default function Conteudos() {
           <div className="col-span-2 grid grid-cols-2 gap-3 md:gap-4 lg:grid-cols-[repeat(auto-fit,minmax(180px,1fr))]">
           {visores.map(kpi=>{
             const cor=kpi.cor_hex
-            const selecionado=!busca.trim()&&!alvoNotificacao&&filtroSecao==='todas'&&(kpi.grupo==='grade'?filtroGrade===kpi.valor&&filtroProducao==='todos':kpi.grupo==='producao'?filtroProducao===kpi.valor&&filtroGrade==='todas':filtroGrade==='todas'&&filtroProducao==='todos')
+            const selecionado=!busca.trim()&&!alvoNotificacao&&filtroSecao==='todas'&&filtroResponsavel==='todos'&&(kpi.grupo==='grade'?filtroGrade===kpi.valor&&filtroProducao==='todos':kpi.grupo==='producao'?filtroProducao===kpi.valor&&filtroGrade==='todas':filtroGrade==='todas'&&filtroProducao==='todos')
             return <button key={kpi.id} type="button" aria-label={'Filtrar materiais: ' + kpi.titulo}
               aria-pressed={selecionado} onClick={() => filtrarPorIndicador(kpi)}
               style={{ '--kpi-cor': cor } as CSSProperties}
@@ -911,13 +923,13 @@ export default function Conteudos() {
               <h2 className="text-base font-bold text-white/90">Encontre o que precisa</h2>
               <p className="mt-1 text-xs text-white/40">Busque pelo código, título ou nome da seção.</p>
             </div>
-            {(alvoNotificacao || busca || filtroSecao!=='todas' || filtroProducao !== 'todos' || filtroGrade !== 'todas') && <button type="button" onClick={() => { setBusca(''); setFiltroSecao('todas'); setFiltroProducao('todos'); setFiltroGrade('todas'); if(alvoNotificacao) navegar('/grade') }}
+            {(alvoNotificacao || busca || filtroSecao!=='todas' || filtroProducao !== 'todos' || filtroGrade !== 'todas' || filtroResponsavel!=='todos') && <button type="button" onClick={() => { setBusca(''); setFiltroSecao('todas'); setFiltroProducao('todos'); setFiltroGrade('todas'); setFiltroResponsavel('todos'); if(alvoNotificacao) navegar('/grade') }}
               className="rounded-lg border border-white/10 px-3 py-2 text-xs font-semibold text-white/60 transition hover:bg-white/5 hover:text-white">
               Limpar filtros
             </button>}
           </div>
-          <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-[minmax(220px,1fr)_minmax(160px,220px)_minmax(160px,220px)_minmax(180px,240px)]">
-            <div className="relative min-w-0 sm:col-span-2 lg:col-span-3 xl:col-span-1 xl:mt-[21px]">
+          <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4 xl:grid-cols-[minmax(200px,1fr)_repeat(4,minmax(140px,220px))]">
+            <div className="relative min-w-0 sm:col-span-2 lg:col-span-4 xl:col-span-1 xl:mt-[21px]">
               <Search size={18} className="pointer-events-none absolute left-4 top-1/2 -translate-y-1/2 text-white/35" />
               <input aria-label="Pesquisar materiais" type="search" placeholder="Pesquisar materiais ou seções..." value={busca}
                 onChange={e => setBusca(e.target.value)} className="scc-materials-input h-12 w-full rounded-xl border border-white/10 bg-[#050505] pl-12 pr-4 text-sm text-white outline-none transition placeholder:text-white/30 focus:border-[#e2fa00]/45" />
@@ -948,6 +960,16 @@ export default function Conteudos() {
                 <option value="todos">Aplique um filtro</option>
                 {opcoesStatus(catalogoStatus,'producao',filtroProducao,true).map(item => <option key={item.value} value={item.value}>{item.label}</option>)}
               </select>
+            </div>
+            <div className="min-w-0">
+              <label htmlFor="filtro-responsavel" className="mb-1.5 block text-[11px] font-semibold text-white/50">Responsável</label>
+              <select id="filtro-responsavel" className="scc-materials-input h-12 w-full min-w-0 rounded-xl border border-white/10 bg-[#050505] px-4 text-sm text-white outline-none transition focus:border-[#e2fa00]/45 disabled:opacity-50" value={filtroResponsavel} disabled={!responsaveisProntos||erroResponsaveis} onChange={e=>{const id=e.target.value;setFiltroResponsavel(id);if(id!=='todos')setAbertas(v=>({...v,...Object.fromEntries(materiais.filter(m=>id==='sem_responsavel'?!responsaveisGrade[m.id]:responsaveisGrade[m.id]?.usuario_id===id).map(m=>[m.secao_id,true]))}))}}>
+                <option value="todos">Todos os responsáveis</option>
+                <option value="sem_responsavel">Sem responsável</option>
+                {opcoesResponsaveis.map(r=><option key={r.usuario_id} value={r.usuario_id}>{r.nome}</option>)}
+                {filtroResponsavel!=='todos'&&filtroResponsavel!=='sem_responsavel'&&!opcoesResponsaveis.some(r=>r.usuario_id===filtroResponsavel)&&<option value={filtroResponsavel}>Responsável sem materiais</option>}
+              </select>
+              {erroResponsaveis&&<p role="alert" className="mt-1 text-[11px] text-amber-300">Responsáveis indisponíveis. Limpe o filtro para ver todos os materiais.</p>}
             </div>
           </div>
           {podeCategorias && <form onSubmit={cadastrarSecao} className="mt-3 flex flex-col gap-3 sm:flex-row">
