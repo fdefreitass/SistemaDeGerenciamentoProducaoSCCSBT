@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react'
 import { Link, Navigate, NavLink, Route, Routes, useLocation } from 'react-router'
-import { ChevronDown, Clapperboard, LayoutDashboard, LibraryBig, LogOut, RefreshCcw, ArchiveX, Users, UserRound, ClipboardList, FileCheck2, CalendarDays } from 'lucide-react'
+import { ChevronDown, Clapperboard, LayoutDashboard, LibraryBig, LogOut, RefreshCcw, ArchiveX, Users, UserRound, ClipboardList, BarChart3, CalendarDays } from 'lucide-react'
 import { useAuth } from './context/AuthContext'
 import { modoDemo, supabase } from './lib/supabase'
 import logoBranca from './assets/SCC SBT BRANCA.png'
@@ -16,7 +16,7 @@ import DefinirSenha from './pages/DefinirSenha'
 import PrimeiroAcesso from './pages/PrimeiroAcesso'
 import { can } from './lib/permissoes'
 import GestaoTarefas from './pages/GestaoTarefas'
-import Padronizacao from './pages/Padronizacao'
+import RelatoriosProducao from './pages/RelatoriosProducao'
 import MontarGrade from './pages/MontarGrade'
 import CentralNotificacoes from './components/CentralNotificacoes'
 import { PaginaErro, AvisoSemConexao, useConexao } from './components/PaginaErro'
@@ -38,7 +38,8 @@ const titulos: Record<string, string> = {
   '/administracao': 'ADMINISTRAÇÃO',
   '/perfil': 'MEU PERFIL',
   '/tarefas': 'GESTÃO DE TAREFAS',
-  '/padronizacao': 'SISTEMA DE PADRONIZAÇÃO',
+  '/padronizacao': 'RELATÓRIOS DE PRODUÇÃO',
+  '/relatorios': 'RELATÓRIOS DE PRODUÇÃO',
   '/grade': 'GRADE DA PROGRAMAÇÃO',
   '/montar-grade': 'MONTAR GRADE',
 }
@@ -134,12 +135,13 @@ export default function App() {
 
   const administrador = !modoDemo && perfil?.papel === 'admin'
   const acessoTarefas = modoDemo || administrador || can(perfil?.papel, 'tasks.read')
-  const acessoPadronizacao = modoDemo || administrador || can(perfil?.papel, 'standardization.read')
+  const gestaoRelatorios = Boolean(hBreak && ['adm_desenvolvedor','diretor','coordenador'].includes(hBreak.cargo))
+  const acessoRelatorios = modoDemo || gestaoRelatorios || hBreak?.setor==='producao'
   const acessoGrade = modoDemo || administrador || can(perfil?.papel, 'grade.read')
   const itensMenu = [
     { rota: '/painel', texto: 'Visão geral', Icone: LayoutDashboard },
     ...(acessoTarefas ? [{ rota: '/tarefas', texto: 'Gestão de Tarefas', Icone: ClipboardList }] : []),
-    ...(acessoPadronizacao ? [{ rota: '/padronizacao', texto: 'Sistema de Padronização', Icone: FileCheck2 }] : []),
+    ...(acessoRelatorios ? [{ rota: '/relatorios', texto: 'Relatórios de Produção', Icone: BarChart3 }] : []),
     ...(acessoBreak ? [{ rota: '/montar-grade', texto: 'Montar Grade', Icone: CalendarDays }] : []),
     ...(acessoGrade ? [
       { rota: '/grade', texto: 'Grade da Programação', Icone: LibraryBig },
@@ -229,7 +231,8 @@ export default function App() {
       <Routes>
         <Route path="/painel" element={<Home />} />
         <Route path="/tarefas" element={acessoTarefas ? <GestaoTarefas /> : <PaginaErro tipo="403" interno />} />
-        <Route path="/padronizacao" element={acessoPadronizacao ? <Padronizacao /> : <PaginaErro tipo="403" interno />} />
+        <Route path="/padronizacao" element={<Navigate to="/relatorios" replace />} />
+        <Route path="/relatorios" element={carregandoBreak&&!modoDemo ? <p className="p-10 text-center text-sm text-white/55">Verificando acesso aos relatórios...</p> : acessoRelatorios ? <RelatoriosProducao gestao={gestaoRelatorios||modoDemo} adm={hBreak?.cargo==='adm_desenvolvedor'} /> : <PaginaErro tipo="403" interno />} />
         <Route path="/montar-grade" element={carregandoBreak ? <p className="p-10 text-center text-sm text-white/55">Verificando acesso à montagem de grade...</p> : acessoBreak ? <MontarGrade podeEditar={editarBreak} podeExcluir={excluirBreak} /> : <PaginaErro tipo="403" interno />} />
         <Route path="/grade" element={acessoGrade ? <Conteudos /> : <PaginaErro tipo="403" interno />} />
         <Route path="/conteudos" element={acessoGrade ? <Conteudos /> : <PaginaErro tipo="403" interno />} />
