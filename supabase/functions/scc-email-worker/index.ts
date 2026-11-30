@@ -27,14 +27,22 @@ async function tokenGmail(client_id:string,client_secret:string,refresh_token:st
 Deno.serve(async req=>{
  if(req.method!=="POST")return responder({error:"Método não permitido"},405);
  const token=env("SCC_EMAIL_WORKER_SECRET");
- if(!token||token.length<32||!await iguais(req.headers.get("x-scc-worker-secret")??"",token))return responder({error:"Não autorizado"},401);
+ const fixo=Boolean(token&&token.length>=32&&await iguais(req.headers.get("x-scc-worker-secret")??"",token));
+ const callId=req.headers.get("x-scc-call-id"),callSecret=req.headers.get("x-scc-call-secret");
+ const uuid=/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+ if(!fixo&&(!callId||!callSecret||!uuid.test(callId)||!uuid.test(callSecret)))return responder({error:"Não autorizado"},401);
  const clientId=env("GMAIL_CLIENT_ID"),clientSecret=env("GMAIL_CLIENT_SECRET"),refreshToken=env("GMAIL_REFRESH_TOKEN"),url=env("SUPABASE_URL"),service=env("SUPABASE_SERVICE_ROLE_KEY");
  if(!clientId||!clientSecret||!refreshToken||!url||!service)return responder({error:"Integração Gmail ainda não configurada"},503);
- let accessToken:string;
- try{accessToken=await tokenGmail(clientId,clientSecret,refreshToken)}catch{return responder({error:"Autorização Gmail indisponível"},503);}
  const db=createClient(url,service,{auth:{persistSession:false}});
  const body=await req.json().catch(()=>({}));
- const teste=body?.teste===true;
+ let teste=fixo&&body?.teste===true;
+ if(!fixo){
+  const {data,error}=await db.rpc("consumir_chamada_email_scc",{p_id:callId,p_segredo:callSecret});
+  if(error||(data!=="fila"&&data!=="teste"))return responder({error:"Chamada inválida ou expirada"},401);
+  teste=data==="teste";
+ }
+ let accessToken:string;
+ try{accessToken=await tokenGmail(clientId,clientSecret,refreshToken)}catch{return responder({error:"Autorização Gmail indisponível"},503);}
  let aceitos=0,falhas=0,ignorados=0;
  for(let i=0;i<(teste?1:5);i++){
   const {data:f,error}=teste?{data:{id:crypto.randomUUID(),email:remetente,evento:"teste",titulo:"Teste de integração"},error:null}:await db.rpc("reivindicar_email_scc");
@@ -43,11 +51,12 @@ Deno.serve(async req=>{
   if(f.ignorado){ignorados++;continue}
   let estado="falha",provedor:string|null=null,erro:string|null=null;
   const modelo=f.modelo;
-  const assunto=teste?"Teste de integração Gmail":typeof modelo?.assunto==="string"?preencher(modelo.assunto,f.evento):titulos[f.evento]??"Nova notificação";
-  const botao=teste?"Acessar SCC Produção":typeof modelo?.botao==="string"?preencher(modelo.botao,f.evento):"Acessar SCC Produção";
+  const preencherOperacional=(s:string)=>f.evento==="comunicado_personalizado"?s:preencher(s,f.evento);
+  const assunto=teste?"Teste de integração Gmail":typeof modelo?.assunto==="string"?preencherOperacional(modelo.assunto):titulos[f.evento]??"Nova notificação";
+  const botao=teste?"Acessar SCC Produção":typeof modelo?.botao==="string"?preencherOperacional(modelo.botao):"Acessar SCC Produção";
   const link="https://producaosccsbt.pages.dev/painel";
   // Apenas texto institucional: detalhes internos continuam protegidos pelo login.
-  const mensagem=teste?"Este é o primeiro teste de comunicação automática do SCC Produção. Se você recebeu esta mensagem, a integração com o Gmail está funcionando. Nenhum material foi alterado.":typeof modelo?.mensagem==="string"?preencher(modelo.mensagem,f.evento):"Você recebeu uma atualização operacional no SCC Produção. Acesse sua conta para conferir os detalhes e as ações disponíveis.";
+  const mensagem=teste?"Este é o primeiro teste de comunicação automática do SCC Produção. Se você recebeu esta mensagem, a integração com o Gmail está funcionando. Nenhum material foi alterado.":typeof modelo?.mensagem==="string"?preencherOperacional(modelo.mensagem):"Você recebeu uma atualização operacional no SCC Produção. Acesse sua conta para conferir os detalhes e as ações disponíveis.";
   const html='<!doctype html><html lang="pt-BR"><head><meta name="viewport" content="width=device-width, initial-scale=1"></head><body style="margin:0;padding:0;background:#f0f0f0;font-family:Arial,sans-serif;color:#202020"><table role="presentation" width="100%" cellspacing="0" cellpadding="0" style="background:#f0f0f0"><tr><td align="center" style="padding:24px 12px"><table role="presentation" width="100%" cellspacing="0" cellpadding="0" style="max-width:560px;background:#fff;border:1px solid #ddd;border-radius:12px;overflow:hidden"><tr><td style="background:#1f1f1f;padding:26px 28px;border-bottom:4px solid #e2fa00"><div style="font-size:24px;font-weight:bold;color:#fff">SCC <span style="color:#e2fa00">Produção.</span></div><div style="font-size:11px;letter-spacing:1px;color:#ccc;margin-top:8px">CENTRAL DE NOTIFICAÇÕES</div></td></tr><tr><td style="padding:28px"><h1 style="font-size:23px;line-height:1.3;margin:0 0 16px">'+escapar(assunto)+'</h1><p style="font-size:15px;line-height:1.65;color:#555">'+escapar(mensagem).replace(/\r?\n/g,'<br>')+'</p><table role="presentation" cellspacing="0" cellpadding="0"><tr><td style="background:#e2fa00;border-radius:8px"><a href="'+link+'" style="display:inline-block;padding:14px 20px;text-decoration:none;color:#111;font-weight:bold;font-size:14px">'+escapar(botao)+'</a></td></tr></table><p style="border-top:1px solid #ddd;padding-top:20px;margin-top:28px;font-size:12px;color:#666;line-height:1.5">Mensagem automática do SCC Produção. As informações completas estão disponíveis no sistema.</p></td></tr></table></td></tr></table></body></html>';
   try{
    const raw=codificarMime(assunto,f.email,html,assunto+"\n\n"+mensagem+"\n\n"+botao+": "+link,f.id);

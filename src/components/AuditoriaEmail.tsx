@@ -10,7 +10,7 @@ type Teste={janela:number;evento:string;estado:string;criado_em:string;finalizad
 type Painel={resumo:ResumoEmail;total:number;registros:Registro[];trilha:Trilha[];testes:Teste[]}
 const estados:Record<string,string>={todos:'Todos os estados',pendente:'Pendente',processando:'Processando',aceito:'Aceito pelo Gmail',falha:'Falha / não confirmado',ignorado:'Ignorado / cancelado',reservado:'Reservado · sem confirmação',incerto:'Envio não confirmado'}
 const acoes:Record<string,string>={enfileirado:'Enfileirado',estado:'Estado atualizado',removido:'Registro removido',registro_anterior:'Registro anterior',cancelado:'Cancelado pelo administrador',revisado:'Falha revisada'}
-const nomeEvento=(v:string|null)=>v?eventos[v as Evento]??v:'Evento indisponível'
+const nomeEvento=(v:string|null)=>v==='comunicado_personalizado'?'Comunicado personalizado':v?eventos[v as Evento]??v:'Evento indisponível'
 const data=(v:string|null)=>v?new Date(v).toLocaleString('pt-BR',{timeZone:'America/Sao_Paulo',dateStyle:'short',timeStyle:'short'}):'—'
 const card='rounded-2xl border border-white/10 bg-[#1f1f1f] p-4 sm:p-6'
 const btn='inline-flex items-center justify-center gap-2 rounded-xl border border-white/15 px-3 py-2.5 text-xs font-semibold text-white/80 hover:bg-white/10 disabled:opacity-40'
