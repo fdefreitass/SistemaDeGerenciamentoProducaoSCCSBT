@@ -99,8 +99,8 @@ function HierarquiaOrganizacional({ usuarios, meuId, aoAtualizar }: { usuarios: 
     return nivel(a) - nivel(b) || a.nome.localeCompare(b.nome, 'pt-BR')
   })
   return <section className="mt-7 rounded-2xl border border-white/10 bg-[#1f1f1f] p-5 sm:p-6">
-    <h2 className="text-xl font-extrabold">Hierarquia organizacional</h2>
-    <p className="mt-2 text-xs leading-5 text-white/55">Defina setor e cargo em um único lugar. Os acessos compatíveis são atualizados automaticamente.</p>
+    <h2 className="text-xl font-extrabold scc-ux-section-title">Hierarquia organizacional</h2>
+    <p className="mt-2 text-xs leading-5 text-white/55 scc-ux-subtitle">Defina setor e cargo em um único lugar. Os acessos compatíveis são atualizados automaticamente.</p>
     {pronto && <>
       <div className="mt-5 space-y-3">
         {grupo('ADM Desenvolvedor', ordenados.filter(u => registros.some(h => h.perfil_id === u.id && h.cargo === 'adm_desenvolvedor')))}
@@ -263,8 +263,8 @@ export default function Administracao() {
 
   if (!administrador) {
     return <section className="scc-fluid-content py-20">
-      <h1 className="text-3xl font-bold">Acesso restrito</h1>
-      <p className="mt-3 text-white/50">Esta área é exclusiva para administradores.</p>
+      <h1 className="text-3xl font-bold scc-ux-title">Acesso restrito</h1>
+      <p className="mt-3 text-white/50 scc-ux-subtitle">Esta área é exclusiva para administradores.</p>
       <Link to="/" className="mt-6 inline-block text-blue-400">Voltar ao início</Link>
     </section>
   }
@@ -280,8 +280,8 @@ export default function Administracao() {
       <div className="mt-8 flex flex-wrap items-end justify-between gap-5">
         <div>
           <p className="text-xs font-bold tracking-widest text-blue-400">ADMINISTRAÇÃO SCC SBT</p>
-          <h1 className="mt-3 text-3xl font-black sm:text-4xl">Gerenciamento de Usuários</h1>
-          <p className="mt-3 text-sm text-white/50">Convites, fotos, permissões e recuperação segura de acesso.</p>
+          <h1 className="mt-3 text-3xl font-black sm:text-4xl scc-ux-title">Gerenciamento de Usuários</h1>
+          <p className="mt-3 text-sm text-white/50 scc-ux-subtitle">Convites, fotos, permissões e recuperação segura de acesso.</p>
         </div>
         <button type="button" onClick={() => void carregar()} disabled={atualizando}
           className="inline-flex items-center gap-2 rounded-xl border border-white/15 px-4 py-2.5 text-sm text-white/70 transition hover:bg-white/5 disabled:opacity-40">
@@ -402,7 +402,7 @@ export default function Administracao() {
                 {acaoGestao === 'excluir'
                   ? <Trash2 size={28} className="text-red-400"/>
                   : <ShieldCheck size={28} className="text-blue-400"/>}
-                <h2 id="titulo-gestao" className="mt-4 text-2xl font-extrabold">
+                <h2 id="titulo-gestao" className="mt-4 text-2xl font-extrabold scc-ux-section-title">
                   {acaoGestao === 'excluir' ? 'Excluir usuário'
                     : acaoGestao === 'desativar' ? 'Desativar acesso' : 'Reativar acesso'}
                 </h2>
@@ -479,7 +479,7 @@ export default function Administracao() {
             <div className="flex items-start justify-between gap-3">
               <div>
                 <ShieldAlert size={28} className={senhaProvisoria ? 'text-emerald-400' : 'text-amber-400'} />
-                <h2 id="titulo-redefinicao" className="mt-4 text-2xl font-extrabold">
+                <h2 id="titulo-redefinicao" className="mt-4 text-2xl font-extrabold scc-ux-section-title">
                   {senhaProvisoria ? 'Senha provisória gerada' : 'Redefinir senha do usuário'}
                 </h2>
               </div>
