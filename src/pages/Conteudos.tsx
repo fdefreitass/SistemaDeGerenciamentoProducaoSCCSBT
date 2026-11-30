@@ -9,6 +9,8 @@ import { useCoresSecoes, corDaSecao, paletaSecoes } from '../lib/coresSecoes'
 import { useConfigGrade, opcoesStatus, type StatusConfig, type IndicadorConfig } from '../lib/configGrade'
 import PersonalizarGrade from '../components/PersonalizarGrade'
 import OrdenarMateriais from '../components/OrdenarMateriais'
+import CentralUploads from '../components/CentralUploads'
+import { useFilaUploads } from '../context/FilaUploads'
 import { confirmarScc, useFeedbackScc, processarScc, erroScc } from '../components/FeedbackScc'
 import Avatar from '../components/Avatar'
 import { useAuth } from '../context/AuthContext'
@@ -296,6 +298,7 @@ export default function Conteudos() {
   const { search } = useLocation()
   const navegar=useNavigate()
   const { perfil } = useAuth()
+  const filaUploads=useFilaUploads()
   const { cores, definirCor } = useCoresSecoes()
   const { status: catalogoStatus, visores, pronto: configPronta, erro: erroConfig, carregar: carregarConfig } = useConfigGrade()
   const [hierarquiaGrade, setHierarquiaGrade] = useState<{ perfil_id: string; setor: string | null; cargo: string } | null>(null)
@@ -321,7 +324,7 @@ export default function Conteudos() {
   const podeSolicitarExclusao = !modoDemo && cargoGrade === 'colaborador' && hierarquiaGrade?.setor === 'opec'
   const podeRevisarEntrada = !modoDemo && (liderGrade || podeSolicitarExclusao)
   const podeRevisarExclusao = !modoDemo && administrador
-  const acessoGerenciamento = podeEnviar || podeRevisarEntrada || podeRevisarExclusao
+  const acessoGerenciamento = podeEnviar || podeRevisarEntrada || podeRevisarExclusao || filaUploads.itens.length>0 || podeEditar
   const [hoje, setHoje] = useState(hojeGrade)
   useEffect(() => {
     const atualizarHoje = () => setHoje(hojeGrade())
@@ -365,6 +368,7 @@ export default function Conteudos() {
   const [motivoExclusao, setMotivoExclusao] = useState('')
   const [confirmouRevisao, setConfirmouRevisao] = useState(false)
   const [revisaoGrade, setRevisaoGrade] = useState(0)
+  useEffect(()=>{if(filaUploads.revisao>0)setRevisaoGrade(n=>n+1)},[filaUploads.revisao])
   const [secoes, setSecoes] = useState<Secao[]>(modoDemo ? demoSecoes : [])
   const [materiais, setMateriais] = useState<Material[]>(modoDemo ? demoMateriais : [])
   const [ordensMateriais,setOrdensMateriais]=useState<Record<string,string[]>>({})
@@ -487,7 +491,7 @@ export default function Conteudos() {
       if (ativo) setErro('Não foi possível carregar os materiais. Verifique sua conexão e permissões.')
     }).finally(() => { if (ativo) setCarregando(false) })
     return () => { ativo = false }
-  }, [revisaoGrade])
+  }, [filaUploads.revisao, revisaoGrade])
 
   useEffect(() => {
     if (!dialogo && !exclusao && !exclusaoSecao) return
@@ -544,7 +548,7 @@ export default function Conteudos() {
     setSucesso('')
   }
 
-  function finalizarEnvio(){setEstadoEnvio(null);setDialogo(null);setErro('');if(podeEnviar)setAbaGrade('gerenciamento')}
+  function finalizarEnvio(){const naFila=estadoEnvio==='fila';setEstadoEnvio(null);setDialogo(null);setErro('');if(podeEnviar||naFila)setAbaGrade('gerenciamento')}
   function enviarOutroMaterial(){
     const secao=formulario.secao_id
     setEstadoEnvio(null);setMensagemEnvio('');setTituloEnvio('');setErro('');setSucesso('')
@@ -555,7 +559,7 @@ export default function Conteudos() {
   }
   async function salvarFormulario(event?: FormEvent<HTMLFormElement>) {
     event?.preventDefault()
-    if (!dialogo || salvando || estadoEnvio==='sucesso' || catalogoOcupado || (!podeEditar && !(podeEnviar && dialogo.modo === 'novo'))) return
+    if (!dialogo || salvando || (estadoEnvio==='sucesso'||estadoEnvio==='fila') || catalogoOcupado || (!podeEditar && !(podeEnviar && dialogo.modo === 'novo'))) return
     const entrada = formulario
     if(!secoes.some(s=>s.id===entrada.secao_id)){erroScc('Selecione uma seção para o material.','Campo obrigatório');return}
     if(usarPadrao&&!complementoValido){erroScc('Informe o complemento do material antes de continuar.','Campo obrigatório');return}
@@ -596,6 +600,21 @@ export default function Conteudos() {
       return
     }
     const mostrarEnvio=dialogo.modo!=='editar'
+    if(videoMaterial&&destinoPadrao&&duracao!==null&&!uploadConcluido&&usarPadrao){
+      setSalvando(true);setErro('');setMensagemEnvio('');setTituloEnvio(titulo);setEstadoEnvio('armazenando')
+      try{
+        await filaUploads.adicionar({arquivo:videoMaterial,aprovacao:podeEnviar,dados:{
+          secao_id:entrada.secao_id,codigo,titulo,duracao_segundos:duracao,observacoes,
+          vigencia_inicio:entrada.vigencia_inicio||null,vigencia_fim:entrada.vigencia_fim||null,
+          status_grade:administrador?entrada.status_grade||null:'aguardando_entrada',
+          status_producao:administrador?entrada.status_producao||null:'precisa_gravar',
+          destino_padrao_id:destinoNome,tipo_padrao:tipoNome,complemento_padrao:complementoNome,data_nome:dataNome
+        }})
+        setEstadoEnvio('fila')
+      }catch(e){const msg=e instanceof Error?e.message:erroAmigavel(e,'Não foi possível guardar o vídeo na fila.');setMensagemEnvio(msg);setEstadoEnvio('erro')}
+      finally{setSalvando(false)}
+      return
+    }
     setSalvando(true)
     setErro('');setMensagemEnvio('')
     if(mostrarEnvio){setTituloEnvio(titulo);setEstadoEnvio(videoMaterial&&!uploadConcluido?'upload':'registro')}
@@ -854,6 +873,7 @@ export default function Conteudos() {
         <button type="button" onClick={() => { setAbaGrade('gerenciamento'); setRevisaoGrade(n=>n+1) }} className={'rounded-lg px-4 py-3 text-xs font-bold '+(abaGrade==='gerenciamento'?'bg-white text-black':'text-white/60')} >Gerenciamento{administrador && vencidos.length > 0 && <span className="ml-2 rounded-md bg-red-500/20 px-1.5 py-0.5 text-red-300">{vencidos.length}</span>}</button>
       </nav>}
       {abaGrade==='gerenciamento' && acessoGerenciamento ? <>
+        {(podeEnviar||podeEditar||filaUploads.itens.length>0)&&<CentralUploads aoAdicionar={podeEnviar||podeEditar?novoMaterial:undefined}/>}
         {sucesso && <p role="status" className="mb-4 rounded-xl bg-emerald-400/10 p-3 text-sm text-emerald-200">{sucesso}</p>}
         <CentralAprovacao key={revisaoGrade} catalogoStatus={catalogoStatus} podeCodigo={podeCodigo} podeStatus={administrador} referencia={referenciaNotificacao} meuId={perfil?.id} revisarEntrada={podeRevisarEntrada} revisarExclusao={podeRevisarExclusao} enviar={podeEnviar}
           aoRevisar={()=>setRevisaoGrade(n=>n+1)} aoReenviar={pedido=>{
@@ -1245,7 +1265,7 @@ export default function Conteudos() {
             {podeEnviar && <label className="sm:col-span-2 flex items-start gap-3 rounded-xl border border-white/10 p-3 text-sm text-white/70"><input type="checkbox" checked={confirmouRevisao} onChange={e=>setConfirmouRevisao(e.target.checked)} className="mt-1 accent-[#e2fa00]"/> Confirmo que o material foi revisado internamente e está pronto para conferência técnica.</label>}
             {usarPadrao&&<div className="sm:col-span-2 rounded-xl border border-white/10 bg-[#171717] p-4">
               <h3 className="flex items-center gap-2 text-sm font-bold"><UploadCloud size={19} className="text-blue-400"/> Enviar vídeo ao Google Drive</h3>
-              <p className="mt-2 text-xs leading-5 text-white/55">Selecione o MP4 original. O sistema renomeia e envia para a pasta do tipo e destino escolhidos, preenchendo o link automaticamente.</p>
+              <p className="mt-2 text-xs leading-5 text-white/55">Selecione o MP4 original. O vídeo será guardado na fila local e enviado ao Drive automaticamente, sem bloquear os próximos cadastros.</p>
               {!uploadConcluido&&<label className="mt-3 block cursor-pointer rounded-xl border border-dashed border-blue-400/35 bg-blue-400/5 p-4 text-center">
                 <UploadCloud size={24} className="mx-auto text-blue-400"/>
                 <span className="mt-2 block break-all text-sm font-semibold">{videoMaterial?videoMaterial.name:'Selecionar vídeo MP4 original'}</span>
@@ -1264,7 +1284,7 @@ export default function Conteudos() {
               <div className="flex flex-wrap justify-end gap-2 sm:gap-3">
               <button type="button" disabled={salvando||catalogoOcupado} onClick={() => { setDialogo(null); setErro('') }} className="flex-1 rounded-xl border border-white/15 px-3 py-3 text-sm font-bold text-white/70 sm:flex-none sm:px-5">Cancelar</button>
               <button type="submit" disabled={salvando||catalogoOcupado||catalogoNomeCarregando} className="inline-flex flex-1 items-center justify-center gap-2 rounded-xl bg-[#e2fa00] px-3 py-3 text-sm font-extrabold text-black disabled:opacity-50 sm:flex-none sm:px-6">
-                <Check size={16} /> {enviandoVideo ? 'Enviando '+progressoVideo+'%' : salvando ? 'Salvando...' : dialogo.modo === 'editar' ? 'Salvar alterações' : dialogo.modo === 'duplicar' ? 'Criar cópia' : podeEnviar ? 'Enviar para aprovação' : 'Cadastrar material'}
+                <Check size={16} /> {enviandoVideo ? 'Enviando '+progressoVideo+'%' : salvando ? 'Salvando...' : videoMaterial&&usarPadrao&&!uploadConcluido ? 'Adicionar à fila de uploads' : dialogo.modo === 'editar' ? 'Salvar alterações' : dialogo.modo === 'duplicar' ? 'Criar cópia' : podeEnviar ? 'Enviar para aprovação' : 'Cadastrar material'}
               </button>
               </div>
             </div>
