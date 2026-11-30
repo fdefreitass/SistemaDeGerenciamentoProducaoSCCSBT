@@ -6,6 +6,7 @@ import { modoDemo, supabase } from './lib/supabase'
 import logoBranca from './assets/SCC SBT BRANCA.png'
 import Avatar from './components/Avatar'
 import AberturaAcesso from './components/AberturaAcesso'
+import { IndicadorUploads } from './components/CentralUploads'
 import MeuPerfil from './pages/MeuPerfil'
 import BoasVindas from './pages/BoasVindas'
 import Conteudos from './pages/Conteudos'
@@ -161,6 +162,7 @@ export default function App() {
             {titulos[pathname.toLowerCase()] ?? 'PRODUÇÃO SCC SBT'}
           </div>
           <div className="flex items-center justify-end gap-2.5">
+            {!modoDemo && perfil?.id && <IndicadorUploads />}
             {!modoDemo && perfil?.id && <CentralNotificacoes key={perfil.id} usuarioId={perfil.id} podePublicar={administrador} />}
             <div className="relative" ref={menuContaRef}>
               <button
