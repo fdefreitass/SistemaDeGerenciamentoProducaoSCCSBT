@@ -92,6 +92,45 @@ export default function Home() {
         ))}
       </div>
 
+      <div className="scc-ux-section-heading mt-6 flex flex-wrap items-center justify-between gap-3">
+        <div>
+          <h2 className="scc-ux-section-title">Programas e seções</h2>
+          <p className="scc-ux-subtitle mt-1">Cada seção reúne os materiais da sua produção.</p>
+        </div>
+        <Link to="/conteudos" className="flex items-center gap-2 text-xs font-bold text-[#e2fa4a] hover:text-white">Gerenciar seções <ArrowRight size={15} /></Link>
+      </div>
+
+      <div className="scc-ux-program-grid mt-3 grid gap-3 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4">
+        {carregando ? <p className="col-span-full py-10 text-sm text-white/45">Carregando seções...</p> : secoes.length ? secoes.map((secao, indice) => {
+          const cor = corDaSecao(cores, secao.id, indice)
+          const itens = materiais.filter(m => m.secao_id === secao.id)
+          const emUso = itens.filter(m => m.status_grade === 'em_utilizacao').length
+          return (
+            <Link key={secao.id} to={`/conteudos?busca=${encodeURIComponent(secao.nome)}`} className="group relative overflow-hidden rounded-xl border border-white/[0.085] bg-[#1f1f1f] p-4 transition hover:border-white/25 hover:bg-[#292929]">
+              <span className="absolute inset-x-0 top-0 h-[3px]" style={{ backgroundColor: cor }} />
+              <div className="flex items-start justify-between gap-3">
+                <span className="flex h-8 w-8 items-center justify-center rounded-lg bg-black/20" style={{ color: cor }}>
+                  <FolderOpen size={18} strokeWidth={1.8}/>
+                </span>
+                <ArrowUpRight size={18} className="text-white/30 transition group-hover:text-white" />
+              </div>
+              <h3 className="mt-3 truncate text-[15px] font-semibold">{secao.nome}</h3>
+              <p className="mt-2 text-xs text-white/40">{itens.length} {itens.length === 1 ? 'material cadastrado' : 'materiais cadastrados'}</p>
+              <div className="mt-3 flex items-center justify-between border-t border-white/[0.07] pt-2 text-xs text-white/55">
+                <span>{emUso} em utilização</span>
+                <span className="font-semibold" style={{ color: cor }}>Abrir seção <ArrowRight size={12} className="ml-1 inline" /></span>
+              </div>
+            </Link>
+          )
+        }) : (
+          <div className="col-span-full rounded-2xl border border-dashed border-white/15 bg-[#1f1f1f] px-6 py-12 text-center">
+            <FolderOpen size={32} className="mx-auto text-white/25"/>
+            <p className="mt-4 text-sm font-semibold">Nenhuma seção cadastrada</p>
+            <p className="mt-2 text-xs text-white/40">Crie sua primeira seção na Central de Materiais.</p>
+          </div>
+        )}
+      </div>
+
       <div className="scc-ux-home-work mt-5 grid gap-3 lg:grid-cols-[minmax(0,1.65fr)_minmax(0,1fr)]">
         <section className="rounded-2xl border border-white/[.085] bg-[#1f1f1f]">
           <div className="flex flex-wrap items-center justify-between gap-3 border-b border-white/[.07] px-4 py-3 sm:px-5">
@@ -137,44 +176,6 @@ export default function Home() {
           </div>
           <p className="mt-auto pt-4 text-xs leading-5 text-white/50">Os dados exibidos respeitam as permissões do usuário conectado.</p>
         </section>
-      </div>
-      <div className="scc-ux-section-heading mt-6 flex flex-wrap items-center justify-between gap-3">
-        <div>
-          <h2 className="scc-ux-section-title">Programas e seções</h2>
-          <p className="scc-ux-subtitle mt-1">Cada seção reúne os materiais da sua produção.</p>
-        </div>
-        <Link to="/conteudos" className="flex items-center gap-2 text-xs font-bold text-[#e2fa4a] hover:text-white">Gerenciar seções <ArrowRight size={15} /></Link>
-      </div>
-
-      <div className="scc-ux-program-grid mt-3 grid gap-3 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4">
-        {carregando ? <p className="col-span-full py-10 text-sm text-white/45">Carregando seções...</p> : secoes.length ? secoes.map((secao, indice) => {
-          const cor = corDaSecao(cores, secao.id, indice)
-          const itens = materiais.filter(m => m.secao_id === secao.id)
-          const emUso = itens.filter(m => m.status_grade === 'em_utilizacao').length
-          return (
-            <Link key={secao.id} to={`/conteudos?busca=${encodeURIComponent(secao.nome)}`} className="group relative overflow-hidden rounded-xl border border-white/[0.085] bg-[#1f1f1f] p-4 transition hover:border-white/25 hover:bg-[#292929]">
-              <span className="absolute inset-x-0 top-0 h-[3px]" style={{ backgroundColor: cor }} />
-              <div className="flex items-start justify-between gap-3">
-                <span className="flex h-8 w-8 items-center justify-center rounded-lg bg-black/20" style={{ color: cor }}>
-                  <FolderOpen size={18} strokeWidth={1.8}/>
-                </span>
-                <ArrowUpRight size={18} className="text-white/30 transition group-hover:text-white" />
-              </div>
-              <h3 className="mt-3 truncate text-[15px] font-semibold">{secao.nome}</h3>
-              <p className="mt-2 text-xs text-white/40">{itens.length} {itens.length === 1 ? 'material cadastrado' : 'materiais cadastrados'}</p>
-              <div className="mt-3 flex items-center justify-between border-t border-white/[0.07] pt-2 text-xs text-white/55">
-                <span>{emUso} em utilização</span>
-                <span className="font-semibold" style={{ color: cor }}>Abrir seção <ArrowRight size={12} className="ml-1 inline" /></span>
-              </div>
-            </Link>
-          )
-        }) : (
-          <div className="col-span-full rounded-2xl border border-dashed border-white/15 bg-[#1f1f1f] px-6 py-12 text-center">
-            <FolderOpen size={32} className="mx-auto text-white/25"/>
-            <p className="mt-4 text-sm font-semibold">Nenhuma seção cadastrada</p>
-            <p className="mt-2 text-xs text-white/40">Crie sua primeira seção na Central de Materiais.</p>
-          </div>
-        )}
       </div>
 
       <footer className="mt-11 flex items-center justify-between border-t border-white/[0.06] pt-6 text-[11px] text-white/25">
