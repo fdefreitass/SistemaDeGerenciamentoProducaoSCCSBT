@@ -55,9 +55,9 @@ export function FilaUploadsProvider({children}:{children:ReactNode}){
  async function atualizar(id=usuario){
   if(!id)return
   const dados=await listar(id)
-  if(usuarioRef.current===id){const ativo=ativoRef.current;setItens(dados.map(i=>ativo?.id===i.id&&i.estado==='enviando'?{...i,progresso:ativo.progresso}:i));setErro('')}
+  if(usuarioRef.current===id){const ativo=ativoRef.current;setItens(dados.map(i=>ativo?.id===i.id&&i.estado==='enviando'?{...i,progresso:ativo.progresso}:i));setErro(lockDisponivel?'':'Use um navegador atualizado com suporte a filas locais.')}
  }
- function avisar(){canalRef.current?.postMessage('atualizar')}
+ function avisar(concluido=false){canalRef.current?.postMessage(concluido?'concluido':'atualizar')}
  useEffect(()=>{
   setItens([]);setPronta(false);setErro('');setPausada(false)
   if(!usuario)return
@@ -69,7 +69,7 @@ export function FilaUploadsProvider({children}:{children:ReactNode}){
   canalRef.current=canal
   const recarregar=()=>{void atualizar(id).catch(e=>{if(ativo)setErro(mensagem(e))})}
   const mudouPausa=()=>{pausaRef.current=lerPausa(id);if(ativo)setPausada(pausaRef.current)}
-  if(canal)canal.onmessage=()=>{mudouPausa();recarregar();if(ativo)setRevisao(v=>v+1)}
+  if(canal)canal.onmessage=e=>{mudouPausa();recarregar();if(ativo&&e.data==='concluido')setRevisao(v=>v+1)}
   const storage=(e:StorageEvent)=>{if(e.key===chavePausa(id))mudouPausa()}
   window.addEventListener('storage',storage)
   async function processar(){
@@ -109,7 +109,7 @@ export function FilaUploadsProvider({children}:{children:ReactNode}){
       item={...item,estado:'concluido',arquivo:null,progresso:100,erro:undefined}
       await gravar(item)
       if(ativo)setRevisao(v=>v+1)
-      avisar()
+      avisar(true)
      }catch(e){
       // Se a sessão ou a aba foi interrompida, a reserva permanece e será recuperada.
       if(!signal.aborted)await gravar({...item,estado:'erro',erro:mensagem(e),progresso:item.resultado?100:(ativoRef.current?.progresso??item.progresso)})
