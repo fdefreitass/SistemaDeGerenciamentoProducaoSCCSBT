@@ -189,7 +189,7 @@ function CentralAprovacao({ meuId, revisarEntrada, revisarExclusao, enviar, aoRe
       const revisaoAtual = supabase.from('solicitacoes_grade')
         .update({ estado: decisao.estado, parecer: parecer.trim() || null, ...(decisao.estado==='aprovada'&&decisao.pedido.tipo==='entrada'&&podeCodigo?{codigo_aprovacao:codigoAprovacao.trim()||null}:{}), ...(decisao.estado==='aprovada'&&decisao.pedido.tipo==='entrada'&&podeStatus?{status_grade_aprovacao:gradeAprovacao,status_producao_aprovacao:producaoAprovacao}:{}) })
         .eq('id', decisao.pedido.id).eq('estado', 'pendente')
-      const { error } = await (decisao.pedido.tipo==='entrada'?revisaoAtual.eq('dados->>link_externo',decisao.pedido.dados.link_externo??''):revisaoAtual).select('id').single()
+      const { error } = await (decisao.pedido.tipo==='entrada'?revisaoAtual.eq('dados->>link_externo',decisao.pedido.dados.link_externo??'').eq('dados->>titulo',decisao.pedido.dados.titulo):revisaoAtual).select('id').single()
       if (error) throw error
       setSucesso(decisao.estado === 'aprovada' ? 'Solicitação aprovada.' : 'Solicitação devolvida.')
       setDecisao(null)
