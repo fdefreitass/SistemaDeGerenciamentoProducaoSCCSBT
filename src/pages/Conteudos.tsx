@@ -67,7 +67,7 @@ type Formulario = {
 }
 type Dialogo = { modo: ModoFormulario; original?: Material }
 type Exclusao = { material: Material; etapa: 1 | 2 }
-type ExclusaoSecao = { secao: Secao; etapa: 1 | 2 }
+type ExclusaoSecao = { secao: Secao; etapa: 1 | 2; modo: 'transferir' | 'excluir'; quantidade?: number }
 const hexValido = (valor: string) => /^#[0-9A-F]{6}$/i.test(valor)
 
 const campo = 'w-full min-w-0 rounded-xl border border-white/15 bg-[#050505] px-4 py-3 text-sm text-white outline-none transition focus:border-[#ddfa00]/60 disabled:opacity-40'
@@ -890,7 +890,7 @@ export default function Conteudos() {
 
   function solicitarExclusaoSecao(secao: Secao) {
     if (!administrador || salvando) return
-    setExclusaoSecao({ secao, etapa: 1 })
+    setExclusaoSecao({ secao, etapa: 1, modo:'transferir' })
     setDestinoSecao('')
     setConfirmacaoSecao('')
     setErro('')
@@ -901,8 +901,9 @@ export default function Conteudos() {
     if (!administrador || salvando || !exclusaoSecao || exclusaoSecao.etapa !== 2 ||
         confirmacaoSecao !== exclusaoSecao.secao.nome) return
     const origem = exclusaoSecao.secao
-    const quantidade = materiais.filter(m => m.secao_id === origem.id).length
-    if (quantidade > 0 && (!destinoSecao || destinoSecao === origem.id ||
+    const quantidade = exclusaoSecao.quantidade ?? materiais.filter(m => m.secao_id === origem.id).length
+    const integral=exclusaoSecao.modo==='excluir'
+    if (!integral && quantidade > 0 && (!destinoSecao || destinoSecao === origem.id ||
       !secoes.some(s => s.id === destinoSecao))) {
       setErro('Selecione outra seção para receber todos os materiais antes da exclusão.')
       return
@@ -910,11 +911,22 @@ export default function Conteudos() {
     setSalvando(true)
     setErro('')
     try {
-      const transferidos = modoDemo ? quantidade : await removerSecaoSegura(
-        origem.id, quantidade > 0 ? destinoSecao : undefined,
-      )
-      setMateriais(atual => atual.map(m => m.secao_id === origem.id
-        ? { ...m, secao_id: destinoSecao } : m))
+      let transferidos=0,excluidos=0
+      if(integral){
+        if(modoDemo)excluidos=quantidade
+        else{
+          if(!supabase)throw new Error('Banco indisponível.')
+          const {data,error}=await supabase.rpc('excluir_secao_integral',{p_secao_id:origem.id,p_nome:confirmacaoSecao,p_quantidade:quantidade})
+          if(error)throw error
+          if(data!==quantidade)throw new Error('Não foi possível confirmar a exclusão.')
+          excluidos=data
+        }
+        setMateriais(atual=>atual.filter(m=>m.secao_id!==origem.id))
+      }else{
+        transferidos=modoDemo?quantidade:await removerSecaoSegura(origem.id,quantidade>0?destinoSecao:undefined)
+        setMateriais(atual => atual.map(m => m.secao_id === origem.id ? { ...m, secao_id: destinoSecao } : m))
+      }
+      setRevisaoGrade(n=>n+1)
       setSecoes(atual => atual.filter(s => s.id !== origem.id))
       setAbertas(atual => ({ ...atual, [destinoSecao]: true }))
       setSecaoEditando(null)
@@ -925,7 +937,7 @@ export default function Conteudos() {
       setFiltroProducao('todos')
       setFiltroGrade('todas')
       setFiltroSecao('todas')
-      setSucesso(transferidos > 0
+      setSucesso(integral?`Seção e ${excluidos} ${excluidos===1?'material excluídos':'materiais excluídos'}. Arquivos no Drive e histórico preservados.`:transferidos > 0
         ? `Seção removida. ${transferidos} ${transferidos === 1 ? 'material transferido' : 'materiais transferidos'} com histórico preservado.`
         : 'Seção vazia excluída com sucesso.')
     } catch (e) {
@@ -934,7 +946,7 @@ export default function Conteudos() {
         ? 'Há códigos de materiais repetidos na seção de destino. Ajuste os códigos antes de transferir.'
         : codigo === '23503'
           ? 'A seção ainda contém materiais. Selecione uma seção de destino.'
-          : 'Não foi possível excluir a seção. Nenhuma transferência ou exclusão parcial foi realizada.')
+          : ['55000','40001','22023','42501','P0002'].includes(codigo)&&e&&typeof e==='object'&&'message' in e?String(e.message):'Não foi possível excluir a seção. Nenhuma transferência ou exclusão parcial foi realizada.')
     } finally {
       setSalvando(false)
     }
@@ -1393,8 +1405,11 @@ export default function Conteudos() {
         const opcoesDestino = secoes.filter(s => s.id !== origem.id)
         const colisao = destinoSecao && itensOrigem.some(m => materiais.some(outro =>
           outro.secao_id === destinoSecao && m.codigo !== null && outro.codigo === m.codigo))
-        const destinoValido = itensOrigem.length === 0 ||
-          (opcoesDestino.some(s => s.id === destinoSecao) && !colisao)
+        const integral=exclusaoSecao.modo==='excluir'
+        const quantidadeConfirmada=exclusaoSecao.quantidade??itensOrigem.length
+        const quantidadeMudou=exclusaoSecao.etapa===2&&quantidadeConfirmada!==itensOrigem.length
+        const destinoValido = !quantidadeMudou && (integral || itensOrigem.length === 0 ||
+          (opcoesDestino.some(s => s.id === destinoSecao) && !colisao))
 
         return <div className="scc-modal-backdrop fixed inset-0 z-50 flex items-center justify-center overflow-y-auto bg-black/85 p-4 backdrop-blur-md">
           <section role="alertdialog" aria-modal="true" aria-labelledby="titulo-excluir-secao"
@@ -1416,19 +1431,24 @@ export default function Conteudos() {
             <div className="mt-5 rounded-xl border border-white/10 bg-[#141414] p-4">
               <p className="break-words text-sm font-bold text-white">{origem.nome}</p>
               <p className="mt-1 text-xs text-white/50">
-                {itensOrigem.length} {itensOrigem.length === 1 ? 'material cadastrado' : 'materiais cadastrados'}
+                {quantidadeConfirmada} {quantidadeConfirmada === 1 ? 'material cadastrado' : 'materiais cadastrados'}
               </p>
             </div>
 
             <p id="descricao-excluir-secao" className="mt-5 text-sm leading-6 text-white/65">
               {exclusaoSecao.etapa === 1
                 ? itensOrigem.length > 0
-                  ? 'Os materiais não serão apagados. Escolha a seção que receberá todos eles antes de remover esta seção.'
+                  ? 'Escolha o que deve acontecer com os materiais desta seção.'
                   : 'A seção está vazia. Somente a seção será removida; nenhum material ou histórico será excluído.'
-                : 'Para confirmar a exclusão, digite o nome exato da seção abaixo.'}
+                : integral ? 'A seção e todos os materiais listados serão excluídos da grade permanentemente. Digite o nome exato para confirmar.' : 'Para confirmar a exclusão, digite o nome exato da seção abaixo.'}
             </p>
 
-            {itensOrigem.length > 0 && <div className="mt-5">
+            {itensOrigem.length > 0 && <div className="mt-5 space-y-2">
+              <label className="flex cursor-pointer items-start gap-3 rounded-xl border border-white/15 bg-[#141414] p-3 text-sm"><input type="radio" name="modo-exclusao-secao" checked={!integral} disabled={salvando||exclusaoSecao.etapa===2} onChange={()=>setExclusaoSecao(v=>v&&({...v,modo:'transferir'}))} className="mt-1 accent-[#e2fa00]"/><span><strong className="block">Transferir materiais</strong><span className="mt-1 block text-xs text-white/55">Mover todos para outra seção e excluir apenas a seção atual.</span></span></label>
+              <label className="flex cursor-pointer items-start gap-3 rounded-xl border border-red-400/30 bg-red-400/5 p-3 text-sm"><input type="radio" name="modo-exclusao-secao" checked={integral} disabled={salvando||exclusaoSecao.etapa===2||!podeExcluirIndividual} onChange={()=>{setDestinoSecao('');setExclusaoSecao(v=>v&&({...v,modo:'excluir'}))}} className="mt-1 accent-red-400"/><span><strong className="block text-red-200">Excluir seção e todos os materiais</strong><span className="mt-1 block text-xs text-white/55">Remoção definitiva da grade. Arquivos no Drive e histórico de produção serão preservados.</span></span></label>
+            </div>}
+            {quantidadeMudou&&<p role="alert" className="mt-3 text-sm text-amber-300">A quantidade de materiais mudou. Cancele e abra a confirmação novamente.</p>}
+            {itensOrigem.length > 0 && !integral && <div className="mt-5">
               <label htmlFor="destino-exclusao-secao" className={rotulo}>Transferir materiais para</label>
               <select id="destino-exclusao-secao" value={destinoSecao}
                 disabled={salvando || exclusaoSecao.etapa === 2}
@@ -1463,14 +1483,14 @@ export default function Conteudos() {
               </button>
               {exclusaoSecao.etapa === 1
                 ? <button type="button" disabled={!destinoValido || salvando}
-                    onClick={() => { setExclusaoSecao({ ...exclusaoSecao, etapa: 2 }); setErro('') }}
+                    onClick={() => { setExclusaoSecao({ ...exclusaoSecao, etapa: 2, quantidade:itensOrigem.length }); setErro('') }}
                     className="rounded-xl border border-red-400/50 px-5 py-3 text-sm font-bold text-red-200 transition hover:bg-red-400/10 disabled:cursor-not-allowed disabled:opacity-35">
                     Continuar para confirmação
                   </button>
                 : <button type="button" disabled={salvando || confirmacaoSecao !== origem.nome || !destinoValido}
                     onClick={() => void confirmarExclusaoSecao()}
                     className="inline-flex items-center gap-2 rounded-xl bg-red-500 px-5 py-3 text-sm font-extrabold text-white transition hover:bg-red-600 disabled:cursor-not-allowed disabled:opacity-35">
-                    <Trash2 size={16}/>{salvando ? 'Processando...' : 'Excluir seção com segurança'}
+                    <Trash2 size={16}/>{salvando ? 'Processando...' : integral?'Excluir seção e materiais':'Excluir seção com segurança'}
                   </button>}
             </div>
           </section>
