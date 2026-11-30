@@ -24,7 +24,7 @@ export default function EnvioMaterialModal({estado,progresso,titulo,aprovacao,ar
  const primario='flex min-h-11 flex-1 items-center justify-center gap-2 rounded-xl bg-[#e2fa00] px-4 py-3 text-sm font-extrabold text-black transition hover:bg-[#d3eb00]'
  const secundario='flex min-h-11 flex-1 items-center justify-center gap-2 rounded-xl border border-white/15 px-4 py-3 text-sm font-bold text-white/80 transition hover:bg-white/10'
  return createPortal(<div className="fixed inset-0 z-[180] flex items-center justify-center overflow-y-auto bg-black/80 p-4 backdrop-blur-md">
-  <section ref={painel} tabIndex={-1} role={erro?'alertdialog':'dialog'} aria-modal="true" aria-labelledby="envio-material-titulo" className="my-auto w-full max-w-[480px] rounded-[24px] border border-white/15 bg-[#1f1f1f] p-5 text-center text-white shadow-[0_24px_100px_rgba(0,0,0,.75)] outline-none sm:p-8" onKeyDown={e=>{
+  <section ref={painel} tabIndex={-1} role={erro?'alertdialog':'dialog'} aria-modal="true" aria-labelledby="envio-material-titulo" className="scc-feedback-entrada my-auto w-full max-w-[480px] rounded-[24px] border border-white/15 bg-[#1f1f1f] p-5 text-center text-white shadow-[0_24px_100px_rgba(0,0,0,.75)] outline-none sm:p-8" onKeyDown={e=>{
     if(e.key==='Escape'){e.preventDefault();e.stopPropagation();if(erro)aoVoltar();else if(sucesso)aoFinalizar()}
     if(e.key==='Tab'){
       const botoes=Array.from(e.currentTarget.querySelectorAll<HTMLButtonElement>('button:not([disabled])'))
@@ -35,7 +35,7 @@ export default function EnvioMaterialModal({estado,progresso,titulo,aprovacao,ar
     }
   }}>
    <p className="mb-5 text-[10px] font-extrabold uppercase tracking-[.19em] text-[#e2fa00]">SCC PRODUÇÃO / CENTRAL DE MATERIAIS</p>
-   <div className={'relative mx-auto mb-5 flex h-[84px] w-[84px] items-center justify-center rounded-[24px] border '+(sucesso?'border-emerald-400/30 bg-emerald-400/10 text-emerald-300':erro?'border-red-400/30 bg-red-400/10 text-red-300':'border-[#e2fa00]/25 bg-[#e2fa00]/10 text-[#e2fa00]')}>
+   <div key={estado} className={'scc-feedback-icone relative mx-auto mb-5 flex h-[84px] w-[84px] items-center justify-center rounded-[24px] border '+(sucesso?'border-emerald-400/30 bg-emerald-400/10 text-emerald-300':erro?'border-red-400/30 bg-red-400/10 text-red-300':'border-[#e2fa00]/25 bg-[#e2fa00]/10 text-[#e2fa00]')}>
     {processando?<><div className="absolute inset-2 rounded-[20px] border-2 border-[#e2fa00]/10 border-t-[#e2fa00] motion-safe:animate-spin"/>{estado==='upload'?<CloudUpload size={32}/>:<FileCheck2 size={30}/>}</>:sucesso?<ThumbsUp size={38} strokeWidth={1.8}/>:<AlertCircle size={36}/>}
    </div>
    <h2 id="envio-material-titulo" className="text-2xl font-extrabold tracking-tight">{sucesso?'Material enviado com sucesso!':erro?'Não foi possível concluir':estado==='upload'?'Enviando material':'Finalizando cadastro'}</h2>
