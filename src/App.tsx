@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react'
 import { Link, Navigate, NavLink, Route, Routes, useLocation } from 'react-router'
-import { ChevronDown, Clapperboard, LayoutDashboard, LibraryBig, LogOut, RefreshCcw, ArchiveX, Users, UserRound, ClipboardList, BarChart3, CalendarDays } from 'lucide-react'
+import { ChevronDown, Clapperboard, LayoutDashboard, LibraryBig, LogOut, RefreshCcw, ArchiveX, Users, UserRound, ClipboardList, BarChart3, CalendarDays, Network } from 'lucide-react'
 import { useAuth } from './context/AuthContext'
 import { modoDemo, supabase } from './lib/supabase'
 import logoBranca from './assets/SCC SBT BRANCA.png'
@@ -14,6 +14,7 @@ import Home from './pages/Home'
 import Login from './pages/Login'
 import Modulo from './pages/Modulo'
 import Administracao from './pages/Administracao'
+import Organizacao from './pages/Organizacao'
 import DefinirSenha from './pages/DefinirSenha'
 import PrimeiroAcesso from './pages/PrimeiroAcesso'
 import { can } from './lib/permissoes'
@@ -39,6 +40,7 @@ const titulos: Record<string, string> = {
   '/atualizacao': 'ATUALIZAÇÕES',
   '/remocao': 'REMOÇÕES',
   '/administracao': 'ADMINISTRAÇÃO',
+  '/organizacao': 'ESTRUTURA ORGANIZACIONAL',
   '/perfil': 'MEU PERFIL',
   '/tarefas': 'GESTÃO DE TAREFAS',
   '/padronizacao': 'RELATÓRIOS DE PRODUÇÃO',
@@ -142,6 +144,7 @@ export default function App() {
     { rota: '/painel', texto: 'Visão geral', Icone: LayoutDashboard },
     ...(acessoTarefas ? [{ rota: '/tarefas', texto: 'Gestão de Tarefas', Icone: ClipboardList }] : []),
     { rota: '/agenda', texto: 'Minha agenda', Icone: CalendarDays },
+    ...(hBreak?.cargo==='adm_desenvolvedor' ? [{rota:'/organizacao',texto:'Estrutura organizacional',Icone:Network}] : []),
     ...(acessoRelatorios ? [{ rota: '/relatorios', texto: 'Relatórios de Produção', Icone: BarChart3 }] : []),
     ...(acessoBreak ? [{ rota: '/montar-grade', texto: 'Montar Grade', Icone: CalendarDays }] : []),
     ...(acessoGrade ? [
@@ -242,6 +245,7 @@ export default function App() {
         <Route path="/gravacao" element={acessoGrade ? <Modulo titulo="Gravação" descricao="Controle de novas gravações e demandas." cor="#FF6900" /> : <PaginaErro tipo="403" interno />} />
         <Route path="/atualizacao" element={acessoGrade ? <Modulo titulo="Atualização" descricao="Materiais que precisam ser atualizados." cor="#B900E5" /> : <PaginaErro tipo="403" interno />} />
         <Route path="/remocao" element={acessoGrade ? <Modulo titulo="Remoção" descricao="Controle de materiais que devem sair da grade." cor="#E90058" /> : <PaginaErro tipo="403" interno />} />
+        <Route path="/organizacao" element={carregandoBreak&&!modoDemo?<AberturaAcesso compacta fase="permissoes"/>:hBreak?.cargo==='adm_desenvolvedor'?<Organizacao/>:<PaginaErro tipo="403" interno/>} />
         <Route path="/administracao" element={administrador ? <Administracao /> : <PaginaErro tipo="403" interno />} />
         <Route path="/perfil" element={<MeuPerfil />} />
         <Route path="*" element={<PaginaErro tipo="404" interno />} />
