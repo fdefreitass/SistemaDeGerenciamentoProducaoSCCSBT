@@ -1,8 +1,9 @@
 import { useEffect, useState } from 'react'
 import { modoDemo, supabase } from './supabase'
 
+export type TotaisAprovacao={pendente:number;aprovada:number;devolvida:number;todos:number}
 export function useAprovacoesPendentes(usuario:string|undefined, habilitado:boolean, revisao=0){
- const [resultado,setResultado]=useState<{usuario:string;total:number|null;erro:boolean}|null>(null)
+ const [resultado,setResultado]=useState<{usuario:string;totais:TotaisAprovacao|null;erro:boolean}|null>(null)
  useEffect(()=>{
   if(modoDemo||!supabase||!usuario||!habilitado)return
   const db=supabase,id=usuario
@@ -11,10 +12,10 @@ export function useAprovacoesPendentes(usuario:string|undefined, habilitado:bool
    if(ocupado)return
    ocupado=true
    try{
-    const {count,error}=await db.from('solicitacoes_grade').select('id',{count:'exact',head:true}).eq('estado','pendente')
-    if(error||count===null)throw error??new Error('Contagem indisponível.')
-    if(ativo)setResultado({usuario:id,total:count,erro:false})
-   }catch{if(ativo)setResultado({usuario:id,total:null,erro:true})}
+    const {data,error}=await db.rpc('totais_aprovacao_global')
+    if(error||!data||!['pendente','aprovada','devolvida','todos'].every(k=>Number.isSafeInteger(data[k])&&data[k]>=0))throw error??new Error('Contagem indisponível.')
+    if(ativo)setResultado({usuario:id,totais:data as TotaisAprovacao,erro:false})
+   }catch{if(ativo)setResultado({usuario:id,totais:null,erro:true})}
    finally{ocupado=false}
   }
   void atualizar()
@@ -24,5 +25,6 @@ export function useAprovacoesPendentes(usuario:string|undefined, habilitado:bool
   return()=>{ativo=false;window.clearInterval(timer);window.removeEventListener('focus',foco);window.removeEventListener('online',foco)}
  },[usuario,habilitado,revisao])
  const atual=habilitado&&resultado?.usuario===usuario?resultado:null
- return {total:modoDemo?0:atual?.total??null,erro:!!atual?.erro}
+ const totais=modoDemo?{pendente:0,aprovada:0,devolvida:0,todos:0}:atual?.totais??null
+ return {total:totais?.pendente??null,totais,erro:!!atual?.erro}
 }
