@@ -1288,7 +1288,7 @@ export default function Conteudos() {
               <input id="material-titulo" className={campo} required minLength={2} maxLength={180} value={formulario.titulo} onChange={e => mudar('titulo', e.target.value)} /></>}
             </div>
             <div><label htmlFor="material-duracao" className={rotulo}>Duração em segundos</label>
-              <input id="material-duracao" disabled={!!uploadConcluido} className={campo} type="text" inputMode="numeric" pattern="[0-9]*" maxLength={5} autoComplete="off" value={formulario.duracao_segundos} onChange={e => mudar('duracao_segundos', e.target.value.replace(/[^0-9]/g, ''))} />
+              <input id="material-duracao" disabled={!!uploadConcluido} className={campo} type="text" inputMode="numeric" pattern="[0-9]*" maxLength={5} autoComplete="off" value={formulario.duracao_segundos} onChange={e => {if (/^[0-9]{0,5}$/.test(e.target.value)) mudar('duracao_segundos', e.target.value)}} />
             </div>
             <CampoData portal label="Início da vigência (opcional)" value={formulario.vigencia_inicio} max={formulario.vigencia_fim||undefined} disabled={Boolean(dialogo.original && dialogo.modo==='editar' && vencidoGrade(dialogo.original,hoje) && !administrador)} onChange={v=>mudar('vigencia_inicio',v)}/>
             <CampoData portal label="Fim da vigência (opcional)" value={formulario.vigencia_fim} min={formulario.vigencia_inicio||undefined} alinhar="right" disabled={Boolean(dialogo.original && dialogo.modo==='editar' && vencidoGrade(dialogo.original,hoje) && !administrador)} onChange={v=>mudar('vigencia_fim',v)}/>
