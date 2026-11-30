@@ -1290,3 +1290,132 @@ body { overflow-x: hidden; }
 @media (max-width:767px){
  .scc-first-access-panel .scc-login-input{font-size:16px}
 }
+
+
+/* V6 — refinamento da interface autenticada. A identidade, o laço e o vidro
+   originais permanecem. Landing, programas, Silvinho e login ficam fora do escopo. */
+.scc-app-body {
+  --scc-ux-title:clamp(24px,1.8vw,34px);
+  --scc-ux-section:18px;
+  --scc-ux-body:14px;
+  --scc-ux-caption:12px;
+  --scc-ux-gap:16px;
+  --scc-ux-panel-radius:16px;
+  --scc-ux-muted:rgba(255,255,255,.65);
+}
+.scc-app-body .scc-ux-title {
+  font-family:var(--font-heading);
+  font-size:var(--scc-ux-title);
+  font-weight:650;
+  line-height:1.18;
+  letter-spacing:-.032em;
+}
+.scc-app-body .scc-ux-section-title {
+  font-family:var(--font-heading);
+  font-size:var(--scc-ux-section);
+  font-weight:650;
+  line-height:1.3;
+  letter-spacing:-.015em;
+}
+.scc-app-body .scc-ux-subtitle {
+  font-family:var(--font-sans);
+  font-size:var(--scc-ux-body);
+  line-height:1.55;
+  font-weight:400;
+  color:var(--scc-ux-muted);
+}
+.scc-app-body .scc-ux-eyebrow {
+  font-family:var(--font-sans);
+  font-size:11px;
+  line-height:1.4;
+  font-weight:600;
+  letter-spacing:.065em;
+}
+.scc-app-body .scc-ux-kpi-number {
+  font-family:var(--font-heading);
+  font-size:clamp(28px,2.2vw,42px);
+  font-weight:650;
+  letter-spacing:-.035em;
+}
+.scc-app-body .scc-fluid-content {
+  padding-top:24px;
+  padding-inline:clamp(20px,2.3vw,64px);
+}
+.scc-app-body .scc-app-header-inner {
+  padding-inline:clamp(20px,2.3vw,64px);
+  min-height:68px;
+}
+.scc-app-body .scc-app-header-inner > div:nth-child(2) {
+  height:40px;
+  font-size:12px;
+  font-weight:600;
+  letter-spacing:.055em;
+}
+.scc-app-body .scc-app-header-inner button {min-height:40px}
+.scc-app-body::before {inset-block-start:68px}
+.scc-app-body .scc-glass-panel {
+  /* Mesmo vidro e transparência, com sombra menos pesada. */
+  box-shadow:inset 0 1px 0 rgba(255,255,255,.035),0 8px 24px rgba(0,0,0,.13);
+}
+.scc-app-body .scc-ux-welcome {min-height:84px}
+.scc-app-body .scc-ux-home-kpi {min-width:0}
+.scc-app-body .scc-ux-home-work > section {min-width:0}
+.scc-app-body .scc-ux-program-grid > a {min-width:0}
+.scc-app-body .scc-materials-overview,.scc-app-body .scc-materials-workspace {
+  border-radius:var(--scc-ux-panel-radius);
+}
+.scc-app-body .scc-materials-overview .scc-materials-stat {
+  min-height:94px;
+  padding:14px 16px;
+  border-radius:12px;
+}
+.scc-app-body .scc-materials-stat strong {
+  font-size:clamp(28px,2.25vw,44px);
+  font-weight:650;
+}
+.scc-app-body .scc-materials-stat p {font-size:12px;font-weight:500}
+.scc-app-body .scc-materials-input {font-size:13px}
+.scc-app-body .scc-materials-overview .scc-materials-input {height:40px}
+.scc-app-body .scc-bitrix-card {box-shadow:0 1px 4px #0003}
+.scc-app-body .scc-bitrix-card:hover {transform:none;box-shadow:0 2px 8px #0004}
+.scc-app-body .scc-task-card:hover {transform:none;box-shadow:0 2px 10px #0004}
+.scc-app-body .scc-header-action:hover {transform:none;box-shadow:none}
+.scc-app-body .scc-calendar-event:hover {transform:none}
+.scc-app-body :is(button,a,input,select,textarea):focus-visible {
+  outline:2px solid #e2fa00;outline-offset:2px;
+}
+@media(min-width:768px){
+ .scc-app-body .scc-materials-overview,.scc-app-body .scc-materials-workspace {padding:20px}
+ .scc-app-body .scc-materials-workspace {margin-top:20px}
+ .scc-app-body .scc-section-header {padding:10px 14px}
+ .scc-app-body .scc-material-table {min-width:1120px}
+ .scc-app-body .scc-material-table :is(td,th) {padding:9px 8px;font-size:12px}
+ .scc-app-body .scc-material-table th {font-weight:600;letter-spacing:.015em;font-size:11px}
+ .scc-app-body .scc-material-table td select {min-height:34px;font-size:12px;padding:5px 6px}
+ .scc-app-body .scc-material-table td:last-child button {padding:5px;min-width:27px;min-height:28px}
+ .scc-app-body .scc-material-table td:last-child > div {gap:3px}
+}
+@media(min-width:1920px){
+ .scc-app-body {--scc-ux-section:20px;--scc-ux-body:15px}
+ .scc-app-body .scc-material-table :is(td,th) {font-size:13px;padding:11px 12px}
+ .scc-app-body .scc-material-table td select {font-size:13px}
+}
+@media(max-width:767px){
+ .scc-app-body {--scc-ux-title:25px;--scc-ux-section:17px;--scc-ux-body:14px}
+ .scc-app-body .scc-fluid-content {padding-top:16px;padding-inline:clamp(10px,3vw,18px)}
+ .scc-app-body .scc-app-header-inner {min-height:66px;padding-inline:clamp(10px,3vw,18px)}
+ .scc-app-body::before {inset-block-start:66px}
+ .scc-app-body .scc-ux-welcome {min-height:0}
+ .scc-app-body .scc-ux-home-kpi {padding:12px}
+ .scc-app-body .scc-ux-home-kpi .scc-ux-kpi-number {font-size:30px}
+ .scc-app-body .scc-materials-overview .scc-materials-stat {min-height:86px;padding:10px 12px}
+ .scc-app-body .scc-materials-overview .scc-materials-input {height:44px;font-size:16px}
+ .scc-app-body .scc-material-table td:nth-child(4),.scc-app-body .scc-material-table td:nth-child(5) {grid-column:auto}
+ .scc-app-body .scc-material-table td:nth-child(4) select,.scc-app-body .scc-material-table td:nth-child(5) select {font-size:14px}
+ .scc-app-body .scc-ux-home-work > section {padding-inline:0}
+ .scc-app-body .scc-ux-home-work > section:last-child {padding:14px}
+}
+@media(max-width:359px){
+ .scc-app-body .scc-material-table td:nth-child(4),.scc-app-body .scc-material-table td:nth-child(5) {grid-column:1/-1}
+ .scc-app-body .scc-ux-title {font-size:23px}
+}
