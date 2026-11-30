@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useRef, useState, type FormEvent } from 'react'
+import { useCallback, useEffect, useRef, useState } from 'react'
 import { Bell, X, Check, Search, RefreshCw, Megaphone, Users, UserRound, Clock, FileCheck2, ArrowUpRight } from 'lucide-react'
 import { createPortal } from 'react-dom'
 import { useNavigate } from 'react-router'
@@ -42,11 +42,6 @@ export default function CentralNotificacoes({usuarioId,podePublicar}:{usuarioId:
  const [carregando,setCarregando]=useState(false)
  const [ocupado,setOcupado]=useState(false)
  const [erro,setErro]=useState('')
- const [compor,setCompor]=useState(false)
- const [titulo,setTitulo]=useState('')
- const [mensagem,setMensagem]=useState('')
- const [alvo,setAlvo]=useState('todos')
- const [publicado,setPublicado]=useState(false)
  const [avisoSelecionado,setAvisoSelecionado]=useState<Notificacao|null>(null)
  const requisicao=useRef(0)
  const botaoRef=useRef<HTMLButtonElement>(null)
@@ -123,7 +118,7 @@ export default function CentralNotificacoes({usuarioId,podePublicar}:{usuarioId:
   window.addEventListener('keydown',tecla)
   return()=>window.removeEventListener('keydown',tecla)
  },[aberta])
- function fechar(){setAberta(false);setCompor(false);setAvisoSelecionado(null);botaoRef.current?.focus()}
+ function fechar(){setAberta(false);setAvisoSelecionado(null);botaoRef.current?.focus()}
  async function marcar(n?:Notificacao){
   if(!supabase||ocupado)return
   setOcupado(true);setErro('')
@@ -145,16 +140,7 @@ export default function CentralNotificacoes({usuarioId,podePublicar}:{usuarioId:
   else if(n.destino==='montar_grade')navegar('/montar-grade')
   else navegar('/grade?material='+ref)
  }
- async function publicar(e:FormEvent<HTMLFormElement>){
-  e.preventDefault();if(!supabase||!podePublicar||ocupado)return
-  setOcupado(true);setErro('')
-  try{
-   const {error}=await supabase.from('avisos_central').insert({titulo:titulo.trim(),mensagem:mensagem.trim(),alvo})
-   if(error)throw error
-   setCompor(false);setTitulo('');setMensagem('');setAlvo('todos');setPublicado(true);await carregar()
-  }catch{setErro('Não foi possível publicar o aviso. Confira sua autorização.')}finally{setOcupado(false)}
- }
- function abrirCentral(){setPopUp(null);setAberta(true);setPublicado(false);void carregar()}
+ function abrirCentral(){setPopUp(null);setAberta(true);void carregar()}
  return <>
   <button ref={botaoRef} type="button" aria-label={'Notificações: '+total+' não lidas'} aria-expanded={aberta} onClick={()=>{if(aberta)fechar();else abrirCentral()}} title="Central de notificações" className="relative inline-flex h-11 w-11 shrink-0 items-center justify-center rounded-full border border-white/20 bg-[#1f1f1f] text-white hover:border-[#e2fa00]/50 hover:bg-white/10">
    <Bell size={20}/>{total>0&&<span className="absolute -right-1 -top-1 min-w-5 rounded-full border-2 border-[#050505] bg-red-500 px-1 text-center text-[10px] font-extrabold text-white">{total>99?'99+':total}</span>}
@@ -179,14 +165,12 @@ export default function CentralNotificacoes({usuarioId,podePublicar}:{usuarioId:
    <section ref={painelRef} tabIndex={-1} role="dialog" aria-modal="true" aria-label="Central de notificações" className="scc-mobile-notifications flex h-full w-full max-w-[470px] flex-col border-l border-white/10 bg-[#151515] text-white shadow-2xl outline-none">
     <header className="shrink-0 border-b border-white/10 p-5">
      <div className="flex items-center justify-between gap-3"><div><p className="text-[10px] font-bold tracking-widest text-[#e2fa00]">SCC PRODUÇÃO</p><h2 className="mt-1 flex items-center gap-2 text-xl font-extrabold"><Bell size={20}/> Notificações</h2><p className="mt-1 text-xs text-white/50">{total} não lidas · Central interna</p></div><button type="button" aria-label="Fechar" onClick={fechar} className={classeBotao}><X size={19}/></button></div>
-     <div className="mt-4 flex flex-wrap gap-2"><button type="button" disabled={ocupado||total===0} onClick={()=>void marcar()} className={classeBotao}><Check size={14} className="mr-1 inline"/> Marcar todas como lidas</button><button type="button" aria-label="Atualizar" onClick={()=>void carregar()} className={classeBotao}><RefreshCw size={14}/></button>{podePublicar&&<button type="button" onClick={()=>{setCompor(v=>!v);setPublicado(false);setAvisoSelecionado(null)}} className="rounded-lg bg-[#e2fa00] px-3 py-2 text-xs font-bold text-black"><Megaphone size={14} className="mr-1 inline"/> Novo aviso</button>}</div>
+     <div className="mt-4 flex flex-wrap gap-2"><button type="button" disabled={ocupado||total===0} onClick={()=>void marcar()} className={classeBotao}><Check size={14} className="mr-1 inline"/> Marcar todas como lidas</button><button type="button" aria-label="Atualizar" onClick={()=>void carregar()} className={classeBotao}><RefreshCw size={14}/></button>{podePublicar&&<button type="button" onClick={()=>{fechar();navegar('/comunicacao?aba=comunicados')}} className="rounded-lg bg-[#e2fa00] px-3 py-2 text-xs font-bold text-black"><Megaphone size={14} className="mr-1 inline"/> Novo aviso</button>}</div>
      <div className="mt-4 flex gap-1 rounded-xl bg-[#050505] p-1">{[false,true].map(v=><button key={String(v)} type="button" onClick={()=>{setSoNaoLidas(v);setLimite(pagina);setAvisoSelecionado(null)}} className={'flex-1 rounded-lg px-3 py-2 text-xs font-bold '+(soNaoLidas===v?'bg-white text-black':'text-white/50')}>{v?'Não lidas':'Todas'}</button>)}</div>
      <div className="mt-3 flex gap-2"><div className="relative min-w-0 flex-1"><Search size={15} className="absolute left-3 top-3.5 text-white/40"/><input aria-label="Buscar notificações" placeholder="Buscar..." value={busca} onChange={e=>{setBusca(e.target.value);setLimite(pagina)}} className={campo+' pl-9'}/></div><select aria-label="Categoria" value={categoria} onChange={e=>{setCategoria(e.target.value as Categoria|'todas');setLimite(pagina)}} className="max-w-[145px] rounded-xl border border-white/15 bg-[#101010] px-2 text-xs"><option value="todas">Categorias</option>{Object.entries(categorias).map(([k,v])=><option key={k} value={k}>{v.nome}</option>)}</select></div>
     </header>
     <div className="min-h-0 flex-1 overflow-y-auto p-4">
      {erro&&<p role="alert" className="mb-3 rounded-xl bg-red-400/10 p-3 text-xs text-red-200">{erro}</p>}
-     {publicado&&<p role="status" className="mb-3 rounded-xl bg-emerald-400/10 p-3 text-xs text-emerald-300">Aviso publicado com sucesso.</p>}
-     {compor&&podePublicar&&<form onSubmit={e=>void publicar(e)} className="mb-4 space-y-3 rounded-xl border border-white/10 bg-[#222] p-4"><h3 className="font-bold">Publicar aviso interno</h3><label className="block text-xs text-white/65">Destinatários<select value={alvo} onChange={e=>setAlvo(e.target.value)} className={campo+' mt-1'}><option value="todos">Todos os colaboradores</option><option value="producao">Produção</option><option value="opec">OPEC</option><option value="master">Master</option></select></label><label className="block text-xs text-white/65">Título<input required minLength={3} maxLength={120} value={titulo} onChange={e=>setTitulo(e.target.value)} className={campo+' mt-1'}/></label><label className="block text-xs text-white/65">Mensagem<textarea required minLength={3} maxLength={2000} rows={5} value={mensagem} onChange={e=>setMensagem(e.target.value)} className={campo+' mt-1'}/></label><button disabled={ocupado} className="rounded-xl bg-[#e2fa00] px-4 py-3 text-xs font-bold text-black disabled:opacity-40">Publicar aviso</button></form>}
      {avisoSelecionado&&<article className="mb-4 rounded-xl border border-white/15 bg-[#242424] p-4"><div className="flex justify-between gap-2"><h3 className="font-bold">{avisoSelecionado.titulo}</h3><button type="button" onClick={()=>setAvisoSelecionado(null)} aria-label="Fechar aviso"><X size={16}/></button></div><p className="mt-3 whitespace-pre-wrap break-words text-sm leading-6 text-white/80">{avisoSelecionado.mensagem}</p></article>}
      {carregando&&!lista.length?<p className="py-10 text-center text-sm text-white/45">Carregando notificações...</p>:!lista.length?<div className="py-12 text-center text-sm text-white/45"><Bell className="mx-auto mb-3" size={28}/> Nenhuma notificação encontrada.</div>:<div className="space-y-2">
       {lista.map(n=>{const c=categorias[n.categoria];const Icone=c.Icone;return <article key={n.id} className={'flex items-start gap-2 rounded-xl border p-3 '+(n.lida_em?'border-white/5 bg-[#1c1c1c]':'border-white/15 bg-[#272727]')}>
