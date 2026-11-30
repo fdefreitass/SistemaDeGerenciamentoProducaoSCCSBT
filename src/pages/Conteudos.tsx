@@ -11,6 +11,7 @@ import PersonalizarGrade from '../components/PersonalizarGrade'
 import OrdenarMateriais from '../components/OrdenarMateriais'
 import StatusSecaoEmMassa from '../components/StatusSecaoEmMassa'
 import { useAcessosIndividuais } from '../lib/acessosIndividuais'
+import { useAprovacoesPendentes } from '../lib/useAprovacoesPendentes'
 import CentralUploads from '../components/CentralUploads'
 import { useFilaUploads } from '../context/FilaUploads'
 import { confirmarScc, useFeedbackScc, processarScc, erroScc } from '../components/FeedbackScc'
@@ -223,7 +224,7 @@ function CentralAprovacao({ meuId, revisarEntrada, revisarExclusao, enviar, aoRe
           <div className="flex flex-wrap items-start justify-between gap-3">
             <div className="min-w-0"><p className="text-xs font-semibold text-white/45">{p.dados.secao_nome ?? 'Seção'} · {p.dados.codigo ?? 'Sem código'} · {p.dados.duracao_segundos ?? '—'}s</p>
             <h3 className="mt-2 break-words text-base font-bold">{p.dados.titulo}</h3>
-            <p className="mt-1 text-xs text-white/50">{p.solicitante_nome} · {new Date(p.criado_em).toLocaleString('pt-BR')}</p></div>
+            <div className="mt-3 flex min-w-0 items-center gap-2.5"><Avatar id={p.solicitante_id} nome={p.solicitante_nome} tamanho={32}/><div className="min-w-0"><p className="break-words text-xs font-semibold text-white/80">{p.solicitante_nome}</p><p className="mt-0.5 text-[11px] text-white/50">{new Date(p.criado_em).toLocaleString('pt-BR')}</p></div></div></div>
             <span className={'rounded-lg px-3 py-1.5 text-xs font-semibold '+(p.estado==='pendente'?'bg-amber-400/10 text-amber-300':p.estado==='aprovada'?'bg-emerald-400/10 text-emerald-300':'bg-red-400/10 text-red-300')}>{p.estado==='pendente'?'Aguardando revisão':p.estado==='aprovada'?'Aprovada':'Precisa de ajustes'}</span>
           </div>
           {(p.dados.vigencia_inicio || p.dados.vigencia_fim) && <p className="mt-2 text-xs text-white/60">Vigência: {dataGrade(p.dados.vigencia_inicio)} até {dataGrade(p.dados.vigencia_fim)}</p>}
@@ -430,6 +431,7 @@ export default function Conteudos() {
   const [motivoExclusao, setMotivoExclusao] = useState('')
   const [confirmouRevisao, setConfirmouRevisao] = useState(false)
   const [revisaoGrade, setRevisaoGrade] = useState(0)
+  const aprovacoesPendentes=useAprovacoesPendentes(perfil?.id,acessoGerenciamento,revisaoGrade)
   useEffect(()=>{if(filaUploads.revisao>0)setRevisaoGrade(n=>n+1)},[filaUploads.revisao])
   const [secoes, setSecoes] = useState<Secao[]>(modoDemo ? demoSecoes : [])
   const [materiais, setMateriais] = useState<Material[]>(modoDemo ? demoMateriais : [])
@@ -952,10 +954,13 @@ export default function Conteudos() {
   )
   const vencidos = materiais.filter(m => vencidoGrade(m, hoje))
   const nomeSecaoExclusao = exclusao ? secoes.find(s => s.id === exclusao.material.secao_id)?.nome : ''
+  const indicadorAprovacao=(kpi:IndicadorConfig)=>kpi.grupo==='producao'&&kpi.valor==='aguardando_aprovacao'
   function contarVisor(kpi:IndicadorConfig){
+    if(indicadorAprovacao(kpi))return aprovacoesPendentes.total
     return materiais.filter(m=>!kpi.grupo || (kpi.grupo==='grade' ? m.status_grade===kpi.valor && (kpi.valor!=='em_utilizacao'||(!vencidoGrade(m,hoje)&&(!m.vigencia_inicio||m.vigencia_inicio<=hoje))) : m.status_producao===kpi.valor)).length
   }
   function filtrarPorIndicador(kpi:IndicadorConfig){
+    if(indicadorAprovacao(kpi)){if(acessoGerenciamento)abrirAba('gerenciamento');return}
     setBusca('');setFiltroSecao('todas');setFiltroResponsavel('todos')
     setFiltroGrade(kpi.grupo==='grade'?kpi.valor as StatusGrade:'todas')
     setFiltroProducao(kpi.grupo==='producao'?kpi.valor as StatusProducao:'todos')
@@ -965,7 +970,7 @@ export default function Conteudos() {
   return (
     <main className="scc-materials-page scc-fluid-content min-h-[calc(100svh-90px)] pb-20 pt-7 sm:pt-9">
       {(acessoGerenciamento||acessoUploads)&&<nav aria-label="Central de Materiais" className="mb-4 grid w-full grid-cols-[minmax(0,.8fr)_minmax(0,1fr)_minmax(0,1fr)] gap-1 rounded-xl border border-white/10 bg-[#1f1f1f] p-1 sm:flex sm:w-fit">
-        {([{id:'grade',nome:'Grade',curto:'Grade',Icone:LibraryBig,visivel:true,contador:0},{id:'uploads',nome:'Central de Uploads',curto:'Uploads',Icone:UploadCloud,visivel:acessoUploads,contador:pendentesUpload},{id:'gerenciamento',nome:'Central de Aprovação',curto:'Aprovação',Icone:ClipboardCheck,visivel:acessoGerenciamento,contador:administrador?vencidos.length:0}] as const).filter(a=>a.visivel).map(a=><button key={a.id} type="button" aria-current={abaGrade===a.id?'page':undefined} onClick={()=>abrirAba(a.id)} className={'relative flex min-h-12 min-w-0 flex-col items-center justify-center gap-1 rounded-lg px-1.5 py-2 text-[11px] font-bold leading-tight transition sm:flex-row sm:gap-2 sm:px-4 sm:text-xs '+(abaGrade===a.id?'bg-white text-black':'text-white/60 hover:bg-white/5')}><a.Icone size={17} className="shrink-0"/><span className="sm:hidden">{a.curto}</span><span className="hidden sm:inline">{a.nome}</span>{a.contador>0&&<span className="rounded-full bg-[#e2fa00] px-1.5 py-0.5 text-[10px] leading-none text-black">{a.contador}</span>}</button>)}
+        {([{id:'grade',nome:'Grade',curto:'Grade',Icone:LibraryBig,visivel:true,contador:0},{id:'uploads',nome:'Central de Uploads',curto:'Uploads',Icone:UploadCloud,visivel:acessoUploads,contador:pendentesUpload},{id:'gerenciamento',nome:'Central de Aprovação',curto:'Aprovação',Icone:ClipboardCheck,visivel:acessoGerenciamento,contador:aprovacoesPendentes.total??0}] as const).filter(a=>a.visivel).map(a=><button key={a.id} type="button" aria-current={abaGrade===a.id?'page':undefined} onClick={()=>abrirAba(a.id)} className={'relative flex min-h-12 min-w-0 flex-col items-center justify-center gap-1 rounded-lg px-1.5 py-2 text-[11px] font-bold leading-tight transition sm:flex-row sm:gap-2 sm:px-4 sm:text-xs '+(abaGrade===a.id?'bg-white text-black':'text-white/60 hover:bg-white/5')}><a.Icone size={17} className="shrink-0"/><span className="sm:hidden">{a.curto}</span><span className="hidden sm:inline">{a.nome}</span>{a.contador>0&&<span className="rounded-full bg-[#e2fa00] px-1.5 py-0.5 text-[10px] leading-none text-black">{a.contador}</span>}</button>)}
       </nav>}
       {abaGrade==='uploads'&&acessoUploads?<CentralUploads aoAdicionar={(podeEnviar||podeEditar)&&(secoes.length>0||podeCategorias)?novoMaterial:undefined}/>:abaGrade==='gerenciamento'&&acessoGerenciamento?<>
         {sucesso && <p role="status" className="mb-4 rounded-xl bg-emerald-400/10 p-3 text-sm text-emerald-200">{sucesso}</p>}
@@ -1008,9 +1013,9 @@ export default function Conteudos() {
         {personalizandoIndicadores&&podePersonalizar&&configPronta&&<PersonalizarGrade status={catalogoStatus} visores={visores} recarregar={carregarConfig} fechar={()=>setPersonalizandoIndicadores(false)}/>}
         {visores.length>0&&<div className="relative z-10 mt-5 grid grid-cols-2 gap-3 md:gap-3" >
           <div className="col-span-2 grid grid-cols-2 gap-3 md:gap-4 lg:grid-cols-[repeat(auto-fit,minmax(180px,1fr))]">
-          {visores.map(kpi=>{
+          {visores.filter(kpi=>!indicadorAprovacao(kpi)||acessoGerenciamento).map(kpi=>{
             const cor=kpi.cor_hex
-            const selecionado=!busca.trim()&&!alvoNotificacao&&filtroSecao==='todas'&&filtroResponsavel==='todos'&&(kpi.grupo==='grade'?filtroGrade===kpi.valor&&filtroProducao==='todos':kpi.grupo==='producao'?filtroProducao===kpi.valor&&filtroGrade==='todas':filtroGrade==='todas'&&filtroProducao==='todos')
+            const selecionado=!indicadorAprovacao(kpi)&&!busca.trim()&&!alvoNotificacao&&filtroSecao==='todas'&&filtroResponsavel==='todos'&&(kpi.grupo==='grade'?filtroGrade===kpi.valor&&filtroProducao==='todos':kpi.grupo==='producao'?filtroProducao===kpi.valor&&filtroGrade==='todas':filtroGrade==='todas'&&filtroProducao==='todos')
             return <button key={kpi.id} type="button" aria-label={'Filtrar materiais: ' + kpi.titulo}
               aria-pressed={selecionado} onClick={() => filtrarPorIndicador(kpi)}
               style={{ '--kpi-cor': cor } as CSSProperties}
@@ -1018,7 +1023,7 @@ export default function Conteudos() {
               <span className="absolute inset-x-0 top-0 h-[3px] opacity-80" style={{ backgroundColor: cor }} aria-hidden="true" />
               <p className="text-[clamp(11px,.7vw,15px)] font-semibold leading-snug text-white/55">{kpi.titulo}</p>
               <div className="mt-2 flex items-end justify-between gap-3">
-                <strong className="text-[clamp(32px,2.55vw,56px)] font-extrabold leading-none tracking-tight tabular-nums text-white">{carregando ? '—' : String(contarVisor(kpi)).padStart(2, '0')}</strong>
+                <strong className="text-[clamp(32px,2.55vw,56px)] font-extrabold leading-none tracking-tight tabular-nums text-white">{(indicadorAprovacao(kpi)?contarVisor(kpi)===null:carregando) ? '—' : String(contarVisor(kpi)).padStart(2, '0')}</strong>
                 <span className="h-2 w-2 shrink-0 rounded-full" style={{ backgroundColor: cor }} aria-hidden="true" />
               </div>
             </button>
