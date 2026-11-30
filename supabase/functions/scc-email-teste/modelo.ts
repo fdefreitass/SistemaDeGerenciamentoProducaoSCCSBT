@@ -15,7 +15,7 @@ export function validar(m: Modelo) {
   }
   return ''
 }
-const escapar = (s: string) => s.replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c] ?? c))
+const escapar = (s: string) => s.replace(/[&<>"']/g, c => (({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'} as Record<string,string>)[c] ?? c))
 export function renderizarTeste(m: Modelo) {
   const valores: Record<string,string> = {...exemplos, evento: eventos[m.evento]}
   const preencher = (t: string) => t.replace(/\{\{([a-z_]+)\}\}/g, (token, chave: string) => valores[chave] ?? token)
