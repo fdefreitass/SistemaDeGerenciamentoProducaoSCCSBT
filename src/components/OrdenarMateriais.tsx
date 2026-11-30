@@ -2,6 +2,7 @@ import { useState } from 'react'
 import { ArrowDown, ArrowUp, GripVertical, Save, X, RotateCcw } from 'lucide-react'
 import type { Material } from '../types/materiais'
 import { supabase } from '../lib/supabase'
+import { confirmarScc, processarScc } from './FeedbackScc'
 
 const botao='inline-flex items-center justify-center gap-2 rounded-lg border border-white/15 px-3 py-2 text-xs font-bold text-white/75 transition hover:bg-white/10 disabled:opacity-30'
 export default function OrdenarMateriais({secaoId,itens,aoSalvar,fechar}:{secaoId:string;itens:Material[];aoSalvar:(ids:string[]|null)=>void;fechar:()=>void}){
@@ -27,13 +28,13 @@ export default function OrdenarMateriais({secaoId,itens,aoSalvar,fechar}:{secaoI
  }
  async function salvar(restaurar=false){
   if(salvando||!supabase)return
-  setSalvando(true);setErro('')
+  setSalvando(true);setErro('');const feedback=processarScc('Salvando a ordem dos materiais.')
   try{
    const ids=lista.map(m=>m.id)
    const {error}=restaurar?await supabase.from('ordem_materiais_secao').delete().eq('secao_id',secaoId):await supabase.from('ordem_materiais_secao').upsert({secao_id:secaoId,material_ids:ids},{onConflict:'secao_id'})
    if(error)throw error
-   aoSalvar(restaurar?null:ids)
-  }catch(e){setErro(e&&typeof e==='object'&&'message' in e?String(e.message):'Não foi possível salvar a ordem.')}
+   aoSalvar(restaurar?null:ids);feedback.sucesso(restaurar?'Ordem automática restaurada.':'Ordem dos materiais salva para toda a equipe.')
+  }catch(e){const m=e&&typeof e==='object'&&'message' in e?String(e.message):'Não foi possível salvar a ordem.';setErro(m);feedback.erro(m)}
   finally{setSalvando(false)}
  }
  return <section aria-label="Reorganizar materiais" className="border-b border-[#e2fa00]/20 bg-[#151515] p-4 sm:p-5">
@@ -47,6 +48,6 @@ export default function OrdenarMateriais({secaoId,itens,aoSalvar,fechar}:{secaoI
    </div>)}
   </div>
   {erro&&<p role="alert" className="mt-3 rounded-lg bg-red-400/10 p-3 text-xs text-red-200">{erro}</p>}
-  <div className="mt-4 flex flex-wrap justify-end gap-2"><button type="button" disabled={salvando} onClick={()=>{if(window.confirm('Restaurar a ordenação automática por código?'))void salvar(true)}} className={botao}><RotateCcw size={14}/> Restaurar por código</button><button type="button" disabled={salvando} onClick={()=>void salvar()} className="inline-flex items-center gap-2 rounded-lg bg-[#e2fa00] px-4 py-2.5 text-xs font-extrabold text-black disabled:opacity-40"><Save size={15}/>{salvando?'Salvando…':'Salvar ordem'}</button></div>
+  <div className="mt-4 flex flex-wrap justify-end gap-2"><button type="button" disabled={salvando} onClick={async()=>{if(await confirmarScc('Restaurar a ordenação automática por código?'))void salvar(true)}} className={botao}><RotateCcw size={14}/> Restaurar por código</button><button type="button" disabled={salvando} onClick={()=>void salvar()} className="inline-flex items-center gap-2 rounded-lg bg-[#e2fa00] px-4 py-2.5 text-xs font-extrabold text-black disabled:opacity-40"><Save size={15}/>{salvando?'Salvando…':'Salvar ordem'}</button></div>
  </section>
 }
