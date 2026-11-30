@@ -1,3 +1,4 @@
+import { processarScc, erroScc } from '../components/FeedbackScc'
 import { useEffect, useState, type FormEvent } from 'react'
 import { createPortal } from 'react-dom'
 import { CalendarDays, ChevronLeft, ChevronRight, Plus, Search, Pencil, Trash2, X, RefreshCw, Printer, FileDown } from 'lucide-react'
@@ -143,7 +144,7 @@ export default function MontarGrade({ podeEditar, podeExcluir }: { podeEditar: b
   const selecionado=disponiveis.find(m=>m.id===materialId)
   function exportarPdf() {
     if(!podeEmitir)return
-    try{baixarPdfGrade(organizarRelatorio(dia,diurnos,itens))}catch(e){setErro(erroTexto(e))}
+    try{baixarPdfGrade(organizarRelatorio(dia,diurnos,itens))}catch(e){setErro(erroTexto(e));erroScc(erroTexto(e))}
   }
   function imprimirGrade(){if(podeEmitir)window.print()}
   function mudarMes(delta: number) {
@@ -161,7 +162,7 @@ export default function MontarGrade({ podeEditar, podeExcluir }: { podeEditar: b
   async function salvar(e: FormEvent<HTMLFormElement>) {
     e.preventDefault()
     if(!podeEditar||!dialogo||salvando)return
-    setSalvando(true);setErro('')
+    setSalvando(true);setErro('');const feedback=processarScc('Atualizando a montagem da grade.')
     try {
       const db=obterSupabase()
       if(dialogo.tipo==='break') {
@@ -175,17 +176,17 @@ export default function MontarGrade({ podeEditar, podeExcluir }: { podeEditar: b
         const r=dialogo.original?await tabela.update({hora}).eq('id',dialogo.original.id).select('id').single():await tabela.insert({break_id:dialogo.breakId,material_id:materialId,hora}).select('id').single()
         if(r.error)throw r.error
       }
-      setDialogo(null);setRevisao(n=>n+1)
-    }catch(e){setErro(erroTexto(e))}finally{setSalvando(false)}
+      setDialogo(null);setRevisao(n=>n+1);feedback.sucesso('Grade atualizada com sucesso.')
+    }catch(e){setErro(erroTexto(e));feedback.erro(erroTexto(e))}finally{setSalvando(false)}
   }
   async function excluir() {
     if(!podeExcluir||!exclusao||salvando||confirma!=='EXCLUIR')return
-    setSalvando(true);setErro('')
+    setSalvando(true);setErro('');const feedback=processarScc('Atualizando a montagem da grade.')
     try {
       const {error}=await obterSupabase().from(exclusao.tipo==='break'?'grade_breaks':'grade_break_itens').delete().eq('id',exclusao.id).select('id').single()
       if(error)throw error
-      setExclusao(null);setRevisao(n=>n+1)
-    }catch(e){setErro(erroTexto(e))}finally{setSalvando(false)}
+      setExclusao(null);setRevisao(n=>n+1);feedback.sucesso('Registro removido com sucesso.')
+    }catch(e){setErro(erroTexto(e));feedback.erro(erroTexto(e))}finally{setSalvando(false)}
   }
   function pedirExclusao(tipo:'break'|'item',id:string,nome:string){setErro('');setConfirma('');setExclusao({tipo,id,nome})}
   return <main className="scc-fluid-content min-h-[calc(100svh-90px)] pb-20 pt-7 sm:pt-9">
