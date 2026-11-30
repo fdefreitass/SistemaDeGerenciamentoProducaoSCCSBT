@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react'
 import { Plus, Save, Trash2, RotateCcw, LockKeyhole, X } from 'lucide-react'
 import { supabase } from '../lib/supabase'
+import { confirmarScc, processarScc } from './FeedbackScc'
 import type { GrupoStatus, StatusConfig, IndicadorConfig } from '../lib/configGrade'
 
 const campo='min-w-0 w-full rounded-lg border border-white/15 bg-[#080808] px-3 py-2.5 text-xs text-white outline-none focus:border-[#e2fa00]/60'
@@ -17,7 +18,7 @@ function LinhaStatus({item,ocupado,executar}:{item:StatusConfig;ocupado:boolean;
  const alterado=nome!==item.nome||cor!==item.cor_hex||Number(ordem)!==item.ordem
  const valido=nome.trim().length>=2&&corValida(cor)&&ordem!==''&&Number.isInteger(Number(ordem))&&Number(ordem)>=0&&Number(ordem)<=1000000
  function salvar(){void executar(async()=>{const {error}=await supabase!.from('catalogo_status_grade').update({nome:nome.trim(),cor_hex:cor,ordem:Number(ordem)}).eq('grupo',item.grupo).eq('valor',item.valor).select('valor').single();if(error)throw error})}
- function alternar(){if(item.ativo&&!window.confirm('Desativar este status? Os materiais e o histórico existentes serão preservados.'))return;void executar(async()=>{const {error}=await supabase!.from('catalogo_status_grade').update({ativo:!item.ativo}).eq('grupo',item.grupo).eq('valor',item.valor).select('valor').single();if(error)throw error})}
+ async function alternar(){if(item.ativo&&!await confirmarScc('Desativar este status? Os materiais e o histórico existentes serão preservados.'))return;void executar(async()=>{const {error}=await supabase!.from('catalogo_status_grade').update({ativo:!item.ativo}).eq('grupo',item.grupo).eq('valor',item.valor).select('valor').single();if(error)throw error})}
  return <div className="rounded-xl border border-white/10 bg-[#1f1f1f] p-3">
   <div className="mb-2 flex flex-wrap items-center gap-2 text-[11px] text-white/45"><span className="h-2 w-2 rounded-full" style={{backgroundColor:item.cor_hex}}/>{item.ativo?'Ativo':'Inativo'}{item.protegido&&<span className="inline-flex items-center gap-1 text-amber-300"><LockKeyhole size={11}/> Essencial ao sistema</span>}<span className="ml-auto">{item.valor.startsWith('custom_')?'Personalizado':'Original'}</span></div>
   <div className="grid gap-2 sm:grid-cols-[minmax(0,1fr)_145px_75px_auto]">
@@ -34,7 +35,7 @@ function LinhaVisor({item,status,ocupado,executar}:{item:IndicadorConfig;status:
  const valido=titulo.trim().length>=2&&corValida(cor)&&ordem!==''&&Number.isInteger(Number(ordem))&&Number(ordem)>=0&&Number(ordem)<=1000000
  const alterado=titulo!==item.titulo||cor!==item.cor_hex||Number(ordem)!==item.ordem||vinculo!==(item.grupo?item.grupo+':'+item.valor:'total')
  function salvar(){void executar(async()=>{const [grupo,valor]=vinculo==='total'?[null,null]:vinculo.split(':');const {error}=await supabase!.from('dashboard_grade_indicadores').update({titulo:titulo.trim(),cor_hex:cor,ordem:Number(ordem),grupo,valor}).eq('id',item.id).select('id').single();if(error)throw error})}
- function excluir(){if(!window.confirm('Remover o visor '+item.titulo+'? Nenhum material será apagado.'))return;void executar(async()=>{const {error}=await supabase!.from('dashboard_grade_indicadores').delete().eq('id',item.id).select('id').single();if(error)throw error})}
+ async function excluir(){if(!await confirmarScc('Remover o visor '+item.titulo+'? Nenhum material será apagado.'))return;void executar(async()=>{const {error}=await supabase!.from('dashboard_grade_indicadores').delete().eq('id',item.id).select('id').single();if(error)throw error})}
  return <div className="rounded-xl border border-white/10 bg-[#1f1f1f] p-3"><div className="grid gap-2 sm:grid-cols-2 lg:grid-cols-[minmax(0,1fr)_minmax(0,1fr)_145px_75px_auto]">
   <label className="min-w-0 text-[11px] text-white/50">Título<input maxLength={80} value={titulo} onChange={e=>setTitulo(e.target.value)} disabled={ocupado} className={campo+' mt-1'}/></label>
   <label className="min-w-0 text-[11px] text-white/50">Contabilizar<select value={vinculo} onChange={e=>setVinculo(e.target.value)} disabled={ocupado} className={campo+' mt-1'}><option value="total">Total de materiais</option>{status.filter(s=>s.ativo||vinculo===s.grupo+':'+s.valor).map(s=><option key={s.grupo+':'+s.valor} value={s.grupo+':'+s.valor}>{s.grupo==='grade'?'Grade':'Produção'} — {s.nome}{!s.ativo?' (inativo)':''}</option>)}</select></label>
@@ -45,7 +46,7 @@ function LinhaVisor({item,status,ocupado,executar}:{item:IndicadorConfig;status:
 }
 export default function PersonalizarGrade({status,visores,recarregar,fechar}:{status:StatusConfig[];visores:IndicadorConfig[];recarregar:()=>Promise<void>;fechar:()=>void}){
  const [aba,setAba]=useState<'visores'|GrupoStatus>('visores'),[nome,setNome]=useState(''),[cor,setCor]=useState('#E2FA00'),[vinculo,setVinculo]=useState('total'),[ocupado,setOcupado]=useState(false),[erro,setErro]=useState(''),[ok,setOk]=useState('')
- async function executar(acao:()=>Promise<void>){if(ocupado||!supabase)return;setOcupado(true);setErro('');setOk('');try{await acao();await recarregar();setOk('Configuração salva para toda a equipe.')}catch(e){setErro(e&&typeof e==='object'&&'message' in e?String(e.message):'Não foi possível salvar a configuração.')}finally{setOcupado(false)}}
+ async function executar(acao:()=>Promise<void>){if(ocupado||!supabase)return;setOcupado(true);setErro('');setOk('');const feedback=processarScc('Salvando a configuração da grade.');try{await acao();await recarregar();setOk('Configuração salva para toda a equipe.');feedback.sucesso('Configuração salva para toda a equipe.')}catch(e){const m=e&&typeof e==='object'&&'message' in e?String(e.message):'Não foi possível salvar a configuração.';setErro(m);feedback.erro(m)}finally{setOcupado(false)}}
  function adicionar(){void executar(async()=>{if(!supabase)return;const nomeLimpo=nome.trim();if(nomeLimpo.length<2||!corValida(cor))throw new Error('Informe um nome e uma cor válidos.')
   if(aba==='visores'){const [grupo,valor]=vinculo==='total'?[null,null]:vinculo.split(':');const {error}=await supabase.from('dashboard_grade_indicadores').insert({titulo:nomeLimpo,cor_hex:cor,grupo,valor,ordem:Math.max(0,...visores.map(v=>v.ordem))+10});if(error)throw error}
   else{const {error}=await supabase.from('catalogo_status_grade').insert({grupo:aba,valor:'custom_'+crypto.randomUUID().replace(/-/g,''),nome:nomeLimpo,cor_hex:cor,ordem:Math.max(0,...status.filter(s=>s.grupo===aba).map(s=>s.ordem))+10});if(error)throw error}
