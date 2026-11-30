@@ -67,7 +67,7 @@ type Formulario = {
 }
 type Dialogo = { modo: ModoFormulario; original?: Material }
 type Exclusao = { material: Material; etapa: 1 | 2 }
-type ExclusaoSecao = { secao: Secao; etapa: 1 | 2; modo: 'transferir' | 'excluir'; quantidade?: number }
+type ExclusaoSecao = { secao: Secao; etapa: 1 | 2; modo: 'transferir' | 'excluir'; quantidade?: number; pendencias?:number; assinatura?:string }
 const hexValido = (valor: string) => /^#[0-9A-F]{6}$/i.test(valor)
 
 const campo = 'w-full min-w-0 rounded-xl border border-white/15 bg-[#050505] px-4 py-3 text-sm text-white outline-none transition focus:border-[#ddfa00]/60 disabled:opacity-40'
@@ -112,7 +112,7 @@ type PedidoGrade = {
   id: string; tipo: 'entrada' | 'exclusao'; material_id: string | null;
   dados: Pick<Material,'secao_id'|'codigo'|'titulo'|'duracao_segundos'|'link_externo'|'observacoes'|'vigencia_inicio'|'vigencia_fim'> & { secao_nome?: string; destino_padrao_id?: string; tipo_padrao?: string; complemento_padrao?: string; data_nome?: string };
   solicitante_id: string; solicitante_nome: string; motivo: string | null;
-  estado: 'pendente' | 'aprovada' | 'devolvida'; criado_em: string; parecer: string | null;
+  estado: 'pendente' | 'aprovada' | 'devolvida' | 'cancelada'; criado_em: string; parecer: string | null;
   revisoes_solicitacao_grade?:{envio_id:string;parecer_anterior:string|null;reenviado_em:string}[];
 }
 function CorrigirSolicitacao({pedido}:{pedido:PedidoGrade}){
@@ -141,7 +141,7 @@ function CentralAprovacao({ meuId, revisarEntrada, revisarExclusao, enviar, aoRe
 }) {
   const [pedidos, setPedidos] = useState<PedidoGrade[]>([])
   const [carregando, setCarregando] = useState(true)
-  const [filtroPedidos,setFiltroPedidos]=useState<'pendente'|'aprovada'|'devolvida'|'todos'>('pendente')
+  const [filtroPedidos,setFiltroPedidos]=useState<'pendente'|'aprovada'|'devolvida'|'cancelada'|'todos'>('pendente')
   const referenciaVista=useRef<string|undefined>(undefined)
   const [falhaConsulta,setFalhaConsulta]=useState(false)
   const [decisao, setDecisao] = useState<{ pedido: PedidoGrade; estado: 'aprovada' | 'devolvida' } | null>(null)
@@ -225,7 +225,7 @@ function CentralAprovacao({ meuId, revisarEntrada, revisarExclusao, enviar, aoRe
             <div className="min-w-0"><p className="text-xs font-semibold text-white/45">{p.dados.secao_nome ?? 'Seção'} · {p.dados.codigo ?? 'Sem código'} · {p.dados.duracao_segundos ?? '—'}s</p>
             <h3 className="mt-2 break-words text-base font-bold">{p.dados.titulo}</h3>
             <div className="mt-3 flex min-w-0 items-center gap-2.5"><Avatar id={p.solicitante_id} nome={p.solicitante_nome} tamanho={32}/><div className="min-w-0"><p className="break-words text-xs font-semibold text-white/80">{p.solicitante_nome}</p><p className="mt-0.5 text-[11px] text-white/50">{new Date(p.criado_em).toLocaleString('pt-BR')}</p></div></div></div>
-            <span className={'rounded-lg px-3 py-1.5 text-xs font-semibold '+(p.estado==='pendente'?'bg-amber-400/10 text-amber-300':p.estado==='aprovada'?'bg-emerald-400/10 text-emerald-300':'bg-red-400/10 text-red-300')}>{p.estado==='pendente'?'Aguardando revisão':p.estado==='aprovada'?'Aprovada':'Precisa de ajustes'}</span>
+            <span className={'rounded-lg px-3 py-1.5 text-xs font-semibold '+(p.estado==='pendente'?'bg-amber-400/10 text-amber-300':p.estado==='aprovada'?'bg-emerald-400/10 text-emerald-300':'bg-red-400/10 text-red-300')}>{p.estado==='pendente'?'Aguardando revisão':p.estado==='aprovada'?'Aprovada':p.estado==='cancelada'?'Cancelada':'Precisa de ajustes'}</span>
           </div>
           {(p.dados.vigencia_inicio || p.dados.vigencia_fim) && <p className="mt-2 text-xs text-white/60">Vigência: {dataGrade(p.dados.vigencia_inicio)} até {dataGrade(p.dados.vigencia_fim)}</p>}
           {p.dados.observacoes && <p className="mt-3 whitespace-pre-wrap break-words text-sm text-white/65">{p.dados.observacoes}</p>}
@@ -248,7 +248,7 @@ function CentralAprovacao({ meuId, revisarEntrada, revisarExclusao, enviar, aoRe
       <h1 className="mt-2 flex items-center gap-2 text-xl font-extrabold sm:text-2xl scc-ux-title"><ClipboardCheck size={22} className="shrink-0 text-[#e2fa00]"/> Central de Aprovação</h1>
       <p className="mt-2 text-xs leading-5 text-white/55 sm:text-sm scc-ux-subtitle">Acompanhe os totais de toda a operação. A lista abaixo mostra apenas as solicitações que você tem permissão para consultar.</p>
       <div className="mt-4 grid grid-cols-2 gap-2 sm:grid-cols-4">
-        {([{id:'pendente',nome:'Em aprovação',cor:'#fbbf24'},{id:'aprovada',nome:'Aprovados',cor:'#36d6ad'},{id:'devolvida',nome:'Precisa de ajustes',cor:'#f87171'},{id:'todos',nome:'Todos',cor:'#e2fa00'}] as const).map(k=><button key={k.id} type="button" aria-pressed={filtroPedidos===k.id} onClick={()=>setFiltroPedidos(k.id)} className={'relative min-w-0 rounded-xl border bg-[#141414] p-3 text-left transition '+(filtroPedidos===k.id?'border-white/45':'border-white/10 hover:border-white/25')}><span className="block text-[11px] font-semibold leading-tight text-white/60">{k.nome}</span><span className="mt-1 flex items-center justify-between gap-1 text-xl font-extrabold tabular-nums" style={{color:k.cor}}>{totaisGlobais?.[k.id]??'—'}{filtroPedidos===k.id&&<Check size={14}/>}</span></button>)}
+        {([{id:'pendente',nome:'Em aprovação',cor:'#fbbf24'},{id:'aprovada',nome:'Aprovados',cor:'#36d6ad'},{id:'devolvida',nome:'Precisa de ajustes',cor:'#f87171'},{id:'cancelada',nome:'Cancelados',cor:'#a3a3a3'},{id:'todos',nome:'Todos',cor:'#e2fa00'}] as const).map(k=><button key={k.id} type="button" aria-pressed={filtroPedidos===k.id} onClick={()=>setFiltroPedidos(k.id)} className={'relative min-w-0 rounded-xl border bg-[#141414] p-3 text-left transition '+(filtroPedidos===k.id?'border-white/45':'border-white/10 hover:border-white/25')}><span className="block text-[11px] font-semibold leading-tight text-white/60">{k.nome}</span><span className="mt-1 flex items-center justify-between gap-1 text-xl font-extrabold tabular-nums" style={{color:k.cor}}>{totaisGlobais?.[k.id]??'—'}{filtroPedidos===k.id&&<Check size={14}/>}</span></button>)}
       </div>
       <div className="mt-3 flex items-center gap-2 text-[11px] text-white/45" role="status"><span className={'h-2 w-2 shrink-0 rounded-full '+(falhaConsulta||erroTotais?'bg-amber-400':'bg-emerald-400')}/>{falhaConsulta||erroTotais?'Conexão instável. Tentaremos novamente automaticamente.':'Atualização automática a cada 60 segundos'}</div>
     </div>
@@ -897,6 +897,21 @@ export default function Conteudos() {
     setSucesso('')
   }
 
+  async function prepararExclusaoSecao(){
+    if(!exclusaoSecao||salvando)return
+    const atual=exclusaoSecao
+    if(atual.modo!=='excluir'||modoDemo){setExclusaoSecao({...atual,etapa:2,quantidade:materiais.filter(m=>m.secao_id===atual.secao.id).length,pendencias:0});setErro('');return}
+    if(!supabase)return
+    setSalvando(true);setErro('')
+    try{
+      const {data,error}=await supabase.rpc('exclusao_secao_com_pendencias',{p_secao:atual.secao.id})
+      if(error)throw error
+      if(!Number.isInteger(data?.materiais)||!Number.isInteger(data?.solicitacoes)||typeof data?.assinatura!=='string'||data.nome!==atual.secao.nome)throw new Error('Não foi possível confirmar os dados da seção.')
+      setExclusaoSecao({...atual,etapa:2,quantidade:data.materiais,pendencias:data.solicitacoes,assinatura:data.assinatura})
+    }catch(e){setErro(e&&typeof e==='object'&&'message' in e?String(e.message):'Não foi possível conferir a seção.')}
+    finally{setSalvando(false)}
+  }
+
   async function confirmarExclusaoSecao() {
     if (!administrador || salvando || !exclusaoSecao || exclusaoSecao.etapa !== 2 ||
         confirmacaoSecao !== exclusaoSecao.secao.nome) return
@@ -911,15 +926,16 @@ export default function Conteudos() {
     setSalvando(true)
     setErro('')
     try {
-      let transferidos=0,excluidos=0
+      let transferidos=0,excluidos=0,cancelados=0
       if(integral){
         if(modoDemo)excluidos=quantidade
         else{
           if(!supabase)throw new Error('Banco indisponível.')
-          const {data,error}=await supabase.rpc('excluir_secao_integral',{p_secao_id:origem.id,p_nome:confirmacaoSecao,p_quantidade:quantidade})
+          if(!exclusaoSecao.assinatura)throw new Error('Confira novamente a seção antes de excluir.')
+          const {data,error}=await supabase.rpc('exclusao_secao_com_pendencias',{p_secao:origem.id,p_nome:confirmacaoSecao,p_assinatura:exclusaoSecao.assinatura})
           if(error)throw error
-          if(data!==quantidade)throw new Error('Não foi possível confirmar a exclusão.')
-          excluidos=data
+          if(data?.materiais!==quantidade||data?.solicitacoes!==exclusaoSecao.pendencias)throw new Error('Não foi possível confirmar a exclusão.')
+          excluidos=data.materiais;cancelados=data.solicitacoes
         }
         setMateriais(atual=>atual.filter(m=>m.secao_id!==origem.id))
       }else{
@@ -937,7 +953,7 @@ export default function Conteudos() {
       setFiltroProducao('todos')
       setFiltroGrade('todas')
       setFiltroSecao('todas')
-      setSucesso(integral?`Seção excluída com ${excluidos} ${excluidos===1?'material':'materiais'}. Arquivos no Drive e histórico preservados.`:transferidos > 0
+      setSucesso(integral?`Seção excluída com ${excluidos} ${excluidos===1?'material':'materiais'}. ${cancelados} ${cancelados===1?'solicitação cancelada':'solicitações canceladas'}. Arquivos no Drive e histórico preservados.`:transferidos > 0
         ? `Seção removida. ${transferidos} ${transferidos === 1 ? 'material transferido' : 'materiais transferidos'} com histórico preservado.`
         : 'Seção vazia excluída com sucesso.')
     } catch (e) {
@@ -1407,7 +1423,7 @@ export default function Conteudos() {
           outro.secao_id === destinoSecao && m.codigo !== null && outro.codigo === m.codigo))
         const integral=exclusaoSecao.modo==='excluir'
         const quantidadeConfirmada=exclusaoSecao.quantidade??itensOrigem.length
-        const quantidadeMudou=exclusaoSecao.etapa===2&&quantidadeConfirmada!==itensOrigem.length
+        const quantidadeMudou=!integral&&exclusaoSecao.etapa===2&&quantidadeConfirmada!==itensOrigem.length
         const destinoValido = !quantidadeMudou && (integral || itensOrigem.length === 0 ||
           (opcoesDestino.some(s => s.id === destinoSecao) && !colisao))
 
@@ -1439,14 +1455,15 @@ export default function Conteudos() {
               {exclusaoSecao.etapa === 1
                 ? itensOrigem.length > 0
                   ? 'Escolha o que deve acontecer com os materiais desta seção.'
-                  : 'A seção está vazia. Somente a seção será removida; nenhum material ou histórico será excluído.'
+                  : 'Não há materiais visíveis na grade. Você também pode conferir e cancelar solicitações em aberto nesta seção.'
                 : integral ? 'A seção e todos os materiais listados serão excluídos da grade permanentemente. Digite o nome exato para confirmar.' : 'Para confirmar a exclusão, digite o nome exato da seção abaixo.'}
             </p>
 
-            {itensOrigem.length > 0 && <div className="mt-5 space-y-2">
+            {<div className="mt-5 space-y-2">
               <label className="flex cursor-pointer items-start gap-3 rounded-xl border border-white/15 bg-[#141414] p-3 text-sm"><input type="radio" name="modo-exclusao-secao" checked={!integral} disabled={salvando||exclusaoSecao.etapa===2} onChange={()=>setExclusaoSecao(v=>v&&({...v,modo:'transferir'}))} className="mt-1 accent-[#e2fa00]"/><span><strong className="block">Transferir materiais</strong><span className="mt-1 block text-xs text-white/55">Mover todos para outra seção e excluir apenas a seção atual.</span></span></label>
-              <label className="flex cursor-pointer items-start gap-3 rounded-xl border border-red-400/30 bg-red-400/5 p-3 text-sm"><input type="radio" name="modo-exclusao-secao" checked={integral} disabled={salvando||exclusaoSecao.etapa===2||!podeExcluirIndividual} onChange={()=>{setDestinoSecao('');setExclusaoSecao(v=>v&&({...v,modo:'excluir'}))}} className="mt-1 accent-red-400"/><span><strong className="block text-red-200">Excluir seção e todos os materiais</strong><span className="mt-1 block text-xs text-white/55">Remoção definitiva da grade. Arquivos no Drive e histórico de produção serão preservados.</span></span></label>
+              <label className="flex cursor-pointer items-start gap-3 rounded-xl border border-red-400/30 bg-red-400/5 p-3 text-sm"><input type="radio" name="modo-exclusao-secao" checked={integral} disabled={salvando||exclusaoSecao.etapa===2||!podeExcluirIndividual} onChange={()=>{setDestinoSecao('');setExclusaoSecao(v=>v&&({...v,modo:'excluir'}))}} className="mt-1 accent-red-400"/><span><strong className="block text-red-200">Excluir seção e todos os materiais</strong><span className="mt-1 block text-xs text-white/55">Remove todos os materiais da grade e cancela as solicitações em aberto vinculadas. Arquivos no Drive e histórico serão preservados.</span></span></label>
             </div>}
+            {integral&&exclusaoSecao.etapa===2&&<div className="mt-4 rounded-xl border border-red-400/30 bg-red-400/10 p-3 text-sm text-red-200"><strong>{quantidadeConfirmada} materiais serão excluídos e {exclusaoSecao.pendencias??0} solicitações em aberto serão canceladas.</strong><p className="mt-2 text-xs">Os colaboradores serão notificados. O histórico de produtividade e os arquivos no Drive permanecem.</p></div>}
             {quantidadeMudou&&<p role="alert" className="mt-3 text-sm text-amber-300">A quantidade de materiais mudou. Cancele e abra a confirmação novamente.</p>}
             {itensOrigem.length > 0 && !integral && <div className="mt-5">
               <label htmlFor="destino-exclusao-secao" className={rotulo}>Transferir materiais para</label>
@@ -1483,7 +1500,7 @@ export default function Conteudos() {
               </button>
               {exclusaoSecao.etapa === 1
                 ? <button type="button" disabled={!destinoValido || salvando}
-                    onClick={() => { setExclusaoSecao({ ...exclusaoSecao, etapa: 2, quantidade:itensOrigem.length }); setErro('') }}
+                    onClick={() => void prepararExclusaoSecao()}
                     className="rounded-xl border border-red-400/50 px-5 py-3 text-sm font-bold text-red-200 transition hover:bg-red-400/10 disabled:cursor-not-allowed disabled:opacity-35">
                     Continuar para confirmação
                   </button>
