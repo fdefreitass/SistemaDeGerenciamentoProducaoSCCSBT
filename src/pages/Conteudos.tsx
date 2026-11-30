@@ -4,7 +4,7 @@ import {
   Plus, Search, Palette, Pencil, Check, X, Copy, Trash2,
   ShieldAlert, ChevronDown, ArrowUpRight, FileVideo2, UserRound, LockKeyhole, UploadCloud, LibraryBig, ClipboardCheck,
 } from 'lucide-react'
-import { useLocation, useNavigate } from 'react-router'
+import { useLocation, useNavigate , Link } from 'react-router'
 import { useCoresSecoes, corDaSecao, paletaSecoes } from '../lib/coresSecoes'
 import { useConfigGrade, opcoesStatus, type StatusConfig, type IndicadorConfig } from '../lib/configGrade'
 import PersonalizarGrade from '../components/PersonalizarGrade'
@@ -101,10 +101,31 @@ type PedidoGrade = {
   dados: Pick<Material,'secao_id'|'codigo'|'titulo'|'duracao_segundos'|'link_externo'|'observacoes'|'vigencia_inicio'|'vigencia_fim'> & { secao_nome?: string; destino_padrao_id?: string; tipo_padrao?: string; complemento_padrao?: string; data_nome?: string };
   solicitante_id: string; solicitante_nome: string; motivo: string | null;
   estado: 'pendente' | 'aprovada' | 'devolvida'; criado_em: string; parecer: string | null;
+  revisoes_solicitacao_grade?:{envio_id:string;parecer_anterior:string|null;reenviado_em:string}[];
 }
-function CentralAprovacao({ meuId, revisarEntrada, revisarExclusao, enviar, aoRevisar, aoReenviar, referencia, podeCodigo, podeStatus, catalogoStatus, revisao }: {
+function CorrigirSolicitacao({pedido}:{pedido:PedidoGrade}){
+ const fila=useFilaUploads()
+ const [aberto,setAberto]=useState(false),[arquivo,setArquivo]=useState<File|null>(null),[confirmado,setConfirmado]=useState(false),[ocupado,setOcupado]=useState(false)
+ const emFila=fila.itens.find(i=>i.reenvio?.solicitacaoId===pedido.id&&i.reenvio?.linkAnterior===pedido.dados.link_externo&&i.estado!=='cancelado'&&i.estado!=='concluido')
+ async function reenviar(){
+  if(!supabase||!arquivo||!confirmado||ocupado||emFila)return
+  const anterior=pedido.dados.link_externo, destinoId=pedido.dados.destino_padrao_id, duracao=pedido.dados.duracao_segundos
+  if(!anterior||!destinoId||!duracao){erroScc('O material não possui um destino padronizado válido. Solicite suporte à coordenação.');return}
+  setOcupado(true);const feedback=processarScc('Guardando a versão corrigida na fila.')
+  try{
+   const {data,error}=await supabase.from('destinos_padronizacao').select('id,tipo,nome,drive_folder_id,ativo').eq('id',destinoId).single()
+   if(error||!data?.ativo||!data.drive_folder_id)throw new Error('O destino original não está disponível para upload.')
+   const dataNome=dataLocal(),complemento=normalizeName((pedido.dados.complemento_padrao??'').slice(0,60)+' REV '+crypto.randomUUID().slice(0,8)),titulo=nomeMaterial(data.tipo,data.nome,complemento,String(duracao),dataNome)
+   await fila.adicionar({arquivo,aprovacao:true,reenvio:{solicitacaoId:pedido.id,linkAnterior:anterior,tituloOriginal:pedido.dados.titulo},dados:{titulo,destino_padrao_id:destinoId,tipo_padrao:data.tipo,complemento_padrao:complemento,data_nome:dataNome,secao_id:pedido.dados.secao_id,duracao_segundos:duracao}})
+   setAberto(false);setArquivo(null);setConfirmado(false);feedback.sucesso('Correção adicionada à fila. Este mesmo card voltará para aprovação após o upload.')
+  }catch(e){feedback.erro(e instanceof Error?e.message:erroAmigavel(e,'Não foi possível guardar a correção.'))}finally{setOcupado(false)}
+ }
+ if(emFila)return <div className="mt-4 flex flex-wrap items-center gap-2 rounded-lg border border-white/10 p-3 text-xs"><span className={emFila.estado==='erro'?'text-red-300':'text-amber-300'}>{emFila.estado==='erro'?'Correção com erro — tente novamente na fila':'Correção na fila · '+emFila.progresso+'%'}</span><Link to="/grade?aba=uploads" className="font-bold text-[#e2fa00]">Acompanhar upload</Link></div>
+ return <div className="mt-4">{!aberto?<button type="button" onClick={()=>setAberto(true)} className="rounded-xl border border-white/20 px-4 py-2.5 text-xs font-bold">Corrigir e reenviar</button>:<div className="space-y-3 rounded-xl border border-white/15 bg-[#181818] p-4"><h4 className="text-sm font-bold">Reenviar versão corrigida</h4><p className="text-xs leading-5 text-white/60">O mesmo card e a identificação original serão mantidos. Selecione o novo MP4; o arquivo anterior será preservado no Drive.</p><input aria-label="Vídeo corrigido" type="file" accept=".mp4,video/mp4" disabled={ocupado} onChange={e=>setArquivo(e.target.files?.[0]??null)} className="block w-full min-w-0 text-xs text-white/70 file:mr-2 file:rounded-lg file:border-0 file:bg-white/10 file:px-3 file:py-2 file:text-white"/><label className="flex items-center gap-2 text-xs text-white/65"><input type="checkbox" checked={confirmado} disabled={ocupado} onChange={e=>setConfirmado(e.target.checked)} className="accent-[#e2fa00]"/> Confirmo que os ajustes solicitados foram realizados.</label><div className="flex flex-wrap gap-2"><button type="button" disabled={ocupado} onClick={()=>{setAberto(false);setArquivo(null);setConfirmado(false)}} className="rounded-xl border border-white/15 px-4 py-2.5 text-xs">Cancelar</button><button type="button" disabled={ocupado||!arquivo||!confirmado||!fila.pronta} onClick={()=>void reenviar()} className="rounded-xl bg-[#e2fa00] px-4 py-2.5 text-xs font-bold text-black disabled:opacity-40">Reenviar para aprovação</button></div></div>}</div>
+}
+function CentralAprovacao({ meuId, revisarEntrada, revisarExclusao, enviar, aoRevisar, referencia, podeCodigo, podeStatus, catalogoStatus, revisao }: {
   revisao:number; meuId?: string; revisarEntrada: boolean; revisarExclusao: boolean; enviar: boolean; referencia?: string; podeCodigo:boolean; podeStatus:boolean; catalogoStatus:StatusConfig[];
-  aoRevisar: () => void; aoReenviar: (pedido: PedidoGrade) => void;
+  aoRevisar: () => void;
 }) {
   const [pedidos, setPedidos] = useState<PedidoGrade[]>([])
   const [carregando, setCarregando] = useState(true)
@@ -126,7 +147,7 @@ function CentralAprovacao({ meuId, revisarEntrada, revisarExclusao, enviar, aoRe
     const resultado:PedidoGrade[]=[]
     for(let pagina=0;;pagina++){
       const {data,error}=await supabase.from('solicitacoes_grade')
-        .select('id,tipo,material_id,dados,solicitante_id,solicitante_nome,motivo,estado,criado_em,parecer')
+        .select('id,tipo,material_id,dados,solicitante_id,solicitante_nome,motivo,estado,criado_em,parecer,revisoes_solicitacao_grade(envio_id,parecer_anterior,reenviado_em)')
         .order('criado_em',{ascending:false}).order('id').range(pagina*500,pagina*500+499)
       if(error)throw error
       resultado.push(...((data??[]) as PedidoGrade[]))
@@ -167,7 +188,7 @@ function CentralAprovacao({ meuId, revisarEntrada, revisarExclusao, enviar, aoRe
     try {
       const { error } = await supabase.from('solicitacoes_grade')
         .update({ estado: decisao.estado, parecer: parecer.trim() || null, ...(decisao.estado==='aprovada'&&decisao.pedido.tipo==='entrada'&&podeCodigo?{codigo_aprovacao:codigoAprovacao.trim()||null}:{}), ...(decisao.estado==='aprovada'&&decisao.pedido.tipo==='entrada'&&podeStatus?{status_grade_aprovacao:gradeAprovacao,status_producao_aprovacao:producaoAprovacao}:{}) })
-        .eq('id', decisao.pedido.id).eq('estado', 'pendente').select('id').single()
+        .eq('id', decisao.pedido.id).eq('estado', 'pendente').eq('dados->>titulo',decisao.pedido.dados.titulo).select('id').single()
       if (error) throw error
       setSucesso(decisao.estado === 'aprovada' ? 'Solicitação aprovada.' : 'Solicitação devolvida.')
       setDecisao(null)
@@ -202,7 +223,8 @@ function CentralAprovacao({ meuId, revisarEntrada, revisarExclusao, enviar, aoRe
             <button type="button" disabled={salvando} onClick={() => abrir(p,'aprovada')} className={'rounded-xl px-4 py-2.5 text-xs font-bold '+(tipo==='exclusao'?'bg-red-500 text-white':'bg-[#e2fa00] text-black')}>{tipo==='exclusao'?'Confirmar exclusão':'Aprovar entrada'}</button>
             <button type="button" disabled={salvando} onClick={() => abrir(p,'devolvida')} className="rounded-xl border border-white/20 px-4 py-2.5 text-xs font-bold text-white/75">{tipo==='exclusao'?'Restaurar material':'Devolver para ajustes'}</button>
           </div>}
-          {p.tipo==='entrada' && p.estado==='devolvida' && p.solicitante_id===meuId && enviar && <button type="button" onClick={() => aoReenviar(p)} className="mt-4 rounded-xl border border-white/20 px-4 py-2.5 text-xs font-bold">Corrigir e reenviar</button>}
+          {Boolean(p.revisoes_solicitacao_grade?.length)&&<details className="mt-3 text-xs text-white/60"><summary className="cursor-pointer font-semibold text-white/75">Histórico de correções ({p.revisoes_solicitacao_grade?.length})</summary>{[...(p.revisoes_solicitacao_grade??[])].sort((a,b)=>b.reenviado_em.localeCompare(a.reenviado_em)).map(v=><p key={v.envio_id} className="mt-2 border-l border-white/15 pl-2 break-words">{new Date(v.reenviado_em).toLocaleString('pt-BR')} · Parecer anterior: {v.parecer_anterior??'—'}</p>)}</details>}
+          {p.tipo==='entrada' && p.estado==='devolvida' && p.solicitante_id===meuId && enviar && <CorrigirSolicitacao key={p.id+String(p.dados.link_externo)} pedido={p}/>}
         </article>
       })}
     </section>
@@ -909,11 +931,7 @@ export default function Conteudos() {
       {abaGrade==='uploads'&&acessoUploads?<CentralUploads aoAdicionar={(podeEnviar||podeEditar)&&(secoes.length>0||podeCategorias)?novoMaterial:undefined}/>:abaGrade==='gerenciamento'&&acessoGerenciamento?<>
         {sucesso && <p role="status" className="mb-4 rounded-xl bg-emerald-400/10 p-3 text-sm text-emerald-200">{sucesso}</p>}
         <CentralAprovacao revisao={revisaoGrade} catalogoStatus={catalogoStatus} podeCodigo={podeCodigo} podeStatus={administrador} referencia={referenciaNotificacao} meuId={perfil?.id} revisarEntrada={podeRevisarEntrada} revisarExclusao={podeRevisarExclusao} enviar={podeEnviar}
-          aoRevisar={()=>setRevisaoGrade(n=>n+1)} aoReenviar={pedido=>{
-            setTipoNome(pedido.dados.tipo_padrao??'CH');setDestinoNome(pedido.dados.destino_padrao_id??'');setComplementoNome(pedido.dados.complemento_padrao??'');setDataNome(pedido.dados.data_nome??dataLocal());setSemPermissaoCodigo(false)
-            setFormulario({...formularioInicial(pedido.dados.secao_id),codigo:'',titulo:pedido.dados.titulo,duracao_segundos:String(pedido.dados.duracao_segundos??''),link_externo:pedido.dados.link_externo??'',observacoes:pedido.dados.observacoes??'',vigencia_inicio:pedido.dados.vigencia_inicio??'',vigencia_fim:pedido.dados.vigencia_fim??''})
-            setConfirmouRevisao(false); setErro(''); setSucesso(''); setDialogo({modo:'novo'})
-          }}/>
+          aoRevisar={()=>setRevisaoGrade(n=>n+1)}/>
         {podeRevisarEntrada && <section className="mt-5 rounded-2xl border border-white/10 bg-[#1f1f1f] p-4 sm:p-6">
           <div className="flex flex-wrap items-center justify-between gap-3"><h2 className="text-lg font-bold scc-ux-section-title">Vigência dos materiais</h2><span className="rounded-lg bg-red-400/10 px-3 py-1 text-xs font-bold text-red-300">{vencidos.length} vencidos</span></div>
           <p className="mt-2 text-sm text-white/50">Materiais com prazo encerrado aguardam renovação ou retirada. A data final é inclusiva.</p>
