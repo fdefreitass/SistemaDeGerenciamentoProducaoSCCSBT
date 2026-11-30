@@ -3,6 +3,7 @@ import { Link, useLocation } from 'react-router'
 import { Bell, Mail, Megaphone, History, Settings, Workflow, FileText, ArrowRight, RefreshCw, LockKeyhole } from 'lucide-react'
 import { useAuth } from '../context/AuthContext'
 import { modoDemo, supabase } from '../lib/supabase'
+import EditorModelosEmail from '../components/EditorModelosEmail'
 
 const abas = [
   { id: 'automacoes', titulo: 'Automações', descricao: 'Eventos, destinatários e canais de comunicação.', Icone: Workflow, versao: 'V7.3' },
@@ -97,7 +98,7 @@ export default function CentralComunicacao() {
   return <main className="scc-fluid-content min-w-0 pb-20 pt-5 sm:pt-10">
     <div className="flex flex-wrap items-start justify-between gap-4">
       <div className="min-w-0">
-        <p className="text-[10px] font-bold uppercase tracking-widest text-[#e2fa00]">Administração · V7.1</p>
+        <p className="text-[10px] font-bold uppercase tracking-widest text-[#e2fa00]">Administração · V7.2</p>
         <h1 className="mt-3 text-3xl font-black sm:text-4xl scc-ux-title">Central de Comunicação</h1>
         <p className="mt-3 text-sm leading-6 text-white/55 scc-ux-subtitle">Gerencie a comunicação interna e a infraestrutura de e-mails em um só lugar.</p>
       </div>
@@ -125,7 +126,7 @@ export default function CentralComunicacao() {
     </nav>
 
     {!aba && <section className="mt-4 grid gap-3 md:grid-cols-2 xl:grid-cols-3">
-      {abas.map(({ id, titulo: nome, descricao, Icone, versao }) => <Link key={id} to={'/comunicacao?aba=' + id} className={painel + ' group flex items-start gap-3 transition hover:border-white/25 focus-visible:outline-2 focus-visible:outline-[#e2fa00]'}><span className="rounded-xl bg-white/5 p-3 text-white/80"><Icone size={21}/></span><span className="min-w-0 flex-1"><span className="block font-bold">{nome}</span><span className="mt-2 block text-xs leading-5 text-white/55">{descricao}</span><span className="mt-3 block text-[10px] font-bold uppercase tracking-wide text-white/45">{id === 'comunicados' || id === 'historico' ? 'Disponível · ampliação ' + versao : id === 'configuracoes' ? 'Consulta · controle ' + versao : 'Planejado · ' + versao}</span></span><ArrowRight size={17} className="mt-2 shrink-0 text-white/40 group-hover:text-white"/></Link>)}
+      {abas.map(({ id, titulo: nome, descricao, Icone, versao }) => <Link key={id} to={'/comunicacao?aba=' + id} className={painel + ' group flex items-start gap-3 transition hover:border-white/25 focus-visible:outline-2 focus-visible:outline-[#e2fa00]'}><span className="rounded-xl bg-white/5 p-3 text-white/80"><Icone size={21}/></span><span className="min-w-0 flex-1"><span className="block font-bold">{nome}</span><span className="mt-2 block text-xs leading-5 text-white/55">{descricao}</span><span className="mt-3 block text-[10px] font-bold uppercase tracking-wide text-white/45">{id === 'modelos' ? 'Disponível · rascunhos e teste' : id === 'comunicados' || id === 'historico' ? 'Disponível · ampliação ' + versao : id === 'configuracoes' ? 'Consulta · controle ' + versao : 'Planejado · ' + versao}</span></span><ArrowRight size={17} className="mt-2 shrink-0 text-white/40 group-hover:text-white"/></Link>)}
     </section>}
 
     {aba?.id === 'comunicados' && <section className={painel + ' mt-4'}>
@@ -160,9 +161,10 @@ export default function CentralComunicacao() {
       </div>
     </section>}
 
-    {(aba?.id === 'automacoes' || aba?.id === 'modelos') && <section className={painel + ' mt-4'}>
+    {aba?.id === 'modelos' && <EditorModelosEmail key={usuarioId}/>}
+    {aba?.id === 'automacoes' && <section className={painel + ' mt-4'}>
       <h2 className="text-xl font-extrabold scc-ux-section-title">{aba.titulo}</h2>
-      <p className="mt-3 text-sm leading-6 text-white/65">{aba.id === 'modelos' ? 'O editor de assuntos, textos, variáveis e prévias será disponibilizado na V7.2. O modelo utilizado pelo worker permanece intacto.' : 'A configuração por evento e canal será disponibilizada na V7.3. Nenhum novo gatilho será ativado nesta versão.'}</p>
+      <p className="mt-3 text-sm leading-6 text-white/65">A configuração por evento e canal será disponibilizada na V7.3. Nenhum novo gatilho será ativado nesta versão.</p>
       <p className="mt-4 inline-flex items-center gap-2 rounded-lg border border-white/10 px-3 py-2 text-xs font-semibold text-white/50"><LockKeyhole size={14}/> Planejado · {aba.versao}</p>
     </section>}
 
