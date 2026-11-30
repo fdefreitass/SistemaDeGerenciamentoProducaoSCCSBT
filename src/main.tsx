@@ -7,6 +7,7 @@ import { LimiteErro } from './components/PaginaErro'
 import FeedbackScc from './components/FeedbackScc'
 import { FilaUploadsProvider } from './context/FilaUploads'
 import './index.css'
+import './modernizacao.css'
 
 createRoot(document.getElementById('root')!).render(
   <StrictMode>

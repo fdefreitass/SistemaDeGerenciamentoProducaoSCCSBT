@@ -190,7 +190,7 @@ export default function MontarGrade({ podeEditar, podeExcluir }: { podeEditar: b
   }
   function pedirExclusao(tipo:'break'|'item',id:string,nome:string){setErro('');setConfirma('');setExclusao({tipo,id,nome})}
   return <main className="scc-fluid-content min-h-[calc(100svh-90px)] pb-20 pt-7 sm:pt-9">
-    <section className="rounded-[26px] border border-white/10 bg-[#1f1f1f] p-5 sm:p-7">
+    <section className="scc-v8-reveal rounded-[26px] border border-white/10 bg-[#1f1f1f] p-5 sm:p-7">
       <p className="text-[11px] font-bold uppercase tracking-[.18em] text-[#e2fa00] scc-ux-eyebrow">SCC PRODUÇÃO / OPERAÇÃO</p>
       <div className="mt-3 flex flex-wrap items-end justify-between gap-4">
         <div><h1 className="text-3xl font-extrabold tracking-tight sm:text-4xl scc-ux-title">Montar Grade</h1><p className="mt-2 text-sm text-white/50 scc-ux-subtitle">Organize os breaks diários com os materiais disponíveis na grade de programação.</p></div>

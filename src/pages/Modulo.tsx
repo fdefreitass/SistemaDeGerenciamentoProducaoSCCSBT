@@ -66,7 +66,7 @@ export default function Modulo({ titulo, descricao, cor }: ModuloProps) {
 
   return (
     <main className="scc-fluid-content pb-20 pt-9">
-      <div className="flex flex-wrap items-end justify-between gap-4">
+      <div className="scc-v8-reveal flex flex-wrap items-end justify-between gap-4">
         <div>
           <p className="text-[11px] font-bold uppercase tracking-[.18em] text-white/45">FLUXO DE PRODUÇÃO · SCC SBT</p>
           <h1 className="mt-4 flex items-center gap-3 text-[clamp(34px,4vw,54px)] font-extrabold tracking-[-.055em] scc-ux-title">

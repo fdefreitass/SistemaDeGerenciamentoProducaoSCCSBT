@@ -139,7 +139,7 @@ export default function MeuPerfil() {
   }
 
   return <main className="scc-fluid-content pb-20 pt-9">
-    <div className="mb-8">
+    <div className="scc-v8-reveal mb-8">
       <p className="text-xs font-bold uppercase tracking-[.18em] text-[#e2fa00]">CONFIGURAÇÕES DE CONTA</p>
       <h1 className="mt-3 text-3xl font-extrabold tracking-tight sm:text-4xl scc-ux-title">Meu Perfil</h1>
       <p className="mt-3 text-sm text-white/50 scc-ux-subtitle">Atualize suas informações pessoais sem alterar suas permissões de acesso.</p>
