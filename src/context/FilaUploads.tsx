@@ -8,7 +8,7 @@ export type EstadoFila='aguardando'|'enviando'|'registro'|'concluido'|'erro'|'ca
 export type DadosFila={titulo:string;destino_padrao_id:string;tipo_padrao:string;complemento_padrao:string;data_nome:string;secao_id:string;duracao_segundos:number;[k:string]:unknown}
 type Reenvio={solicitacaoId:string;linkAnterior:string;tituloOriginal:string}
 type Entrada={arquivo:File;dados:DadosFila;aprovacao:boolean;reenvio?:Reenvio}
-export type ItemFila={id:string;usuario:string;dados:DadosFila;aprovacao:boolean;reenvio?:Reenvio;arquivo:File|null;nomeArquivo:string;bytes:number;estado:EstadoFila;progresso:number;ordem:number;criadoEm:number;iniciado:boolean;resultado?:UploadDriveResultado;erro?:string}
+export type ItemFila={id:string;usuario:string;dados:DadosFila;aprovacao:boolean;reenvio?:Reenvio;arquivo:File|null;nomeArquivo:string;bytes:number;estado:EstadoFila;progresso:number;ordem:number;criadoEm:number;iniciado:boolean;resultado?:UploadDriveResultado;erro?:string;correcao?:{complemento:string;duracao:number}}
 type Contexto={itens:ItemFila[];pausada:boolean;pronta:boolean;erro:string;adicionar:(entrada:Entrada)=>Promise<void>;editar:(id:string,complemento:string,duracao:number)=>Promise<void>;pausar:()=>void;repetir:(id:string)=>Promise<void>;cancelar:(id:string)=>Promise<void>;mover:(id:string,delta:number)=>Promise<void>;limpar:()=>Promise<void>;revisao:number}
 const FilaContext=createContext<Contexto|null>(null)
 let dbPromise:Promise<IDBDatabase>|undefined
@@ -160,7 +160,31 @@ export function FilaUploadsProvider({children}:{children:ReactNode}){
   if(!/[A-Z0-9]/.test(extra)||extra.length>80)throw new Error('Informe um complemento válido de até 80 caracteres.')
   if(!Number.isInteger(duracao)||duracao<1||duracao>36000)throw new Error('Informe a duração inteira entre 1 e 36000 segundos.')
   const item=(await listar(usuario)).find(i=>i.id===id)
-  if(!item||item.reenvio||item.estado!=='aguardando'||item.iniciado)throw new Error('O envio já iniciou ou não pode ser editado.')
+  if(!item||item.reenvio)throw new Error('Este envio não pode ser editado.')
+  if(item.estado==='concluido'&&item.aprovacao&&item.resultado){
+   const db=supabase
+   if(!lockDisponivel)throw new Error('Use um navegador atualizado.')
+   await navigator.locks.request('scc-correcao:'+id,async()=>{
+    const atual=(await listar(usuario)).find(i=>i.id===id)
+    if(!atual||atual.estado!=='concluido'||!atual.aprovacao||atual.reenvio||!atual.resultado)throw new Error('Envio indisponível.')
+    if(atual.correcao&&(atual.correcao.complemento!==extra||atual.correcao.duracao!==duracao))throw new Error('Retome primeiro a correção pendente com os dados anteriores.')
+    const {data:{session},error}=await db.auth.getSession()
+    if(error||session?.user.id!==usuario||usuarioRef.current!==usuario)throw new Error('Sua sessão mudou. Entre novamente na conta original.')
+    const tentativa={...atual,correcao:{complemento:extra,duracao}}
+    await gravar(tentativa);await atualizar(usuario);avisar()
+    const resposta=await fetch('https://uppdvhtmvprtwtppcfdm.supabase.co/functions/v1/google-drive-corrigir-metadados',{method:'POST',headers:{Authorization:'Bearer '+session.access_token,'Content-Type':'application/json'},body:JSON.stringify({envio_id:id,complemento:extra,duracao}),signal:AbortSignal.timeout(85000)})
+    const retorno=await resposta.json()
+    if(!resposta.ok||!retorno.ok){
+     if(retorno.pendente===false){await gravar({...atual,correcao:undefined});await atualizar(usuario);avisar()}
+     throw new Error(retorno.error||'Não foi possível confirmar a correção. Tente novamente.')
+    }
+    if(typeof retorno.campos?.titulo!=='string'||retorno.campos?.complemento_padrao!==extra||retorno.campos?.duracao_segundos!==duracao||retorno.nome!==retorno.campos.titulo+'.mp4')throw new Error('O servidor não confirmou os dados corrigidos. Tente novamente.')
+    await gravar({...atual,correcao:undefined,dados:{...atual.dados,titulo:retorno.campos.titulo,complemento_padrao:extra,duracao_segundos:duracao},resultado:{...atual.resultado,nome:retorno.nome}})
+    await atualizar(usuario);if(usuarioRef.current===usuario)setRevisao(v=>v+1);avisar(true)
+   })
+   return
+  }
+  if(item.estado!=='aguardando'||item.iniciado)throw new Error('O envio já iniciou ou não pode ser editado.')
   const {data,error}=await supabase.from('destinos_padronizacao').select('id,tipo,nome,ativo,drive_folder_id').eq('id',item.dados.destino_padrao_id).single()
   if(error||!data?.ativo||!data.drive_folder_id||data.tipo!==item.dados.tipo_padrao)throw new Error('O destino original não está disponível.')
   const titulo=nomeMaterial(data.tipo,data.nome,extra,String(duracao),item.dados.data_nome)
@@ -176,7 +200,7 @@ export function FilaUploadsProvider({children}:{children:ReactNode}){
  const repetir=(id:string)=>acao((lista,s)=>{const i=lista.find(x=>x.id===id);if(i?.estado==='erro')s.put({...i,estado:'aguardando',erro:undefined,ordem:Math.max(Date.now(),...lista.map(j=>j.ordem+1))})})
  const cancelar=(id:string)=>acao((lista,s)=>{const i=lista.find(x=>x.id===id);if(!i||i.estado!=='aguardando'||i.iniciado)throw new Error('Somente itens ainda não iniciados podem ser cancelados.');s.put({...i,estado:'cancelado',arquivo:null})})
  const mover=(id:string,delta:number)=>acao((lista,s)=>{const livres=lista.filter(i=>i.estado==='aguardando'&&!i.iniciado),pos=livres.findIndex(i=>i.id===id),a=livres[pos],b=livres[pos+delta];if(pos<0||!a||!b)return;s.put({...a,ordem:b.ordem});s.put({...b,ordem:a.ordem})})
- const limpar=()=>acao((lista,s)=>{for(const i of lista)if(i.estado==='concluido'||i.estado==='cancelado')s.delete(i.id)})
+ const limpar=()=>acao((lista,s)=>{for(const i of lista)if((i.estado==='concluido'||i.estado==='cancelado')&&!i.correcao)s.delete(i.id)})
  return <FilaContext.Provider value={{itens:itensUsuario,pausada,pronta,erro,adicionar,editar,pausar,repetir,cancelar,mover,limpar,revisao}}>{children}</FilaContext.Provider>
 }
 export function useFilaUploads(){const c=useContext(FilaContext);if(!c)throw new Error('Fila de uploads indisponível.');return c}
