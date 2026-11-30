@@ -17,6 +17,7 @@ import PrimeiroAcesso from './pages/PrimeiroAcesso'
 import { can } from './lib/permissoes'
 import GestaoTarefas from './pages/GestaoTarefas'
 import RelatoriosProducao from './pages/RelatoriosProducao'
+import AtividadesProducao from './components/AtividadesProducao'
 import MontarGrade from './pages/MontarGrade'
 import CentralNotificacoes from './components/CentralNotificacoes'
 import { PaginaErro, AvisoSemConexao, useConexao } from './components/PaginaErro'
@@ -40,6 +41,7 @@ const titulos: Record<string, string> = {
   '/tarefas': 'GESTÃO DE TAREFAS',
   '/padronizacao': 'RELATÓRIOS DE PRODUÇÃO',
   '/relatorios': 'RELATÓRIOS DE PRODUÇÃO',
+  '/agenda': 'MINHA AGENDA',
   '/grade': 'GRADE DA PROGRAMAÇÃO',
   '/montar-grade': 'MONTAR GRADE',
 }
@@ -141,6 +143,7 @@ export default function App() {
   const itensMenu = [
     { rota: '/painel', texto: 'Visão geral', Icone: LayoutDashboard },
     ...(acessoTarefas ? [{ rota: '/tarefas', texto: 'Gestão de Tarefas', Icone: ClipboardList }] : []),
+    { rota: '/agenda', texto: 'Minha agenda', Icone: CalendarDays },
     ...(acessoRelatorios ? [{ rota: '/relatorios', texto: 'Relatórios de Produção', Icone: BarChart3 }] : []),
     ...(acessoBreak ? [{ rota: '/montar-grade', texto: 'Montar Grade', Icone: CalendarDays }] : []),
     ...(acessoGrade ? [
@@ -232,6 +235,7 @@ export default function App() {
         <Route path="/painel" element={<Home />} />
         <Route path="/tarefas" element={acessoTarefas ? <GestaoTarefas /> : <PaginaErro tipo="403" interno />} />
         <Route path="/padronizacao" element={<Navigate to="/relatorios" replace />} />
+        <Route path="/agenda" element={carregandoBreak&&!modoDemo ? <p className="p-10 text-center text-sm text-white/55">Carregando agenda...</p> : <main className="scc-fluid-content min-w-0 pb-16 pt-4 sm:pt-8"><AtividadesProducao agenda gestao={gestaoRelatorios} adm={hBreak?.cargo==='adm_desenvolvedor'}/></main>} />
         <Route path="/relatorios" element={carregandoBreak&&!modoDemo ? <p className="p-10 text-center text-sm text-white/55">Verificando acesso aos relatórios...</p> : acessoRelatorios ? <RelatoriosProducao gestao={gestaoRelatorios||modoDemo} adm={hBreak?.cargo==='adm_desenvolvedor'} /> : <PaginaErro tipo="403" interno />} />
         <Route path="/montar-grade" element={carregandoBreak ? <p className="p-10 text-center text-sm text-white/55">Verificando acesso à montagem de grade...</p> : acessoBreak ? <MontarGrade podeEditar={editarBreak} podeExcluir={excluirBreak} /> : <PaginaErro tipo="403" interno />} />
         <Route path="/grade" element={acessoGrade ? <Conteudos /> : <PaginaErro tipo="403" interno />} />
