@@ -4,6 +4,7 @@ import { BrowserRouter } from 'react-router'
 import { AuthProvider } from './context/AuthContext'
 import App from './App'
 import { LimiteErro } from './components/PaginaErro'
+import FeedbackScc from './components/FeedbackScc'
 import './index.css'
 
 createRoot(document.getElementById('root')!).render(
@@ -12,6 +13,7 @@ createRoot(document.getElementById('root')!).render(
       <AuthProvider>
         <BrowserRouter>
           <App />
+          <FeedbackScc />
         </BrowserRouter>
       </AuthProvider>
     </LimiteErro>
