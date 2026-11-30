@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react'
 import { supabase } from './supabase'
 export const capacidades=[
+ {chave:'grade.editar_material',grupo:'Central de Materiais',nome:'Editar registros de materiais',descricao:'Editar dados de materiais existentes. Não autoriza cadastro direto, duplicação, códigos ou status fora das regras do cargo.'},
  {chave:'grade.aprovar',grupo:'Central de Materiais',nome:'Aprovar ou devolver materiais',descricao:'Revisar envios de outros usuários. Não libera aprovação do próprio envio.'},
  {chave:'grade.revisar_exclusao',grupo:'Central de Materiais',nome:'Decidir solicitações de exclusão',descricao:'Aprovar ou devolver pedidos de exclusão já existentes.'},
  {chave:'grade.excluir_material',grupo:'Central de Materiais',nome:'Excluir material individual',descricao:'Excluir um registro da grade mediante confirmação. Não apaga arquivos no Drive nem libera ações em massa.'},
