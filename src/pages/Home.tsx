@@ -25,7 +25,8 @@ export default function Home() {
   const { perfil } = useAuth()
   const acessos=useAcessosIndividuais(perfil?.ativo&&!perfil.troca_senha_pendente?perfil.id:undefined)
   const acessoAprovacao=!modoDemo&&!!perfil?.ativo&&!perfil.troca_senha_pendente&&(perfil.papel==='producao'||acessos.permite('grade.aprovar')||acessos.permite('grade.revisar_exclusao'))
-  const aprovacoes=useAprovacoesPendentes(perfil?.id,acessoAprovacao)
+  const mostrarAprovacao=!modoDemo&&!!perfil?.ativo&&!perfil.troca_senha_pendente
+  const aprovacoes=useAprovacoesPendentes(perfil?.id,mostrarAprovacao)
   const { cores } = useCoresSecoes()
   const { cores: coresIndicadores } = useCoresIndicadores()
   const [materiais, setMateriais] = useState<Material[]>(modoDemo ? demoMateriais : [])
@@ -76,15 +77,17 @@ export default function Home() {
       {modoDemo && <p className="mt-7 rounded-xl border border-amber-500/20 bg-amber-500/5 p-3 text-xs font-semibold text-amber-300">Demonstração local: alterações não persistidas no servidor.</p>}
       {erro && <p role="alert" className="mt-7 rounded-xl border border-red-500/20 bg-red-500/5 p-4 text-sm text-red-300">{erro}</p>}
 
-      <div className={'scc-ux-home-kpis mt-5 grid grid-cols-2 gap-3 '+(acessoAprovacao?'lg:grid-cols-3 xl:grid-cols-5':'xl:grid-cols-4')}>
+      <div className={'scc-ux-home-kpis mt-5 grid grid-cols-2 gap-3 '+(mostrarAprovacao?'lg:grid-cols-3 xl:grid-cols-5':'xl:grid-cols-4')}>
         {[
           { nome: 'Materiais cadastrados', numero: contagem.total, cor: coresIndicadores.total, Icone: Layers3, rota: '/conteudos' },
           { nome: 'Em utilização', numero: contagem.uso, cor: coresIndicadores.em_utilizacao, Icone: CheckCircle2, rota: '/conteudos?filtro=uso' },
           { nome: 'Precisam atualizar', numero: contagem.atualizar, cor: coresIndicadores.precisa_atualizar, Icone: RefreshCcw, rota: '/conteudos?filtro=atualizar' },
           { nome: 'Precisam gravar', numero: contagem.gravar, cor: coresIndicadores.precisa_gravar, Icone: Clapperboard, rota: '/conteudos?filtro=gravar' },
-          ...(acessoAprovacao?[{nome:'Em aprovação',numero:aprovacoes.total,cor:'#fbbf24',Icone:ClipboardCheck,rota:'/grade?aba=gerenciamento'}]:[]),
-        ].map(kpi => (
-          <Link key={kpi.nome} to={kpi.rota} className="scc-ux-home-kpi group relative overflow-hidden rounded-2xl border border-white/[0.085] bg-[#1f1f1f] p-4 transition hover:border-white/25 hover:bg-[#292929] sm:p-5">
+          ...(mostrarAprovacao?[{nome:'Em aprovação',numero:aprovacoes.total,cor:'#fbbf24',Icone:ClipboardCheck,rota:'/grade?aba=gerenciamento'}]:[]),
+        ].map(kpi => {
+          const semAcesso=kpi.rota==='/grade?aba=gerenciamento'&&!acessoAprovacao
+          const Cartao=semAcesso?'div':Link
+          return <Cartao key={kpi.nome} to={kpi.rota} className="scc-ux-home-kpi group relative overflow-hidden rounded-2xl border border-white/[0.085] bg-[#1f1f1f] p-4 transition hover:border-white/25 hover:bg-[#292929] sm:p-5">
             <div className="flex items-center justify-between gap-3">
               <p className="text-[12px] font-semibold text-white/50">{kpi.nome}</p>
               <kpi.Icone size={19} style={{ color: kpi.cor }} />
@@ -92,10 +95,10 @@ export default function Home() {
             <p className="scc-ux-kpi-number mt-3 leading-none tabular-nums">{(kpi.rota==='/grade?aba=gerenciamento'?kpi.numero===null:carregando) ? '—' : kpi.numero}</p>
             <div className="mt-3 flex items-center justify-between">
               <span className="h-[3px] w-12 rounded-full" style={{ backgroundColor: kpi.cor }} />
-              <ArrowUpRight size={16} className="text-white/25 transition group-hover:text-white" />
+              {!semAcesso&&<ArrowUpRight size={16} className="text-white/25 transition group-hover:text-white" />}
             </div>
-          </Link>
-        ))}
+          </Cartao>
+        })}
       </div>
 
       <div className="scc-ux-section-heading mt-6 flex flex-wrap items-center justify-between gap-3">
