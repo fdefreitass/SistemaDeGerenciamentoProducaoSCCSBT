@@ -11,7 +11,7 @@ import PersonalizarGrade from '../components/PersonalizarGrade'
 import OrdenarMateriais from '../components/OrdenarMateriais'
 import StatusSecaoEmMassa from '../components/StatusSecaoEmMassa'
 import { useAcessosIndividuais } from '../lib/acessosIndividuais'
-import { useAprovacoesPendentes } from '../lib/useAprovacoesPendentes'
+import { useAprovacoesPendentes, type TotaisAprovacao } from '../lib/useAprovacoesPendentes'
 import CentralUploads from '../components/CentralUploads'
 import { useFilaUploads } from '../context/FilaUploads'
 import { confirmarScc, useFeedbackScc, processarScc, erroScc } from '../components/FeedbackScc'
@@ -135,8 +135,8 @@ function CorrigirSolicitacao({pedido}:{pedido:PedidoGrade}){
  if(emFila)return <div className="mt-4 flex flex-wrap items-center gap-2 rounded-lg border border-white/10 p-3 text-xs"><span className={emFila.estado==='erro'?'text-red-300':'text-amber-300'}>{emFila.estado==='erro'?'Correção com erro — tente novamente na fila':'Correção na fila · '+emFila.progresso+'%'}</span><Link to="/grade?aba=uploads" className="font-bold text-[#e2fa00]">Acompanhar upload</Link></div>
  return <div className="mt-4">{!aberto?<button type="button" onClick={()=>setAberto(true)} className="rounded-xl border border-white/20 px-4 py-2.5 text-xs font-bold">Corrigir e reenviar</button>:<div className="space-y-3 rounded-xl border border-white/15 bg-[#181818] p-4"><h4 className="text-sm font-bold">Reenviar versão corrigida</h4><p className="text-xs leading-5 text-white/60">O mesmo card, a duração e a identificação original serão mantidos. Selecione o MP4 corrigido; o arquivo anterior será preservado no Drive.</p><input aria-label="Vídeo corrigido" type="file" accept=".mp4,video/mp4" disabled={ocupado} onChange={e=>setArquivo(e.target.files?.[0]??null)} className="block w-full min-w-0 text-xs text-white/70 file:mr-2 file:rounded-lg file:border-0 file:bg-white/10 file:px-3 file:py-2 file:text-white"/><label className="flex items-center gap-2 text-xs text-white/65"><input type="checkbox" checked={confirmado} disabled={ocupado} onChange={e=>setConfirmado(e.target.checked)} className="accent-[#e2fa00]"/> Confirmo que os ajustes solicitados foram realizados.</label><div className="flex flex-wrap gap-2"><button type="button" disabled={ocupado} onClick={()=>{setAberto(false);setArquivo(null);setConfirmado(false)}} className="rounded-xl border border-white/15 px-4 py-2.5 text-xs">Cancelar</button><button type="button" disabled={ocupado||!arquivo||!confirmado||!fila.pronta} onClick={()=>void reenviar()} className="rounded-xl bg-[#e2fa00] px-4 py-2.5 text-xs font-bold text-black disabled:opacity-40">Reenviar para aprovação</button></div></div>}</div>
 }
-function CentralAprovacao({ meuId, revisarEntrada, revisarExclusao, enviar, aoRevisar, referencia, podeCodigo, podeStatus, catalogoStatus, revisao }: {
-  revisao:number; meuId?: string; revisarEntrada: boolean; revisarExclusao: boolean; enviar: boolean; referencia?: string; podeCodigo:boolean; podeStatus:boolean; catalogoStatus:StatusConfig[];
+function CentralAprovacao({ meuId, revisarEntrada, revisarExclusao, enviar, aoRevisar, referencia, podeCodigo, podeStatus, catalogoStatus, revisao, totaisGlobais, erroTotais }: {
+  totaisGlobais:TotaisAprovacao|null; erroTotais:boolean; revisao:number; meuId?: string; revisarEntrada: boolean; revisarExclusao: boolean; enviar: boolean; referencia?: string; podeCodigo:boolean; podeStatus:boolean; catalogoStatus:StatusConfig[];
   aoRevisar: () => void;
 }) {
   const [pedidos, setPedidos] = useState<PedidoGrade[]>([])
@@ -246,11 +246,11 @@ function CentralAprovacao({ meuId, revisarEntrada, revisarExclusao, enviar, aoRe
     <div className="rounded-[22px] border border-white/10 bg-[#1f1f1f] p-4 sm:p-6">
       <p className="text-[10px] font-extrabold uppercase tracking-widest text-[#e2fa00] scc-ux-eyebrow">SCC PRODUÇÃO / CONFERÊNCIA</p>
       <h1 className="mt-2 flex items-center gap-2 text-xl font-extrabold sm:text-2xl scc-ux-title"><ClipboardCheck size={22} className="shrink-0 text-[#e2fa00]"/> Central de Aprovação</h1>
-      <p className="mt-2 text-xs leading-5 text-white/55 sm:text-sm scc-ux-subtitle">Acompanhe a situação dos materiais enviados.</p>
+      <p className="mt-2 text-xs leading-5 text-white/55 sm:text-sm scc-ux-subtitle">Acompanhe os totais de toda a operação. A lista abaixo mostra apenas as solicitações que você tem permissão para consultar.</p>
       <div className="mt-4 grid grid-cols-2 gap-2 sm:grid-cols-4">
-        {([{id:'pendente',nome:'Em aprovação',cor:'#fbbf24'},{id:'aprovada',nome:'Aprovados',cor:'#36d6ad'},{id:'devolvida',nome:'Precisa de ajustes',cor:'#f87171'},{id:'todos',nome:'Todos',cor:'#e2fa00'}] as const).map(k=><button key={k.id} type="button" aria-pressed={filtroPedidos===k.id} onClick={()=>setFiltroPedidos(k.id)} className={'relative min-w-0 rounded-xl border bg-[#141414] p-3 text-left transition '+(filtroPedidos===k.id?'border-white/45':'border-white/10 hover:border-white/25')}><span className="block text-[11px] font-semibold leading-tight text-white/60">{k.nome}</span><span className="mt-1 flex items-center justify-between gap-1 text-xl font-extrabold tabular-nums" style={{color:k.cor}}>{carregando?'—':pedidos.filter(p=>k.id==='todos'||p.estado===k.id).length}{filtroPedidos===k.id&&<Check size={14}/>}</span></button>)}
+        {([{id:'pendente',nome:'Em aprovação',cor:'#fbbf24'},{id:'aprovada',nome:'Aprovados',cor:'#36d6ad'},{id:'devolvida',nome:'Precisa de ajustes',cor:'#f87171'},{id:'todos',nome:'Todos',cor:'#e2fa00'}] as const).map(k=><button key={k.id} type="button" aria-pressed={filtroPedidos===k.id} onClick={()=>setFiltroPedidos(k.id)} className={'relative min-w-0 rounded-xl border bg-[#141414] p-3 text-left transition '+(filtroPedidos===k.id?'border-white/45':'border-white/10 hover:border-white/25')}><span className="block text-[11px] font-semibold leading-tight text-white/60">{k.nome}</span><span className="mt-1 flex items-center justify-between gap-1 text-xl font-extrabold tabular-nums" style={{color:k.cor}}>{totaisGlobais?.[k.id]??'—'}{filtroPedidos===k.id&&<Check size={14}/>}</span></button>)}
       </div>
-      <div className="mt-3 flex items-center gap-2 text-[11px] text-white/45" role="status"><span className={'h-2 w-2 shrink-0 rounded-full '+(falhaConsulta?'bg-amber-400':'bg-emerald-400')}/>{falhaConsulta?'Conexão instável. Tentaremos novamente automaticamente.':'Atualização automática a cada 60 segundos'}</div>
+      <div className="mt-3 flex items-center gap-2 text-[11px] text-white/45" role="status"><span className={'h-2 w-2 shrink-0 rounded-full '+(falhaConsulta||erroTotais?'bg-amber-400':'bg-emerald-400')}/>{falhaConsulta||erroTotais?'Conexão instável. Tentaremos novamente automaticamente.':'Atualização automática a cada 60 segundos'}</div>
     </div>
     {erro && <p role="alert" className="mt-4 rounded-xl bg-red-400/10 p-3 text-sm text-red-200">{erro}</p>}
     {sucesso && <p role="status" className="mt-4 rounded-xl bg-emerald-400/10 p-3 text-sm text-emerald-200">{sucesso}</p>}
@@ -431,7 +431,7 @@ export default function Conteudos() {
   const [motivoExclusao, setMotivoExclusao] = useState('')
   const [confirmouRevisao, setConfirmouRevisao] = useState(false)
   const [revisaoGrade, setRevisaoGrade] = useState(0)
-  const aprovacoesPendentes=useAprovacoesPendentes(perfil?.id,acessoGerenciamento,revisaoGrade)
+  const aprovacoesPendentes=useAprovacoesPendentes(perfil?.id,!!perfil?.ativo&&!perfil.troca_senha_pendente,revisaoGrade)
   useEffect(()=>{if(filaUploads.revisao>0)setRevisaoGrade(n=>n+1)},[filaUploads.revisao])
   const [secoes, setSecoes] = useState<Secao[]>(modoDemo ? demoSecoes : [])
   const [materiais, setMateriais] = useState<Material[]>(modoDemo ? demoMateriais : [])
@@ -974,7 +974,7 @@ export default function Conteudos() {
       </nav>}
       {abaGrade==='uploads'&&acessoUploads?<CentralUploads aoAdicionar={(podeEnviar||podeEditar)&&(secoes.length>0||podeCategorias)?novoMaterial:undefined}/>:abaGrade==='gerenciamento'&&acessoGerenciamento?<>
         {sucesso && <p role="status" className="mb-4 rounded-xl bg-emerald-400/10 p-3 text-sm text-emerald-200">{sucesso}</p>}
-        <CentralAprovacao revisao={revisaoGrade} catalogoStatus={catalogoStatus} podeCodigo={podeCodigo} podeStatus={administrador} referencia={referenciaNotificacao} meuId={perfil?.id} revisarEntrada={podeRevisarEntrada} revisarExclusao={podeRevisarExclusao} enviar={podeEnviar}
+        <CentralAprovacao totaisGlobais={aprovacoesPendentes.totais} erroTotais={aprovacoesPendentes.erro} revisao={revisaoGrade} catalogoStatus={catalogoStatus} podeCodigo={podeCodigo} podeStatus={administrador} referencia={referenciaNotificacao} meuId={perfil?.id} revisarEntrada={podeRevisarEntrada} revisarExclusao={podeRevisarExclusao} enviar={podeEnviar}
           aoRevisar={()=>setRevisaoGrade(n=>n+1)}/>
         {podeRevisarEntrada && <section className="mt-5 rounded-2xl border border-white/10 bg-[#1f1f1f] p-4 sm:p-6">
           <div className="flex flex-wrap items-center justify-between gap-3"><h2 className="text-lg font-bold scc-ux-section-title">Vigência dos materiais</h2><span className="rounded-lg bg-red-400/10 px-3 py-1 text-xs font-bold text-red-300">{vencidos.length} vencidos</span></div>
@@ -1013,11 +1013,11 @@ export default function Conteudos() {
         {personalizandoIndicadores&&podePersonalizar&&configPronta&&<PersonalizarGrade status={catalogoStatus} visores={visores} recarregar={carregarConfig} fechar={()=>setPersonalizandoIndicadores(false)}/>}
         {visores.length>0&&<div className="relative z-10 mt-5 grid grid-cols-2 gap-3 md:gap-3" >
           <div className="col-span-2 grid grid-cols-2 gap-3 md:gap-4 lg:grid-cols-[repeat(auto-fit,minmax(180px,1fr))]">
-          {visores.filter(kpi=>!indicadorAprovacao(kpi)||acessoGerenciamento).map(kpi=>{
+          {visores.map(kpi=>{
             const cor=kpi.cor_hex
             const selecionado=!indicadorAprovacao(kpi)&&!busca.trim()&&!alvoNotificacao&&filtroSecao==='todas'&&filtroResponsavel==='todos'&&(kpi.grupo==='grade'?filtroGrade===kpi.valor&&filtroProducao==='todos':kpi.grupo==='producao'?filtroProducao===kpi.valor&&filtroGrade==='todas':filtroGrade==='todas'&&filtroProducao==='todos')
             return <button key={kpi.id} type="button" aria-label={'Filtrar materiais: ' + kpi.titulo}
-              aria-pressed={selecionado} onClick={() => filtrarPorIndicador(kpi)}
+              aria-pressed={selecionado} disabled={indicadorAprovacao(kpi)&&!acessoGerenciamento} onClick={() => filtrarPorIndicador(kpi)}
               style={{ '--kpi-cor': cor } as CSSProperties}
               className="scc-materials-stat relative flex min-h-[132px] cursor-pointer flex-col justify-between overflow-hidden rounded-[18px] border border-white/[0.085] bg-[#141414] px-5 py-5 text-left sm:px-6">
               <span className="absolute inset-x-0 top-0 h-[3px] opacity-80" style={{ backgroundColor: cor }} aria-hidden="true" />
