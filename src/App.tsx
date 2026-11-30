@@ -5,6 +5,7 @@ import { useAuth } from './context/AuthContext'
 import { modoDemo, supabase } from './lib/supabase'
 import logoBranca from './assets/SCC SBT BRANCA.png'
 import Avatar from './components/Avatar'
+import AberturaAcesso from './components/AberturaAcesso'
 import MeuPerfil from './pages/MeuPerfil'
 import BoasVindas from './pages/BoasVindas'
 import Conteudos from './pages/Conteudos'
@@ -47,7 +48,7 @@ const titulos: Record<string, string> = {
 }
 
 export default function App() {
-  const { carregando, email, perfil, erro, sair } = useAuth()
+  const { carregando, faseAcesso, email, perfil, erro, sair } = useAuth()
   const { pathname } = useLocation()
   const online=useConexao()
   const [menuAberto, setMenuAberto] = useState(false)
@@ -115,11 +116,7 @@ export default function App() {
   if (!modoDemo) {
     if (!supabase) return <PaginaErro tipo="500" descricao="Não foi possível inicializar o sistema. Tente novamente ou informe a equipe responsável." />
     if (!online && !perfil?.ativo) return <PaginaErro tipo="offline" />
-    if (carregando) return (
-      <main className="flex min-h-screen items-center justify-center bg-[#050505] text-white/65">
-        Validando seu acesso…
-      </main>
-    )
+    if (carregando) return <AberturaAcesso fase={faseAcesso} />
     if (erro && !email) return <PaginaErro tipo={!online?'offline':'500'} descricao="Não foi possível validar a sessão. Tente novamente." />
     if (!email) return pathname === '/login' ? <Login /> : <Navigate to="/login" replace />
     if (erro) return <PaginaErro tipo={!online?'offline':'500'} descricao="Não foi possível validar seu acesso. Tente novamente." aoSair={()=>void sair()} />
@@ -235,9 +232,9 @@ export default function App() {
         <Route path="/painel" element={<Home />} />
         <Route path="/tarefas" element={acessoTarefas ? <GestaoTarefas /> : <PaginaErro tipo="403" interno />} />
         <Route path="/padronizacao" element={<Navigate to="/relatorios" replace />} />
-        <Route path="/agenda" element={carregandoBreak&&!modoDemo ? <p className="p-10 text-center text-sm text-white/55">Carregando agenda...</p> : <main className="scc-fluid-content min-w-0 pb-16 pt-4 sm:pt-8"><AtividadesProducao agenda gestao={gestaoRelatorios} adm={hBreak?.cargo==='adm_desenvolvedor'}/></main>} />
-        <Route path="/relatorios" element={carregandoBreak&&!modoDemo ? <p className="p-10 text-center text-sm text-white/55">Verificando acesso aos relatórios...</p> : acessoRelatorios ? <RelatoriosProducao gestao={gestaoRelatorios||modoDemo} adm={hBreak?.cargo==='adm_desenvolvedor'} /> : <PaginaErro tipo="403" interno />} />
-        <Route path="/montar-grade" element={carregandoBreak ? <p className="p-10 text-center text-sm text-white/55">Verificando acesso à montagem de grade...</p> : acessoBreak ? <MontarGrade podeEditar={editarBreak} podeExcluir={excluirBreak} /> : <PaginaErro tipo="403" interno />} />
+        <Route path="/agenda" element={carregandoBreak&&!modoDemo ? <AberturaAcesso compacta fase="permissoes" /> : <main className="scc-fluid-content min-w-0 pb-16 pt-4 sm:pt-8"><AtividadesProducao agenda gestao={gestaoRelatorios} adm={hBreak?.cargo==='adm_desenvolvedor'}/></main>} />
+        <Route path="/relatorios" element={carregandoBreak&&!modoDemo ? <AberturaAcesso compacta fase="permissoes" /> : acessoRelatorios ? <RelatoriosProducao gestao={gestaoRelatorios||modoDemo} adm={hBreak?.cargo==='adm_desenvolvedor'} /> : <PaginaErro tipo="403" interno />} />
+        <Route path="/montar-grade" element={carregandoBreak ? <AberturaAcesso compacta fase="permissoes" /> : acessoBreak ? <MontarGrade podeEditar={editarBreak} podeExcluir={excluirBreak} /> : <PaginaErro tipo="403" interno />} />
         <Route path="/grade" element={acessoGrade ? <Conteudos /> : <PaginaErro tipo="403" interno />} />
         <Route path="/conteudos" element={acessoGrade ? <Conteudos /> : <PaginaErro tipo="403" interno />} />
         <Route path="/gravacao" element={acessoGrade ? <Modulo titulo="Gravação" descricao="Controle de novas gravações e demandas." cor="#FF6900" /> : <PaginaErro tipo="403" interno />} />
