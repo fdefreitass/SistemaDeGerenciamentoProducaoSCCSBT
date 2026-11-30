@@ -9,7 +9,7 @@ import { useCoresSecoes, corDaSecao, paletaSecoes } from '../lib/coresSecoes'
 import { useConfigGrade, opcoesStatus, type StatusConfig, type IndicadorConfig } from '../lib/configGrade'
 import PersonalizarGrade from '../components/PersonalizarGrade'
 import OrdenarMateriais from '../components/OrdenarMateriais'
-import { confirmarScc } from '../components/FeedbackScc'
+import { confirmarScc, useFeedbackScc, processarScc } from '../components/FeedbackScc'
 import Avatar from '../components/Avatar'
 import { useAuth } from '../context/AuthContext'
 import CampoData from '../components/CampoData'
@@ -109,6 +109,7 @@ function CentralAprovacao({ meuId, revisarEntrada, revisarExclusao, enviar, aoRe
   const [salvando, setSalvando] = useState(false)
   const [erro, setErro] = useState('')
   const [sucesso, setSucesso] = useState('')
+  useFeedbackScc(erro,sucesso)
   async function consultar() {
     if (!supabase) throw new Error('Banco indisponível.')
     const { data, error } = await supabase.from('solicitacoes_grade')
@@ -242,6 +243,7 @@ function AtribuirMaterial({material,fechar,aoSalvar}:{material:Material;fechar:(
   const [carregando,setCarregando]=useState(true)
   const [salvando,setSalvando]=useState(false)
   const [erro,setErro]=useState('')
+  useFeedbackScc(erro)
   useEffect(()=>{
     if(!supabase)return
     let ativo=true
@@ -452,6 +454,8 @@ export default function Conteudos() {
   const [salvando, setSalvando] = useState(false)
   const [erro, setErro] = useState('')
   const [sucesso, setSucesso] = useState('')
+  useFeedbackScc(erro,sucesso,!!estadoEnvio)
+  useFeedbackScc(erroSecaoModal)
 
   useEffect(() => {
     const params = new URLSearchParams(search)
@@ -654,13 +658,15 @@ export default function Conteudos() {
     setSalvando(true)
     setErro('')
     setSucesso('')
+    const feedback=processarScc('Atualizando o status do material.')
     try {
       const atualizado = modoDemo
         ? { ...material, [chave]: valor }
         : await atualizarMaterial(material.id, { [chave]: valor })
       setMateriais(atual => atual.map(m => m.id === atualizado.id ? atualizado : m))
+      feedback.sucesso('Status atualizado com sucesso.')
     } catch {
-      setErro('Não foi possível atualizar o status; o valor anterior foi mantido.')
+      feedback.fechar();setErro('Não foi possível atualizar o status; o valor anterior foi mantido.')
     } finally { setSalvando(false) }
   }
 
@@ -1065,7 +1071,7 @@ export default function Conteudos() {
               </div>}
             </div>}
 
-            {ordenandoSecao===secao.id&&podePersonalizar&&<OrdenarMateriais key={secao.id} secaoId={secao.id} itens={todosSecao} fechar={()=>setOrdenandoSecao(null)} aoSalvar={ids=>{setOrdensMateriais(v=>{const nova={...v};if(ids===null)delete nova[secao.id];else nova[secao.id]=ids;return nova});setOrdenandoSecao(null);setSucesso('Ordem dos materiais salva para toda a equipe.')}}/>}
+            {ordenandoSecao===secao.id&&podePersonalizar&&<OrdenarMateriais key={secao.id} secaoId={secao.id} itens={todosSecao} fechar={()=>setOrdenandoSecao(null)} aoSalvar={ids=>{setOrdensMateriais(v=>{const nova={...v};if(ids===null)delete nova[secao.id];else nova[secao.id]=ids;return nova});setOrdenandoSecao(null)}}/>}
             {aberta && <div className="overflow-x-auto">
               <table className="scc-material-table min-w-[1300px] w-full table-fixed border-collapse text-left" aria-label={'Materiais da seção ' + secao.nome}>
                 <colgroup>
