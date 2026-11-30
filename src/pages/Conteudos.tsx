@@ -9,6 +9,7 @@ import { useCoresSecoes, corDaSecao, paletaSecoes } from '../lib/coresSecoes'
 import { useConfigGrade, opcoesStatus, type StatusConfig, type IndicadorConfig } from '../lib/configGrade'
 import PersonalizarGrade from '../components/PersonalizarGrade'
 import OrdenarMateriais from '../components/OrdenarMateriais'
+import StatusSecaoEmMassa from '../components/StatusSecaoEmMassa'
 import CentralUploads from '../components/CentralUploads'
 import { useFilaUploads } from '../context/FilaUploads'
 import { confirmarScc, useFeedbackScc, processarScc, erroScc } from '../components/FeedbackScc'
@@ -1127,6 +1128,7 @@ export default function Conteudos() {
                   </button>
                 </div>
               </div>}
+              {administrador&&!modoDemo&&configPronta&&<StatusSecaoEmMassa key={secao.id} secaoId={secao.id} catalogo={catalogoStatus} desabilitado={salvando} aoConcluir={()=>setRevisaoGrade(n=>n+1)}/>}
               {administrador && <div className="mt-6 flex flex-wrap items-center justify-between gap-4 border-t border-red-400/15 pt-5">
                 <div>
                   <p className="text-sm font-bold text-white/80">Remover seção</p>
