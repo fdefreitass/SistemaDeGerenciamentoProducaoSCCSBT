@@ -2,13 +2,14 @@ import { createContext, useContext, useEffect, useRef, useState, type ReactNode 
 import { useAuth } from './AuthContext'
 import { supabase, modoDemo } from '../lib/supabase'
 import { uploadDrive, type UploadDriveResultado } from '../services/uploadDrive'
+import { nomeMaterial, normalizeName } from '../lib/nomeMaterial'
 
 export type EstadoFila='aguardando'|'enviando'|'registro'|'concluido'|'erro'|'cancelado'
 export type DadosFila={titulo:string;destino_padrao_id:string;tipo_padrao:string;complemento_padrao:string;data_nome:string;secao_id:string;duracao_segundos:number;[k:string]:unknown}
 type Reenvio={solicitacaoId:string;linkAnterior:string;tituloOriginal:string}
 type Entrada={arquivo:File;dados:DadosFila;aprovacao:boolean;reenvio?:Reenvio}
 export type ItemFila={id:string;usuario:string;dados:DadosFila;aprovacao:boolean;reenvio?:Reenvio;arquivo:File|null;nomeArquivo:string;bytes:number;estado:EstadoFila;progresso:number;ordem:number;criadoEm:number;iniciado:boolean;resultado?:UploadDriveResultado;erro?:string}
-type Contexto={itens:ItemFila[];pausada:boolean;pronta:boolean;erro:string;adicionar:(entrada:Entrada)=>Promise<void>;pausar:()=>void;repetir:(id:string)=>Promise<void>;cancelar:(id:string)=>Promise<void>;mover:(id:string,delta:number)=>Promise<void>;limpar:()=>Promise<void>;revisao:number}
+type Contexto={itens:ItemFila[];pausada:boolean;pronta:boolean;erro:string;adicionar:(entrada:Entrada)=>Promise<void>;editar:(id:string,complemento:string,duracao:number)=>Promise<void>;pausar:()=>void;repetir:(id:string)=>Promise<void>;cancelar:(id:string)=>Promise<void>;mover:(id:string,delta:number)=>Promise<void>;limpar:()=>Promise<void>;revisao:number}
 const FilaContext=createContext<Contexto|null>(null)
 let dbPromise:Promise<IDBDatabase>|undefined
 function banco(){
@@ -153,10 +154,29 @@ export function FilaUploadsProvider({children}:{children:ReactNode}){
  }
  function pausar(){if(!usuario)return;const p=!pausaRef.current;pausaRef.current=p;setPausada(p);try{localStorage.setItem(chavePausa(usuario),p?'1':'0')}catch{/* pausa válida nesta aba */}avisar()}
  async function acao(fn:(lista:ItemFila[],s:IDBObjectStore)=>void){if(!usuario)throw new Error('Sessão inválida.');await modificar(usuario,fn);await atualizar(usuario);avisar()}
+ async function editar(id:string,complemento:string,duracao:number){
+  if(!supabase||!usuario)throw new Error('Sessão inválida.')
+  const extra=normalizeName(complemento)
+  if(!/[A-Z0-9]/.test(extra)||extra.length>80)throw new Error('Informe um complemento válido de até 80 caracteres.')
+  if(!Number.isInteger(duracao)||duracao<1||duracao>36000)throw new Error('Informe a duração inteira entre 1 e 36000 segundos.')
+  const item=(await listar(usuario)).find(i=>i.id===id)
+  if(!item||item.reenvio||item.estado!=='aguardando'||item.iniciado)throw new Error('O envio já iniciou ou não pode ser editado.')
+  const {data,error}=await supabase.from('destinos_padronizacao').select('id,tipo,nome,ativo,drive_folder_id').eq('id',item.dados.destino_padrao_id).single()
+  if(error||!data?.ativo||!data.drive_folder_id||data.tipo!==item.dados.tipo_padrao)throw new Error('O destino original não está disponível.')
+  const titulo=nomeMaterial(data.tipo,data.nome,extra,String(duracao),item.dados.data_nome)
+  if(!titulo||titulo.length>180)throw new Error('O nome padronizado é inválido ou muito longo.')
+  await acao((lista,store)=>{
+   const atual=lista.find(i=>i.id===id)
+   if(!atual||atual.reenvio||atual.estado!=='aguardando'||atual.iniciado)throw new Error('O upload já iniciou. Nenhuma alteração foi feita.')
+   if(atual.dados.titulo!==item.dados.titulo||atual.dados.complemento_padrao!==item.dados.complemento_padrao||atual.dados.duracao_segundos!==item.dados.duracao_segundos)throw new Error('O item foi alterado em outra aba. Confira os dados novamente.')
+   if(lista.some(i=>i.id!==id&&i.estado!=='cancelado'&&i.dados.destino_padrao_id===atual.dados.destino_padrao_id&&i.dados.titulo===titulo))throw new Error('Já existe este nome na fila.')
+   store.put({...atual,dados:{...atual.dados,titulo,complemento_padrao:extra,duracao_segundos:duracao}})
+  })
+ }
  const repetir=(id:string)=>acao((lista,s)=>{const i=lista.find(x=>x.id===id);if(i?.estado==='erro')s.put({...i,estado:'aguardando',erro:undefined,ordem:Math.max(Date.now(),...lista.map(j=>j.ordem+1))})})
  const cancelar=(id:string)=>acao((lista,s)=>{const i=lista.find(x=>x.id===id);if(!i||i.estado!=='aguardando'||i.iniciado)throw new Error('Somente itens ainda não iniciados podem ser cancelados.');s.put({...i,estado:'cancelado',arquivo:null})})
  const mover=(id:string,delta:number)=>acao((lista,s)=>{const livres=lista.filter(i=>i.estado==='aguardando'&&!i.iniciado),pos=livres.findIndex(i=>i.id===id),a=livres[pos],b=livres[pos+delta];if(pos<0||!a||!b)return;s.put({...a,ordem:b.ordem});s.put({...b,ordem:a.ordem})})
  const limpar=()=>acao((lista,s)=>{for(const i of lista)if(i.estado==='concluido'||i.estado==='cancelado')s.delete(i.id)})
- return <FilaContext.Provider value={{itens:itensUsuario,pausada,pronta,erro,adicionar,pausar,repetir,cancelar,mover,limpar,revisao}}>{children}</FilaContext.Provider>
+ return <FilaContext.Provider value={{itens:itensUsuario,pausada,pronta,erro,adicionar,editar,pausar,repetir,cancelar,mover,limpar,revisao}}>{children}</FilaContext.Provider>
 }
 export function useFilaUploads(){const c=useContext(FilaContext);if(!c)throw new Error('Fila de uploads indisponível.');return c}
