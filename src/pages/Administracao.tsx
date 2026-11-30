@@ -1,3 +1,4 @@
+import { useFeedbackScc, sucessoScc } from '../components/FeedbackScc'
 import { useEffect, useState } from 'react'
 import { Link } from 'react-router'
 import { Check, Copy, KeyRound, LockKeyhole, RefreshCw, Search, ShieldAlert, ShieldCheck, Trash2, UserRoundX, UserRoundCheck, X } from 'lucide-react'
@@ -158,6 +159,7 @@ export default function Administracao() {
   const [nomeDigitado, setNomeDigitado] = useState('')
   const [processandoGestao, setProcessandoGestao] = useState(false)
   const [sucesso, setSucesso] = useState('')
+  useFeedbackScc(erro,sucesso)
 
   async function carregar() {
     if (!administrador) return
@@ -202,6 +204,7 @@ export default function Administracao() {
       setSenhaProvisoria(nova)
       setConfirma(false)
       await carregar()
+      sucessoScc('Senha redefinida. Copie a senha provisória na tela anterior.')
     } catch (e) {
       setErro(e instanceof Error ? e.message : 'Falha ao redefinir senha.')
     } finally {
