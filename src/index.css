@@ -1411,11 +1411,21 @@ body { overflow-x: hidden; }
  .scc-app-body .scc-materials-overview .scc-materials-stat {min-height:86px;padding:10px 12px}
  .scc-app-body .scc-materials-overview .scc-materials-input {height:44px;font-size:16px}
  .scc-app-body .scc-material-table td:nth-child(4),.scc-app-body .scc-material-table td:nth-child(5) {grid-column:auto}
- .scc-app-body .scc-material-table td:nth-child(4) select,.scc-app-body .scc-material-table td:nth-child(5) select {font-size:14px}
+ .scc-app-body .scc-material-table td:nth-child(4) select,.scc-app-body .scc-material-table td:nth-child(5) select {font-size:16px}
+ .scc-app-body .scc-app-header-inner button {min-height:44px}
  .scc-app-body .scc-ux-home-work > section {padding-inline:0}
  .scc-app-body .scc-ux-home-work > section:last-child {padding:14px}
 }
-@media(max-width:359px){
+@media(max-width:479px){
  .scc-app-body .scc-material-table td:nth-child(4),.scc-app-body .scc-material-table td:nth-child(5) {grid-column:1/-1}
  .scc-app-body .scc-ux-title {font-size:23px}
 }
+
+/* Diálogos operacionais em portais: mesma hierarquia, sem tocar no login. */
+:is(.scc-material-form,.scc-task-detail-modal,.scc-mobile-modal) h2.scc-ux-section-title {
+ font-family:var(--font-heading);font-size:22px;font-weight:650;line-height:1.25;letter-spacing:-.02em;
+}
+:is(.scc-material-form,.scc-task-detail-modal,.scc-mobile-modal) .scc-ux-subtitle {
+ font-family:var(--font-sans);font-size:14px;line-height:1.55;color:rgba(255,255,255,.65);font-weight:400;
+}
+@media(max-width:767px){:is(.scc-material-form,.scc-task-detail-modal,.scc-mobile-modal) h2.scc-ux-section-title{font-size:20px}}
