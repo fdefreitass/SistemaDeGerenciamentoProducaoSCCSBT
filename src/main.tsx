@@ -5,6 +5,7 @@ import { AuthProvider } from './context/AuthContext'
 import App from './App'
 import { LimiteErro } from './components/PaginaErro'
 import FeedbackScc from './components/FeedbackScc'
+import { FilaUploadsProvider } from './context/FilaUploads'
 import './index.css'
 
 createRoot(document.getElementById('root')!).render(
@@ -12,8 +13,10 @@ createRoot(document.getElementById('root')!).render(
     <LimiteErro>
       <AuthProvider>
         <BrowserRouter>
-          <App />
-          <FeedbackScc />
+          <FilaUploadsProvider>
+            <App />
+            <FeedbackScc />
+          </FilaUploadsProvider>
         </BrowserRouter>
       </AuthProvider>
     </LimiteErro>
