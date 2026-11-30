@@ -36,12 +36,21 @@ Deno.serve(async(req)=>{
   const janela=Math.floor(Date.now()/300000);
   const {error:limite}=await db.from("scc_modelos_email_testes").insert({janela,evento:m.evento,administrador:user.user.id});
   if(limite)return resposta({error:limite.code==="23505"?"Limite de teste atingido. Aguarde a próxima janela de cinco minutos.":"Não foi possível reservar o teste."},limite.code==="23505"?429:503);
+  const registrar=async(estado:string,detalhe:string)=>{
+   const {error}=await db.from("scc_modelos_email_testes").update({estado,detalhe,finalizado_em:new Date().toISOString()}).eq("janela",janela);
+   return !error;
+  };
+  let requisicaoGmail=false;
+  try {
   const tr=await fetch("https://oauth2.googleapis.com/token",{method:"POST",body:new URLSearchParams({client_id,client_secret,refresh_token,grant_type:"refresh_token"}),signal:AbortSignal.timeout(10000)});
   const t=await tr.json().catch(()=>({}));
-  if(!tr.ok||typeof t.access_token!=="string"||(typeof t.scope==="string"&&!t.scope.split(" ").includes("https://www.googleapis.com/auth/gmail.send")))return resposta({error:"Autorização Gmail indisponível"},503);
+  if(!tr.ok||typeof t.access_token!=="string"||(typeof t.scope==="string"&&!t.scope.split(" ").includes("https://www.googleapis.com/auth/gmail.send"))){await registrar("falha","Autorização Gmail indisponível");return resposta({error:"Autorização Gmail indisponível"},503);}
+  requisicaoGmail=true;
   const r=await fetch("https://gmail.googleapis.com/gmail/v1/users/"+encodeURIComponent(caixaTeste)+"/messages/send",{method:"POST",headers:{"Authorization":"Bearer "+t.access_token,"Content-Type":"application/json"},body:JSON.stringify({raw:mime(renderizarTeste(m))}),signal:AbortSignal.timeout(15000)});
   const j=await r.json().catch(()=>({}));
-  if(!r.ok||typeof j.id!=="string")return resposta({error:"Envio não confirmado pelo Gmail. Confira a caixa antes de repetir."},502);
-  return resposta({aceito:true,destinatario:caixaTeste});
+  if(!r.ok||typeof j.id!=="string"){await registrar("incerto","Envio não confirmado pelo Gmail");return resposta({error:"Envio não confirmado pelo Gmail. Confira a caixa antes de repetir."},502);}
+  const auditado=await registrar("aceito","Gmail aceitou o teste; entrega não confirmada");
+  return resposta({aceito:true,destinatario:caixaTeste,auditado});
+  }catch{await registrar(requisicaoGmail?"incerto":"falha",requisicaoGmail?"Resultado não confirmado":"Falha antes do envio ao Gmail").catch(()=>false);return resposta({error:"Teste não confirmado. Confira a caixa antes de repetir."},502);}
  }catch{return resposta({error:"Teste não confirmado. Confira a caixa antes de repetir."},502)}
 });

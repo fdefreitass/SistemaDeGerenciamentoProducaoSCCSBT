@@ -55,7 +55,7 @@ export default function EditorModelosEmail() {
     if(error?.context instanceof Response){const json=await error.context.json().catch(()=>null);if(typeof json?.error==='string')msg=json.error}
     throw Error(msg)
    }
-   if(ativo.current)setFeedback('Gmail aceitou o e-mail de teste. Confira a caixa institucional.')
+   if(ativo.current)setFeedback(data.auditado===false?'Gmail aceitou o teste, mas o registro de auditoria não foi confirmado. Confira a caixa institucional.':'Gmail aceitou o e-mail de teste. Confira a caixa institucional.')
   }catch(e){if(ativo.current)setErro(e instanceof Error?e.message:'Teste não confirmado.')}
   finally{if(ativo.current)setOcupado(false)}
  }
