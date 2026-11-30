@@ -2,6 +2,7 @@ import { useEffect, useMemo, useState } from 'react'
 import { BarChart3, ChevronLeft, ChevronRight, Download, RefreshCw, Settings2, Search } from 'lucide-react'
 import { supabase, modoDemo } from '../lib/supabase'
 import CampoData from '../components/CampoData'
+import { processarScc } from '../components/FeedbackScc'
 import AtividadesProducao from '../components/AtividadesProducao'
 
 type Ciclo='semana'|'quinzena'|'mes'|'personalizado'
@@ -64,7 +65,7 @@ export default function RelatoriosProducao({gestao,adm}:{gestao:boolean;adm:bool
  const total=entregas.length,aprovados=entregas.filter(e=>e.estado==='aprovada').length,pendentes=entregas.filter(e=>e.estado==='pendente').length,devolvidos=entregas.filter(e=>e.estado==='devolvida').length,diretos=entregas.filter(e=>e.estado==='direto').length
  const duracao=entregas.reduce((n,e)=>n+(e.duracao_segundos??0),0)
  function deslocar(n:number){setReferencia(n<0?soma(periodo.inicio,-1):soma(periodo.fim,1));setLimite(25)}
- async function salvarCiclo(){if(!supabase||!adm||salvando||!edicao.ancora_quinzenal)return;setSalvando(true);setErroConfig('');try{const {error}=await supabase.from('ciclos_producao_config').update(edicao).eq('id',1).select('id').single();if(error)throw error;setConfig(edicao);setConfigurando(false)}catch{setErroConfig('Não foi possível salvar os ciclos.')}finally{setSalvando(false)}}
+ async function salvarCiclo(){if(!supabase||!adm||salvando||!edicao.ancora_quinzenal)return;setSalvando(true);setErroConfig('');const feedback=processarScc('Salvando os ciclos de produção.');try{const {error}=await supabase.from('ciclos_producao_config').update(edicao).eq('id',1).select('id').single();if(error)throw error;setConfig(edicao);setConfigurando(false);feedback.sucesso('Ciclos atualizados para toda a equipe.')}catch{setErroConfig('Não foi possível salvar os ciclos.');feedback.erro('Não foi possível salvar os ciclos.')}finally{setSalvando(false)}}
  function exportar(){const linhas=[['Data de envio','Colaborador','Material','Seção','Tipo','Duração (s)','Situação'],...filtradas.map(e=>[br(e.dia_envio),e.autor_nome,e.titulo,e.secao_nome,e.tipo_material,e.duracao_segundos,nomes[e.estado]])];const blob=new Blob(['\uFEFF'+linhas.map(l=>l.map(celulaCSV).join(';')).join('\r\n')],{type:'text/csv;charset=utf-8'});const url=URL.createObjectURL(blob),a=document.createElement('a');a.href=url;a.download='SCC-Relatorio-'+periodo.inicio+'-'+periodo.fim+'.csv';a.click();window.setTimeout(()=>URL.revokeObjectURL(url),1000)}
  return <main className="scc-fluid-content min-w-0 pb-16 pt-5 sm:pt-9">
   <section className="rounded-[22px] border border-white/10 bg-[#1f1f1f] p-4 sm:p-7">
