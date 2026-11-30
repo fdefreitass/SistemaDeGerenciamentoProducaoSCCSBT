@@ -1,3 +1,4 @@
+import { useFeedbackScc } from '../components/FeedbackScc'
 import { useEffect, useState, type ChangeEvent, type FormEvent } from 'react'
 import { useNavigate } from 'react-router'
 import { Camera, Check, LockKeyhole, ShieldCheck, Trash2, UserRound } from 'lucide-react'
@@ -21,6 +22,7 @@ export default function MeuPerfil() {
   const [ocupado, setOcupado] = useState(false)
   const [erro, setErro] = useState('')
   const [sucesso, setSucesso] = useState('')
+  useFeedbackScc(erro,sucesso)
 
   useEffect(() => { setNome(perfil?.nome ?? '') }, [perfil?.nome])
 
