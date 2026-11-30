@@ -186,9 +186,10 @@ function CentralAprovacao({ meuId, revisarEntrada, revisarExclusao, enviar, aoRe
     if(decisao.estado==='aprovada'&&decisao.pedido.tipo==='entrada'&&podeCodigo&&codigoAprovacao.trim()&&!/^[A-Za-z0-9._-]{1,20}$/.test(codigoAprovacao.trim())){setErro('Informe um código válido de até 20 caracteres.');return}
     setSalvando(true); setErro('')
     try {
-      const { error } = await supabase.from('solicitacoes_grade')
+      const revisaoAtual = supabase.from('solicitacoes_grade')
         .update({ estado: decisao.estado, parecer: parecer.trim() || null, ...(decisao.estado==='aprovada'&&decisao.pedido.tipo==='entrada'&&podeCodigo?{codigo_aprovacao:codigoAprovacao.trim()||null}:{}), ...(decisao.estado==='aprovada'&&decisao.pedido.tipo==='entrada'&&podeStatus?{status_grade_aprovacao:gradeAprovacao,status_producao_aprovacao:producaoAprovacao}:{}) })
-        .eq('id', decisao.pedido.id).eq('estado', 'pendente').eq('dados->>titulo',decisao.pedido.dados.titulo).select('id').single()
+        .eq('id', decisao.pedido.id).eq('estado', 'pendente')
+      const { error } = await (decisao.pedido.tipo==='entrada'?revisaoAtual.eq('dados->>link_externo',decisao.pedido.dados.link_externo??''):revisaoAtual).select('id').single()
       if (error) throw error
       setSucesso(decisao.estado === 'aprovada' ? 'Solicitação aprovada.' : 'Solicitação devolvida.')
       setDecisao(null)
