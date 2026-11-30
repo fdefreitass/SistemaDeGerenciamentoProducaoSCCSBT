@@ -191,9 +191,9 @@ export default function MontarGrade({ podeEditar, podeExcluir }: { podeEditar: b
   function pedirExclusao(tipo:'break'|'item',id:string,nome:string){setErro('');setConfirma('');setExclusao({tipo,id,nome})}
   return <main className="scc-fluid-content min-h-[calc(100svh-90px)] pb-20 pt-7 sm:pt-9">
     <section className="rounded-[26px] border border-white/10 bg-[#1f1f1f] p-5 sm:p-7">
-      <p className="text-[11px] font-bold uppercase tracking-[.18em] text-[#e2fa00]">SCC PRODUÇÃO / OPERAÇÃO</p>
+      <p className="text-[11px] font-bold uppercase tracking-[.18em] text-[#e2fa00] scc-ux-eyebrow">SCC PRODUÇÃO / OPERAÇÃO</p>
       <div className="mt-3 flex flex-wrap items-end justify-between gap-4">
-        <div><h1 className="text-3xl font-extrabold tracking-tight sm:text-4xl">Montar Grade</h1><p className="mt-2 text-sm text-white/50">Organize os breaks diários com os materiais disponíveis na grade de programação.</p></div>
+        <div><h1 className="text-3xl font-extrabold tracking-tight sm:text-4xl scc-ux-title">Montar Grade</h1><p className="mt-2 text-sm text-white/50 scc-ux-subtitle">Organize os breaks diários com os materiais disponíveis na grade de programação.</p></div>
         <div className="flex flex-wrap gap-2">
           <button type="button" onClick={()=>setRevisao(n=>n+1)} disabled={carregando||salvando} className={botao}><RefreshCw size={15}/> Atualizar</button>
           <button type="button" onClick={exportarPdf} disabled={!podeEmitir} className={botao}><FileDown size={16}/> Exportar PDF</button>
@@ -209,7 +209,7 @@ export default function MontarGrade({ podeEditar, podeExcluir }: { podeEditar: b
     </section>
     <section className="mt-5 rounded-[22px] border border-white/10 bg-[#1f1f1f] p-4 sm:p-6">
       <div className="flex flex-wrap items-center justify-between gap-3">
-        <div className="flex items-center gap-2"><CalendarDays size={19} className="text-[#e2fa00]"/><h2 className="text-lg font-bold">{meses[mes-1]} de {ano}</h2></div>
+        <div className="flex items-center gap-2"><CalendarDays size={19} className="text-[#e2fa00]"/><h2 className="text-lg font-bold scc-ux-section-title">{meses[mes-1]} de {ano}</h2></div>
         <div className="flex flex-wrap items-center gap-2">
           <button type="button" aria-label="Mês anterior" disabled={salvando} onClick={()=>mudarMes(-1)} className={botao}><ChevronLeft size={16}/></button>
           <button type="button" aria-label="Próximo mês" disabled={salvando} onClick={()=>mudarMes(1)} className={botao}><ChevronRight size={16}/></button>
@@ -223,7 +223,7 @@ export default function MontarGrade({ podeEditar, podeExcluir }: { podeEditar: b
         {Array.from({length:totalDias},(_,i)=>{const d=iso(ano,mes,i+1);const n=breaks.filter(b=>b.dia===d).length;return <button type="button" key={d} disabled={salvando} onClick={()=>setDia(d)} aria-pressed={d===dia} aria-label={d.split('-').reverse().join('/')+', '+n+' breaks'} className={'min-h-12 rounded-lg border p-1 text-center text-xs font-bold sm:min-h-16 sm:p-2 '+(d===dia?'border-[#e2fa00] bg-[#e2fa00]/10 text-[#e2fa00]':'border-white/10 bg-[#101010] text-white/75 hover:border-white/30')}><span>{i+1}</span>{n>0&&<span className="mx-auto mt-1 block w-fit rounded bg-white/10 px-1 text-[10px] text-white/70">{n}</span>}</button>})}
       </div>
     </section>
-    <div className="mt-7 flex flex-wrap items-center justify-between gap-3"><h2 className="text-xl font-extrabold">Breaks de {dia.split('-').reverse().join('/')}</h2>{!podeEditar&&<span className="text-xs text-white/50">Somente leitura</span>}</div>
+    <div className="mt-7 flex flex-wrap items-center justify-between gap-3"><h2 className="text-xl font-extrabold scc-ux-section-title">Breaks de {dia.split('-').reverse().join('/')}</h2>{!podeEditar&&<span className="text-xs text-white/50">Somente leitura</span>}</div>
     {erro&&<p role="alert" className="mt-4 rounded-xl border border-red-400/20 bg-red-400/10 p-3 text-sm text-red-200">{erro}</p>}
     {carregando?<p className="p-8 text-center text-sm text-white/50">Carregando grade...</p>:!diurnos.length?<p className="mt-4 rounded-xl border border-dashed border-white/15 bg-[#1f1f1f] p-8 text-center text-sm text-white/50">Nenhum break neste dia.</p>:diurnos.map(b=>{
       const linhas=itens.filter(i=>i.break_id===b.id)
@@ -247,7 +247,7 @@ export default function MontarGrade({ podeEditar, podeExcluir }: { podeEditar: b
     {podeEmitir&&<RelatorioImpresso relatorio={relatorio}/>}
     {dialogo&&<div className="scc-modal-backdrop fixed inset-0 z-50 flex items-start justify-center overflow-y-auto bg-black/85 p-4 backdrop-blur-sm sm:items-center">
       <section role="dialog" aria-modal="true" aria-label="Editar programação" className="w-full max-w-lg rounded-2xl border border-white/15 bg-[#1f1f1f] p-5 sm:p-7">
-        <div className="flex items-center justify-between gap-2"><h2 className="text-xl font-extrabold">{dialogo.tipo==='break'?(dialogo.original?'Editar break':'Adicionar Break'):(dialogo.original?'Editar horário':'Adicionar material')}</h2><button type="button" aria-label="Fechar" disabled={salvando} onClick={()=>{setDialogo(null);setErro('')}} className={botao}><X size={17}/></button></div>
+        <div className="flex items-center justify-between gap-2"><h2 className="text-xl font-extrabold scc-ux-section-title">{dialogo.tipo==='break'?(dialogo.original?'Editar break':'Adicionar Break'):(dialogo.original?'Editar horário':'Adicionar material')}</h2><button type="button" aria-label="Fechar" disabled={salvando} onClick={()=>{setDialogo(null);setErro('')}} className={botao}><X size={17}/></button></div>
         <form onSubmit={e=>void salvar(e)} className="mt-5 space-y-4">
           <p className="text-xs text-white/50">Data: {dia.split('-').reverse().join('/')}</p>
           {dialogo.tipo==='break'&&<label className="block text-xs font-semibold text-white/65">Nome do break<input required maxLength={120} value={nome} onChange={e=>setNome(e.target.value)} className={campo+' mt-2'}/></label>}
@@ -266,6 +266,6 @@ export default function MontarGrade({ podeEditar, podeExcluir }: { podeEditar: b
         </form>
       </section>
     </div>}
-    {exclusao&&<div className="scc-modal-backdrop fixed inset-0 z-50 flex items-center justify-center overflow-y-auto bg-black/85 p-4 backdrop-blur-sm"><section role="alertdialog" aria-modal="true" aria-label="Confirmar exclusão" className="w-full max-w-md rounded-2xl border border-red-400/25 bg-[#1f1f1f] p-6"><h2 className="text-xl font-bold">Confirmar exclusão?</h2><p className="mt-3 text-sm text-white/65">{exclusao.nome}. {exclusao.tipo==='break'?'Todas as inserções deste break serão retiradas. ':''}Os materiais originais não serão apagados.</p><label className="mt-4 block text-xs text-white/60">Digite EXCLUIR<input value={confirma} onChange={e=>setConfirma(e.target.value)} className={campo+' mt-2'}/></label>{erro&&<p className="mt-3 text-sm text-red-300">{erro}</p>}<div className="mt-5 flex justify-end gap-2"><button type="button" disabled={salvando} onClick={()=>setExclusao(null)} className={botao}>Cancelar</button><button type="button" disabled={salvando||confirma!=='EXCLUIR'} onClick={()=>void excluir()} className="rounded-xl bg-red-500 px-4 py-3 text-xs font-bold disabled:opacity-40">Excluir</button></div></section></div>}
+    {exclusao&&<div className="scc-modal-backdrop fixed inset-0 z-50 flex items-center justify-center overflow-y-auto bg-black/85 p-4 backdrop-blur-sm"><section role="alertdialog" aria-modal="true" aria-label="Confirmar exclusão" className="w-full max-w-md rounded-2xl border border-red-400/25 bg-[#1f1f1f] p-6"><h2 className="text-xl font-bold scc-ux-section-title">Confirmar exclusão?</h2><p className="mt-3 text-sm text-white/65 scc-ux-subtitle">{exclusao.nome}. {exclusao.tipo==='break'?'Todas as inserções deste break serão retiradas. ':''}Os materiais originais não serão apagados.</p><label className="mt-4 block text-xs text-white/60">Digite EXCLUIR<input value={confirma} onChange={e=>setConfirma(e.target.value)} className={campo+' mt-2'}/></label>{erro&&<p className="mt-3 text-sm text-red-300">{erro}</p>}<div className="mt-5 flex justify-end gap-2"><button type="button" disabled={salvando} onClick={()=>setExclusao(null)} className={botao}>Cancelar</button><button type="button" disabled={salvando||confirma!=='EXCLUIR'} onClick={()=>void excluir()} className="rounded-xl bg-red-500 px-4 py-3 text-xs font-bold disabled:opacity-40">Excluir</button></div></section></div>}
   </main>
 }
