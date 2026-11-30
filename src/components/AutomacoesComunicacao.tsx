@@ -34,7 +34,7 @@ export default function AutomacoesComunicacao(){
  }
  useEffect(()=>{void carregar()},[perfil?.id])
  function alterar(r:Regra,v:Partial<{habilitado:boolean;publico:string}>){
-  setEditadas(e=>({...e,[r.evento]:{habilitado:r.habilitado,publico:r.publico,...e[r.evento],...v}}));setErro('');setFeedback('');setConfirmar(null)
+  setEditadas(e=>({...e,[r.evento]:{...(e[r.evento]??{habilitado:r.habilitado,publico:r.publico}),...v}}));setErro('');setFeedback('');setConfirmar(null)
  }
  async function salvar(r:Regra,publicar:boolean){
   if(!supabase||!admin||!perfil?.id||ocupado)return
