@@ -78,6 +78,17 @@ const formularioInicial = (secao_id: string): Formulario => ({
   link_externo: '', observacoes: '',
 })
 
+// Apenas parâmetros reutilizáveis. Nunca guardar arquivo, link, código, complemento,
+ // observações, vigência, status ou confirmação de revisão.
+type PreferenciasNovoMaterial={secaoId:string;tipo:string;destinoId:string;duracao:string}
+const chavePreferenciasMaterial=(usuario:string)=>'scc:novo-material:v1:'+usuario
+function lerPreferenciasMaterial(usuario:string):PreferenciasNovoMaterial|null{
+  try{
+    const p=JSON.parse(localStorage.getItem(chavePreferenciasMaterial(usuario))??'null')
+    if(!p||typeof p.secaoId!=='string'||typeof p.tipo!=='string'||typeof p.destinoId!=='string'||typeof p.duracao!=='string'||!/^\d{1,5}$/.test(p.duracao)||Number(p.duracao)<1||Number(p.duracao)>36000)return null
+    return {secaoId:p.secaoId,tipo:p.tipo,destinoId:p.destinoId,duracao:p.duracao}
+  }catch{return null}
+}
 function sugerirCodigo(original: Material, materiais: Material[]) {
   const existentes = new Set(materiais.filter(m => m.secao_id === original.secao_id).map(m => m.codigo))
   for (let n = 2; n < 10000; n++) {
@@ -467,6 +478,8 @@ export default function Conteudos() {
   const [confirmacaoSecao, setConfirmacaoSecao] = useState('')
   const [dialogo, setDialogo] = useState<Dialogo | null>(null)
   const [formulario, setFormulario] = useState<Formulario>(formularioInicial(''))
+  const [reaproveitouDados,setReaproveitouDados]=useState(false)
+  const preferenciasMaterialRef=useRef<{usuario:string;dados:PreferenciasNovoMaterial|null}|null>(null)
   const formularioAberto=Boolean(dialogo)
   useEffect(()=>{setAdicionarSecaoModal(false);setNomeSecaoModal('');setErroSecaoModal('')},[dialogo])
   useEffect(()=>{
@@ -509,6 +522,8 @@ export default function Conteudos() {
       if(!ativo)return
       if(t.error||d.error){setCatalogoNomeErro('Não foi possível carregar os tipos e destinos da padronização.');return}
       setTiposNome(t.data??[]);setDestinosNome(d.data??[])
+      setTipoNome(v=>v&&!(t.data??[]).some(x=>x.codigo===v)?'':v)
+      setDestinoNome(v=>v&&!(d.data??[]).some(x=>x.id===v)?'':v)
     }).catch(()=>{if(ativo)setCatalogoNomeErro('Não foi possível consultar a padronização.')}).finally(()=>{if(ativo)setCatalogoNomeCarregando(false)})
     return()=>{ativo=false}
   },[usarPadrao,revisaoCatalogo])
@@ -565,11 +580,33 @@ export default function Conteudos() {
     setFormulario(atual => ({ ...atual, [chave]: valor }))
   }
 
+  function guardarPreferenciasMaterial(entrada:Formulario){
+    if(modoDemo||!perfil?.id||!usarPadrao||!destinoPadrao||!entrada.secao_id)return
+    const dados:PreferenciasNovoMaterial={secaoId:entrada.secao_id,tipo:tipoNome,destinoId:destinoNome,duracao:entrada.duracao_segundos}
+    preferenciasMaterialRef.current={usuario:perfil.id,dados}
+    try{localStorage.setItem(chavePreferenciasMaterial(perfil.id),JSON.stringify(dados))}catch{/* mantém na memória desta página */}
+  }
+  function prepararNovoMaterial(){
+    const id=!modoDemo?perfil?.id:undefined
+    const memoria=preferenciasMaterialRef.current
+    const p=id?(memoria?.usuario===id?memoria.dados:lerPreferenciasMaterial(id)):null
+    const secao=p&&secoes.some(s=>s.id===p.secaoId)?p.secaoId:modoDemo?secoes[0]?.id??'':''
+    setFormulario({...formularioInicial(secao),...(p?{duracao_segundos:p.duracao}:{})})
+    setTipoNome(p?.tipo??'CH');setDestinoNome(p?.destinoId??'');setComplementoNome('');setDataNome(dataLocal())
+    setConfirmouRevisao(false);setSemPermissaoCodigo(false);setReaproveitouDados(Boolean(p))
+  }
+  function limparPreferenciasMaterial(){
+    if(!modoDemo&&perfil?.id){
+      preferenciasMaterialRef.current={usuario:perfil.id,dados:null}
+      try{localStorage.removeItem(chavePreferenciasMaterial(perfil.id))}catch{/* memória local permanece limpa */}
+    }
+    setFormulario(v=>({...v,secao_id:'',duracao_segundos:''}))
+    setTipoNome('');setDestinoNome('');setReaproveitouDados(false)
+  }
+
   function novoMaterial() {
     if ((!podeEditar && !podeEnviar) || (!secoes.length && !podeCategorias)) return
-    setConfirmouRevisao(false)
-    setSemPermissaoCodigo(false);setTipoNome('CH');setDestinoNome('');setComplementoNome('');setDataNome(dataLocal())
-    setFormulario(formularioInicial(modoDemo?secoes[0]?.id??'':''))
+    prepararNovoMaterial()
     setDialogo({ modo: 'novo' })
     setErro('')
     setSucesso('')
@@ -604,12 +641,11 @@ export default function Conteudos() {
 
   function finalizarEnvio(){const naFila=estadoEnvio==='fila';setEstadoEnvio(null);setDialogo(null);setErro('');if(naFila)abrirAba('uploads');else if(podeEnviar)abrirAba('gerenciamento')}
   function enviarOutroMaterial(){
-    const secao=formulario.secao_id
     setEstadoEnvio(null);setMensagemEnvio('');setTituloEnvio('');setErro('');setSucesso('')
-    setFormulario(formularioInicial(secao));setComplementoNome('');setDataNome(dataLocal());setConfirmouRevisao(false);setSemPermissaoCodigo(false)
+    prepararNovoMaterial()
     setVideoMaterial(null);setUploadConcluido(null);setProgressoVideo(0);setChaveVideo(n=>n+1)
     setDialogo({modo:'novo'})
-    requestAnimationFrame(()=>document.getElementById('material-secao')?.focus())
+    requestAnimationFrame(()=>{const secao=document.getElementById('material-secao') as HTMLSelectElement|null;document.getElementById(secao?.value?'nome-complemento':'material-secao')?.focus()})
   }
   async function salvarFormulario(event?: FormEvent<HTMLFormElement>) {
     event?.preventDefault()
@@ -664,6 +700,7 @@ export default function Conteudos() {
           status_producao:administrador?entrada.status_producao||null:'precisa_gravar',
           destino_padrao_id:destinoNome,tipo_padrao:tipoNome,complemento_padrao:complementoNome,data_nome:dataNome
         }})
+        guardarPreferenciasMaterial(entrada)
         setEstadoEnvio('fila')
       }catch(e){const msg=e instanceof Error?e.message:erroAmigavel(e,'Não foi possível guardar o vídeo na fila.');setMensagemEnvio(msg);setEstadoEnvio('erro')}
       finally{setSalvando(false)}
@@ -721,6 +758,7 @@ export default function Conteudos() {
         setMateriais(atual => [...atual, novo])
         setSucesso(dialogo.modo === 'duplicar' ? 'Material duplicado com um novo código.' : 'Material cadastrado.')
       }
+      if(dialogo.modo==='novo')guardarPreferenciasMaterial(entrada)
       setAbertas(atual => ({ ...atual, [campos.secao_id]: true }))
       if(mostrarEnvio)setEstadoEnvio('sucesso');else setDialogo(null)
       setBusca('')
@@ -1256,6 +1294,7 @@ export default function Conteudos() {
           <form onSubmit={e => void salvarFormulario(e)} className="flex min-h-0 flex-1 flex-col">
             <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain px-4 py-4 sm:px-7 sm:py-5" style={{scrollbarGutter:"stable"}}>
             <fieldset disabled={salvando||!!estadoEnvio} className="grid min-w-0 gap-3 sm:grid-cols-2 sm:gap-4">
+            {usarPadrao&&reaproveitouDados&&<div className="sm:col-span-2 flex flex-wrap items-center justify-between gap-2 rounded-lg border border-white/10 bg-white/[0.035] px-3 py-2.5"><p className="text-xs leading-5 text-white/65"><span className="font-semibold text-white/85">Dados do último envio reaproveitados.</span> Confira a seção, o destino e a duração antes de enviar.</p><button type="button" disabled={!!uploadConcluido||catalogoOcupado} onClick={limparPreferenciasMaterial} className="shrink-0 text-xs font-semibold text-[#e2fa00] hover:underline disabled:opacity-40">Limpar preenchimento</button></div>}
             <div className="min-w-0"><div className="flex flex-wrap items-start justify-between gap-x-2"><label htmlFor="material-secao" className={rotulo}>Seção <span className="text-[#e2fa00]">*</span></label>{podeCategorias&&<button type="button" disabled={salvando||catalogoOcupado} onClick={()=>{setAdicionarSecaoModal(v=>!v);setErroSecaoModal('')}} className="inline-flex items-center gap-1 text-xs font-bold text-blue-400 hover:text-blue-300 disabled:opacity-40">{adicionarSecaoModal?'Fechar cadastro':<><Plus size={13}/> Adicionar seção</>}</button>}</div>
               <select id="material-secao" className={campo} required onInvalid={e=>{e.preventDefault();erroScc('Selecione uma seção para o material.','Campo obrigatório')}} value={formulario.secao_id} onChange={e => mudar('secao_id', e.target.value)}>
                 <option value="" disabled>Selecione uma seção</option>
