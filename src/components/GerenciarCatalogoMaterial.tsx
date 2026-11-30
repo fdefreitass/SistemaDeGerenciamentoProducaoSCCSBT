@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react'
 import { Plus, Pencil, Trash2, RotateCcw, FolderOpen, Check, X } from 'lucide-react'
 import { supabase } from '../lib/supabase'
+import { confirmarScc, processarScc } from './FeedbackScc'
 import { normalizeName } from '../lib/nomeMaterial'
 
 type Tipo={codigo:string;nome:string;ativo:boolean;drive_folder_id:string|null}
@@ -42,9 +43,10 @@ export default function GerenciarCatalogoMaterial({modo,tipo,aoAlterar,aoSelecio
  async function executar(acao:()=>Promise<void>){
   if(ocupado||!supabase)return
   setOcupado(true);aoOcupar(true);setFalha('');setMensagem('')
-  try{await acao()}catch(e){setFalha(erro(e))}finally{
-   try{await carregar()}catch(e){setFalha(erro(e))}
-   aoAlterar();setOcupado(false);aoOcupar(false)
+  const feedback=processarScc('Salvando cadastro e conferindo pasta.');let falhou=false
+  try{await acao()}catch(e){falhou=true;setFalha(erro(e));feedback.erro(erro(e))}finally{
+   try{await carregar()}catch(e){falhou=true;setFalha(erro(e));feedback.erro(erro(e))}
+   aoAlterar();setOcupado(false);aoOcupar(false);if(!falhou)feedback.sucesso('Cadastro atualizado com sucesso.')
   }
  }
  function adicionar(){void executar(async()=>{
@@ -68,7 +70,7 @@ export default function GerenciarCatalogoMaterial({modo,tipo,aoAlterar,aoSelecio
   if(r.error)throw r.error
   setEditando(null);setMensagem('Nome atualizado. A pasta existente foi preservada.')
  })}
- function alternar(i:Item){if(i.ativo&&!window.confirm('Desativar este cadastro? A pasta e os arquivos serão preservados.'))return;void executar(async()=>{
+ async function alternar(i:Item){if(i.ativo&&!await confirmarScc('Desativar este cadastro? A pasta e os arquivos serão preservados.'))return;void executar(async()=>{
   if(!supabase)return
   const r=modo==='tipo'?await supabase.from('tipos_padronizacao').update({ativo:!i.ativo}).eq('codigo',idDe(i)).select('codigo').single():await supabase.from('destinos_padronizacao').update({ativo:!i.ativo}).eq('id',idDe(i)).select('id').single()
   if(r.error)throw r.error
