@@ -4,6 +4,7 @@ import type { Perfil } from '../types/materiais'
 
 type AuthState = {
   carregando: boolean
+  faseAcesso: 'sessao' | 'perfil'
   email: string | null
   perfil: Perfil | null
   erro: string | null
@@ -17,6 +18,7 @@ const AuthContext = createContext<AuthState | null>(null)
 
 export function AuthProvider({ children }: { children: ReactNode }) {
   const [carregando, setCarregando] = useState(!modoDemo)
+  const [faseAcesso, setFaseAcesso] = useState<'sessao'|'perfil'>('sessao')
   const [email, setEmail] = useState<string | null>(null)
   const [perfil, setPerfil] = useState<Perfil | null>(null)
   const [erro, setErro] = useState<string | null>(null)
@@ -35,6 +37,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     const client = supabase
     async function carregar() {
       const atual = ++requisicao
+      if (ativo) setFaseAcesso('sessao')
       if (!navigator.onLine) { if (ativo) setCarregando(false); return }
       const { data: usuario, error: erroUsuario } = await client.auth.getUser()
       if (!ativo || atual !== requisicao) return
@@ -50,6 +53,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         setCarregando(false)
         return
       }
+      setFaseAcesso('perfil')
       const { data: perfilAtual, error: erroPerfil } = await client
         .from('perfis')
         .select('id, nome, papel, ativo, troca_senha_pendente')
@@ -96,7 +100,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   }
 
   return (
-    <AuthContext.Provider value={{ carregando, email, perfil, erro, sair, recarregarPerfil, revisaoAvatar, atualizarAvatar }}>
+    <AuthContext.Provider value={{ carregando, faseAcesso, email, perfil, erro, sair, recarregarPerfil, revisaoAvatar, atualizarAvatar }}>
       {children}
     </AuthContext.Provider>
   )
