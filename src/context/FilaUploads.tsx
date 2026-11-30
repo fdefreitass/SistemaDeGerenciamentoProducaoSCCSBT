@@ -134,6 +134,14 @@ export function FilaUploadsProvider({children}:{children:ReactNode}){
   if(!entrada.arquivo.name.toLowerCase().endsWith('.mp4')||entrada.arquivo.size<=0)throw new Error('Selecione um arquivo MP4 válido.')
   if(navigator.storage?.persist)void navigator.storage.persist().catch(()=>false)
   const id=crypto.randomUUID(),agora=Date.now()
+  if(entrada.reenvio){
+   const marca='REV '+id.replace(/-/g,'').toUpperCase()
+   const original=entrada.dados.titulo
+   const complemento=(entrada.dados.complemento_padrao||'').trim()
+   const titulo=original.replace(/ - ([0-9]+'s - [0-9]{2}-[0-9]{2})$/,(_,fim:string)=>(complemento?' ':' - ')+marca+' - '+fim)
+   if(titulo===original)throw new Error('Nome original incompatível com a padronização. Consulte a coordenação.')
+   entrada={...entrada,dados:{...entrada.dados,titulo,complemento_padrao:[complemento,marca].filter(Boolean).join(' ')}}
+  }
   try{await modificar(usuario,(lista,s)=>{
    if(entrada.reenvio&&lista.some(i=>i.reenvio?.solicitacaoId===entrada.reenvio?.solicitacaoId&&i.reenvio?.linkAnterior===entrada.reenvio?.linkAnterior&&['aguardando','enviando','registro','erro'].includes(i.estado)))throw new Error('Já existe uma correção na fila para este card. Acompanhe ou tente novamente na Central de Uploads.')
    if(lista.some(i=>i.estado!=='cancelado'&&i.dados.destino_padrao_id===entrada.dados.destino_padrao_id&&i.dados.titulo===entrada.dados.titulo))throw new Error('Já existe este nome na sua fila. Altere o complemento ou consulte o envio existente.')
