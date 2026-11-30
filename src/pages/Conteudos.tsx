@@ -1,8 +1,8 @@
-import { useEffect, useState, type CSSProperties, type FormEvent } from 'react'
+import { useEffect, useRef, useState, type CSSProperties, type FormEvent } from 'react'
 import { createPortal } from 'react-dom'
 import {
   Plus, Search, Palette, Pencil, Check, X, Copy, Trash2,
-  ShieldAlert, ChevronDown, ArrowUpRight, FileVideo2, UserRound, LockKeyhole, UploadCloud,
+  ShieldAlert, ChevronDown, ArrowUpRight, FileVideo2, UserRound, LockKeyhole, UploadCloud, LibraryBig, ClipboardCheck,
 } from 'lucide-react'
 import { useLocation, useNavigate } from 'react-router'
 import { useCoresSecoes, corDaSecao, paletaSecoes } from '../lib/coresSecoes'
@@ -30,6 +30,11 @@ import {
 } from '../types/materiais'
 
 type FiltroProducao = StatusProducao | 'todos'
+type AbaGrade='grade'|'uploads'|'gerenciamento'
+function abaInicial(params:URLSearchParams):AbaGrade{
+  if(params.get('aba')==='uploads'||(params.get('aba')==='gerenciamento'&&params.get('fila')==='1'))return 'uploads'
+  return params.get('aba')==='gerenciamento'||params.get('aba')==='aprovacao'?'gerenciamento':'grade'
+}
 
 function filtroProducaoInicial(params: URLSearchParams): FiltroProducao {
   const direto = params.get('producao')
@@ -95,13 +100,15 @@ type PedidoGrade = {
   solicitante_id: string; solicitante_nome: string; motivo: string | null;
   estado: 'pendente' | 'aprovada' | 'devolvida'; criado_em: string; parecer: string | null;
 }
-function CentralAprovacao({ meuId, revisarEntrada, revisarExclusao, enviar, aoRevisar, aoReenviar, referencia, podeCodigo, podeStatus, catalogoStatus }: {
-  meuId?: string; revisarEntrada: boolean; revisarExclusao: boolean; enviar: boolean; referencia?: string; podeCodigo:boolean; podeStatus:boolean; catalogoStatus:StatusConfig[];
+function CentralAprovacao({ meuId, revisarEntrada, revisarExclusao, enviar, aoRevisar, aoReenviar, referencia, podeCodigo, podeStatus, catalogoStatus, revisao }: {
+  revisao:number; meuId?: string; revisarEntrada: boolean; revisarExclusao: boolean; enviar: boolean; referencia?: string; podeCodigo:boolean; podeStatus:boolean; catalogoStatus:StatusConfig[];
   aoRevisar: () => void; aoReenviar: (pedido: PedidoGrade) => void;
 }) {
   const [pedidos, setPedidos] = useState<PedidoGrade[]>([])
   const [carregando, setCarregando] = useState(true)
-  const [historico, setHistorico] = useState(false)
+  const [filtroPedidos,setFiltroPedidos]=useState<'pendente'|'aprovada'|'devolvida'|'todos'>('pendente')
+  const referenciaVista=useRef<string|undefined>(undefined)
+  const [falhaConsulta,setFalhaConsulta]=useState(false)
   const [decisao, setDecisao] = useState<{ pedido: PedidoGrade; estado: 'aprovada' | 'devolvida' } | null>(null)
   const [parecer, setParecer] = useState('')
   const [codigoAprovacao,setCodigoAprovacao]=useState('')
@@ -114,11 +121,16 @@ function CentralAprovacao({ meuId, revisarEntrada, revisarExclusao, enviar, aoRe
   useFeedbackScc(erro,sucesso)
   async function consultar() {
     if (!supabase) throw new Error('Banco indisponível.')
-    const { data, error } = await supabase.from('solicitacoes_grade')
-      .select('id,tipo,material_id,dados,solicitante_id,solicitante_nome,motivo,estado,criado_em,parecer')
-      .order('criado_em', { ascending: false })
-    if (error) throw error
-    return (data ?? []) as PedidoGrade[]
+    const resultado:PedidoGrade[]=[]
+    for(let pagina=0;;pagina++){
+      const {data,error}=await supabase.from('solicitacoes_grade')
+        .select('id,tipo,material_id,dados,solicitante_id,solicitante_nome,motivo,estado,criado_em,parecer')
+        .order('criado_em',{ascending:false}).order('id').range(pagina*500,pagina*500+499)
+      if(error)throw error
+      resultado.push(...((data??[]) as PedidoGrade[]))
+      if(!data||data.length<500)break
+    }
+    return resultado
   }
   async function carregar() {
     setCarregando(true); setErro('')
@@ -127,12 +139,20 @@ function CentralAprovacao({ meuId, revisarEntrada, revisarExclusao, enviar, aoRe
     finally { setCarregando(false) }
   }
   useEffect(() => {
-    let ativo = true
-    void consultar().then(dados => { if (ativo) setPedidos(dados) })
-      .catch(() => { if (ativo) setErro('Não foi possível carregar as solicitações.') })
-      .finally(() => { if (ativo) setCarregando(false) })
-    return () => { ativo = false }
-  }, [meuId, revisarEntrada, revisarExclusao, enviar])
+    let ativo=true,ocupado=false
+    const atualizar=async()=>{
+      if(ocupado)return
+      ocupado=true
+      try{const dados=await consultar();if(ativo){setPedidos(dados);setFalhaConsulta(false)}}
+      catch{if(ativo)setFalhaConsulta(true)}
+      finally{ocupado=false;if(ativo)setCarregando(false)}
+    }
+    void atualizar()
+    const timer=window.setInterval(()=>void atualizar(),60000)
+    const foco=()=>void atualizar()
+    window.addEventListener('focus',foco);window.addEventListener('online',foco)
+    return()=>{ativo=false;window.clearInterval(timer);window.removeEventListener('focus',foco);window.removeEventListener('online',foco)}
+  }, [meuId, revisarEntrada, revisarExclusao, enviar,revisao])
   function abrir(pedido: PedidoGrade, estado: 'aprovada' | 'devolvida') {
     setDecisao({ pedido, estado }); setGradeAprovacao('aguardando_entrada'); setProducaoAprovacao('precisa_gravar'); setCodigoAprovacao(pedido.dados.codigo??''); setParecer(''); setConfirmacao(''); setErro(''); setSucesso('')
   }
@@ -152,11 +172,11 @@ function CentralAprovacao({ meuId, revisarEntrada, revisarExclusao, enviar, aoRe
       await carregar()
       aoRevisar()
     } catch (e) {
-      setErro(erroAmigavel(e, 'Não foi possível concluir a revisão. Confira os dados e atualize a fila.'))
+      setErro(erroAmigavel(e, 'Não foi possível concluir a revisão. Confira os dados; a lista será atualizada automaticamente.'))
     } finally { setSalvando(false) }
   }
-  useEffect(()=>{const p=pedidos.find(i=>i.id===referencia);if(p)setHistorico(p.estado!=='pendente')},[referencia,pedidos])
-  const visiveis = pedidos.filter(p => historico ? p.estado !== 'pendente' : p.estado === 'pendente')
+  useEffect(()=>{if(!referencia){referenciaVista.current=undefined;return}if(referenciaVista.current===referencia)return;const p=pedidos.find(i=>i.id===referencia);if(p){setFiltroPedidos(p.estado);referenciaVista.current=referencia}},[referencia,pedidos])
+  const visiveis=pedidos.filter(p=>filtroPedidos==='todos'||p.estado===filtroPedidos)
   function grupo(tipo: PedidoGrade['tipo'], titulo: string) {
     const itens = visiveis.filter(p => p.tipo === tipo)
     return <section className="mt-5 rounded-2xl border border-white/10 bg-[#1f1f1f] p-4 sm:p-6">
@@ -169,7 +189,7 @@ function CentralAprovacao({ meuId, revisarEntrada, revisarExclusao, enviar, aoRe
             <div className="min-w-0"><p className="text-xs font-semibold text-white/45">{p.dados.secao_nome ?? 'Seção'} · {p.dados.codigo ?? 'Sem código'} · {p.dados.duracao_segundos ?? '—'}s</p>
             <h3 className="mt-2 break-words text-base font-bold">{p.dados.titulo}</h3>
             <p className="mt-1 text-xs text-white/50">{p.solicitante_nome} · {new Date(p.criado_em).toLocaleString('pt-BR')}</p></div>
-            <span className={'rounded-lg px-3 py-1.5 text-xs font-semibold '+(p.estado==='pendente'?'bg-amber-400/10 text-amber-300':p.estado==='aprovada'?'bg-emerald-400/10 text-emerald-300':'bg-red-400/10 text-red-300')}>{p.estado==='pendente'?'Aguardando revisão':p.estado==='aprovada'?'Aprovada':'Devolvida'}</span>
+            <span className={'rounded-lg px-3 py-1.5 text-xs font-semibold '+(p.estado==='pendente'?'bg-amber-400/10 text-amber-300':p.estado==='aprovada'?'bg-emerald-400/10 text-emerald-300':'bg-red-400/10 text-red-300')}>{p.estado==='pendente'?'Aguardando revisão':p.estado==='aprovada'?'Aprovada':'Precisa de ajustes'}</span>
           </div>
           {(p.dados.vigencia_inicio || p.dados.vigencia_fim) && <p className="mt-2 text-xs text-white/60">Vigência: {dataGrade(p.dados.vigencia_inicio)} até {dataGrade(p.dados.vigencia_fim)}</p>}
           {p.dados.observacoes && <p className="mt-3 whitespace-pre-wrap break-words text-sm text-white/65">{p.dados.observacoes}</p>}
@@ -185,15 +205,15 @@ function CentralAprovacao({ meuId, revisarEntrada, revisarExclusao, enviar, aoRe
       })}
     </section>
   }
-  return <div className="mt-4">
-    <div className="rounded-2xl border border-white/10 bg-[#1f1f1f] p-5">
-      <h1 className="text-2xl font-extrabold">Central de Aprovação</h1>
-      <p className="mt-2 text-sm text-white/55">Acompanhe materiais enviados e revise solicitações conforme seu cargo.</p>
-      <div className="mt-4 flex flex-wrap items-center gap-2">
-        <button type="button" onClick={() => setHistorico(false)} className={'rounded-xl px-4 py-2.5 text-xs font-bold '+(!historico?'bg-white text-black':'border border-white/15 text-white/65')}>Pendentes</button>
-        <button type="button" onClick={() => setHistorico(true)} className={'rounded-xl px-4 py-2.5 text-xs font-bold '+(historico?'bg-white text-black':'border border-white/15 text-white/65')}>Histórico</button>
-        <button type="button" disabled={carregando || salvando} onClick={() => void carregar()} className="rounded-xl border border-white/15 px-4 py-2.5 text-xs text-white/70">Atualizar</button>
+  return <div>
+    <div className="rounded-[22px] border border-white/10 bg-[#1f1f1f] p-4 sm:p-6">
+      <p className="text-[10px] font-extrabold uppercase tracking-widest text-[#e2fa00]">SCC PRODUÇÃO / CONFERÊNCIA</p>
+      <h1 className="mt-2 flex items-center gap-2 text-xl font-extrabold sm:text-2xl"><ClipboardCheck size={22} className="shrink-0 text-[#e2fa00]"/> Central de Aprovação</h1>
+      <p className="mt-2 text-xs leading-5 text-white/55 sm:text-sm">Acompanhe a situação dos materiais enviados.</p>
+      <div className="mt-4 grid grid-cols-2 gap-2 sm:grid-cols-4">
+        {([{id:'pendente',nome:'Em aprovação',cor:'#fbbf24'},{id:'aprovada',nome:'Aprovados',cor:'#36d6ad'},{id:'devolvida',nome:'Precisa de ajustes',cor:'#f87171'},{id:'todos',nome:'Todos',cor:'#e2fa00'}] as const).map(k=><button key={k.id} type="button" aria-pressed={filtroPedidos===k.id} onClick={()=>setFiltroPedidos(k.id)} className={'relative min-w-0 rounded-xl border bg-[#141414] p-3 text-left transition '+(filtroPedidos===k.id?'border-white/45':'border-white/10 hover:border-white/25')}><span className="block text-[11px] font-semibold leading-tight text-white/60">{k.nome}</span><span className="mt-1 flex items-center justify-between gap-1 text-xl font-extrabold tabular-nums" style={{color:k.cor}}>{carregando?'—':pedidos.filter(p=>k.id==='todos'||p.estado===k.id).length}{filtroPedidos===k.id&&<Check size={14}/>}</span></button>)}
       </div>
+      <div className="mt-3 flex items-center gap-2 text-[11px] text-white/45" role="status"><span className={'h-2 w-2 shrink-0 rounded-full '+(falhaConsulta?'bg-amber-400':'bg-emerald-400')}/>{falhaConsulta?'Conexão instável. Tentaremos novamente automaticamente.':'Atualização automática a cada 60 segundos'}</div>
     </div>
     {erro && <p role="alert" className="mt-4 rounded-xl bg-red-400/10 p-3 text-sm text-red-200">{erro}</p>}
     {sucesso && <p role="status" className="mt-4 rounded-xl bg-emerald-400/10 p-3 text-sm text-emerald-200">{sucesso}</p>}
@@ -324,7 +344,8 @@ export default function Conteudos() {
   const podeSolicitarExclusao = !modoDemo && cargoGrade === 'colaborador' && hierarquiaGrade?.setor === 'opec'
   const podeRevisarEntrada = !modoDemo && (liderGrade || podeSolicitarExclusao)
   const podeRevisarExclusao = !modoDemo && administrador
-  const acessoGerenciamento = podeEnviar || podeRevisarEntrada || podeRevisarExclusao || filaUploads.itens.length>0 || podeEditar
+  const acessoGerenciamento = podeEnviar || podeRevisarEntrada || podeRevisarExclusao
+  const acessoUploads=podeEnviar||podeEditar||filaUploads.itens.length>0
   const [hoje, setHoje] = useState(hojeGrade)
   useEffect(() => {
     const atualizarHoje = () => setHoje(hojeGrade())
@@ -362,7 +383,9 @@ export default function Conteudos() {
     window.addEventListener('focus',recarregar)
     return()=>{ativo=false;window.clearInterval(timer);window.removeEventListener('focus',recarregar)}
   },[perfil?.id,revisaoResponsaveis])
-  const [abaGrade, setAbaGrade] = useState<'grade'|'gerenciamento'>(()=>new URLSearchParams(search).get('aba')==='gerenciamento'?'gerenciamento':'grade')
+  const [abaGrade,setAbaGrade]=useState<AbaGrade>(()=>abaInicial(new URLSearchParams(search)))
+  const pendentesUpload=filaUploads.itens.filter(i=>['aguardando','enviando','registro','erro'].includes(i.estado)).length
+  function abrirAba(aba:AbaGrade){setAbaGrade(aba);navegar('/grade'+(aba==='grade'?'':'?aba='+aba),{replace:true})}
   const alvoNotificacao=new URLSearchParams(search).get('material')
   const referenciaNotificacao=new URLSearchParams(search).get('referencia')??undefined
   const [motivoExclusao, setMotivoExclusao] = useState('')
@@ -472,7 +495,7 @@ export default function Conteudos() {
 
   useEffect(() => {
     const params = new URLSearchParams(search)
-    setAbaGrade(params.get('aba')==='gerenciamento'?'gerenciamento':'grade')
+    setAbaGrade(abaInicial(params))
     setBusca(params.get('busca') ?? '')
     setFiltroProducao(filtroProducaoInicial(params))
     setFiltroGrade(filtroGradeInicial(params))
@@ -483,15 +506,18 @@ export default function Conteudos() {
   useEffect(() => {
     if (modoDemo) return
     let ativo = true
-    listarDados().then(dados => {
-      if (!ativo) return
-      setSecoes(dados.secoes)
-      setMateriais(dados.materiais)
-    }).catch(() => {
-      if (ativo) setErro('Não foi possível carregar os materiais. Verifique sua conexão e permissões.')
-    }).finally(() => { if (ativo) setCarregando(false) })
-    return () => { ativo = false }
-  }, [filaUploads.revisao, revisaoGrade])
+    let ocupado=false
+    const atualizar=async(inicial=false)=>{
+      if(ocupado)return
+      ocupado=true
+      try{const dados=await listarDados();if(ativo){setSecoes(dados.secoes);setMateriais(dados.materiais)}}
+      catch{if(ativo&&inicial)setErro('Não foi possível carregar os materiais. Verifique sua conexão e permissões.')}
+      finally{ocupado=false;if(ativo)setCarregando(false)}
+    }
+    void atualizar(true)
+    const timer=window.setInterval(()=>void atualizar(),60000)
+    return()=>{ativo=false;window.clearInterval(timer)}
+  }, [revisaoGrade])
 
   useEffect(() => {
     if (!dialogo && !exclusao && !exclusaoSecao) return
@@ -548,7 +574,7 @@ export default function Conteudos() {
     setSucesso('')
   }
 
-  function finalizarEnvio(){const naFila=estadoEnvio==='fila';setEstadoEnvio(null);setDialogo(null);setErro('');if(podeEnviar||naFila)setAbaGrade('gerenciamento')}
+  function finalizarEnvio(){const naFila=estadoEnvio==='fila';setEstadoEnvio(null);setDialogo(null);setErro('');if(naFila)abrirAba('uploads');else if(podeEnviar)abrirAba('gerenciamento')}
   function enviarOutroMaterial(){
     const secao=formulario.secao_id
     setEstadoEnvio(null);setMensagemEnvio('');setTituloEnvio('');setErro('');setSucesso('')
@@ -639,7 +665,7 @@ export default function Conteudos() {
         const { error } = await supabase.from('solicitacoes_grade').insert({ tipo: 'entrada', dados: {...campos,destino_padrao_id:destinoNome,tipo_padrao:tipoNome,complemento_padrao:complementoNome,data_nome:dataNome} })
         if (error) throw error
         setSucesso('Material enviado para conferência. Ainda não está na grade.')
-        setAbaGrade('gerenciamento');setRevisaoGrade(n=>n+1)
+        abrirAba('gerenciamento');setRevisaoGrade(n=>n+1)
       } else if (dialogo.modo === 'editar' && dialogo.original) {
         // Atualiza somente os campos realmente alterados: alterações comuns
         // continuam funcionando antes do grant para código e seção.
@@ -868,14 +894,12 @@ export default function Conteudos() {
 
   return (
     <main className="scc-materials-page scc-fluid-content min-h-[calc(100svh-90px)] pb-20 pt-7 sm:pt-9">
-      {acessoGerenciamento && <nav aria-label="Grade e gerenciamento" className="mb-5 flex w-fit gap-1 rounded-xl border border-white/10 bg-[#1f1f1f] p-1">
-        <button type="button" onClick={() => { setAbaGrade('grade'); setRevisaoGrade(n=>n+1) }} className={'rounded-lg px-4 py-3 text-xs font-bold '+(abaGrade==='grade'?'bg-white text-black':'text-white/60')}>Grade</button>
-        <button type="button" onClick={() => { setAbaGrade('gerenciamento'); setRevisaoGrade(n=>n+1) }} className={'rounded-lg px-4 py-3 text-xs font-bold '+(abaGrade==='gerenciamento'?'bg-white text-black':'text-white/60')} >Gerenciamento{administrador && vencidos.length > 0 && <span className="ml-2 rounded-md bg-red-500/20 px-1.5 py-0.5 text-red-300">{vencidos.length}</span>}</button>
+      {(acessoGerenciamento||acessoUploads)&&<nav aria-label="Central de Materiais" className="mb-4 grid w-full grid-cols-[minmax(0,.8fr)_minmax(0,1fr)_minmax(0,1fr)] gap-1 rounded-xl border border-white/10 bg-[#1f1f1f] p-1 sm:flex sm:w-fit">
+        {([{id:'grade',nome:'Grade',curto:'Grade',Icone:LibraryBig,visivel:true,contador:0},{id:'uploads',nome:'Central de Uploads',curto:'Uploads',Icone:UploadCloud,visivel:acessoUploads,contador:pendentesUpload},{id:'gerenciamento',nome:'Central de Aprovação',curto:'Aprovação',Icone:ClipboardCheck,visivel:acessoGerenciamento,contador:administrador?vencidos.length:0}] as const).filter(a=>a.visivel).map(a=><button key={a.id} type="button" aria-current={abaGrade===a.id?'page':undefined} onClick={()=>abrirAba(a.id)} className={'relative flex min-h-12 min-w-0 flex-col items-center justify-center gap-1 rounded-lg px-1.5 py-2 text-[11px] font-bold leading-tight transition sm:flex-row sm:gap-2 sm:px-4 sm:text-xs '+(abaGrade===a.id?'bg-white text-black':'text-white/60 hover:bg-white/5')}><a.Icone size={17} className="shrink-0"/><span className="sm:hidden">{a.curto}</span><span className="hidden sm:inline">{a.nome}</span>{a.contador>0&&<span className="rounded-full bg-[#e2fa00] px-1.5 py-0.5 text-[10px] leading-none text-black">{a.contador}</span>}</button>)}
       </nav>}
-      {abaGrade==='gerenciamento' && acessoGerenciamento ? <>
-        {(podeEnviar||podeEditar||filaUploads.itens.length>0)&&<CentralUploads aoAdicionar={podeEnviar||podeEditar?novoMaterial:undefined}/>}
+      {abaGrade==='uploads'&&acessoUploads?<CentralUploads aoAdicionar={(podeEnviar||podeEditar)&&(secoes.length>0||podeCategorias)?novoMaterial:undefined}/>:abaGrade==='gerenciamento'&&acessoGerenciamento?<>
         {sucesso && <p role="status" className="mb-4 rounded-xl bg-emerald-400/10 p-3 text-sm text-emerald-200">{sucesso}</p>}
-        <CentralAprovacao key={revisaoGrade} catalogoStatus={catalogoStatus} podeCodigo={podeCodigo} podeStatus={administrador} referencia={referenciaNotificacao} meuId={perfil?.id} revisarEntrada={podeRevisarEntrada} revisarExclusao={podeRevisarExclusao} enviar={podeEnviar}
+        <CentralAprovacao revisao={revisaoGrade} catalogoStatus={catalogoStatus} podeCodigo={podeCodigo} podeStatus={administrador} referencia={referenciaNotificacao} meuId={perfil?.id} revisarEntrada={podeRevisarEntrada} revisarExclusao={podeRevisarExclusao} enviar={podeEnviar}
           aoRevisar={()=>setRevisaoGrade(n=>n+1)} aoReenviar={pedido=>{
             setTipoNome(pedido.dados.tipo_padrao??'CH');setDestinoNome(pedido.dados.destino_padrao_id??'');setComplementoNome(pedido.dados.complemento_padrao??'');setDataNome(pedido.dados.data_nome??dataLocal());setSemPermissaoCodigo(false)
             setFormulario({...formularioInicial(pedido.dados.secao_id),codigo:'',titulo:pedido.dados.titulo,duracao_segundos:String(pedido.dados.duracao_segundos??''),link_externo:pedido.dados.link_externo??'',observacoes:pedido.dados.observacoes??'',vigencia_inicio:pedido.dados.vigencia_inicio??'',vigencia_fim:pedido.dados.vigencia_fim??''})
@@ -896,7 +920,6 @@ export default function Conteudos() {
           </article>)}
         </section>}
         {erro && <p role="alert" className="mt-4 rounded-xl bg-red-400/10 p-3 text-sm text-red-200">{erro}</p>}
-        {podeEnviar && <button type="button" onClick={novoMaterial} disabled={!secoes.length} className="mt-5 rounded-xl bg-[#e2fa00] px-5 py-3 text-sm font-bold text-black disabled:opacity-40">Adicionar material</button>}
       </> : <div>
       {/* ÁREA 01 — cabeçalho, indicadores e filtros. */}
       <section aria-labelledby="titulo-central" className="scc-materials-overview relative isolate overflow-hidden rounded-[26px] border border-white/[0.09] bg-[#1f1f1f] p-5 shadow-[0_24px_80px_rgba(0,0,0,.16)] sm:p-7 xl:p-9">
