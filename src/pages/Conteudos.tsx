@@ -338,6 +338,7 @@ export default function Conteudos() {
   const cargoGrade = perfil?.ativo && !perfil.troca_senha_pendente && hierarquiaGrade?.perfil_id === perfil.id ? hierarquiaGrade.cargo : null
   const liderGrade = cargoGrade === 'adm_desenvolvedor' || cargoGrade === 'diretor' || cargoGrade === 'coordenador'
   const podeEditar = modoDemo || liderGrade || (cargoGrade === 'colaborador' && hierarquiaGrade?.setor === 'opec')
+  const podeEditarMaterial=modoDemo||acessos.permite('grade.editar_material')
   const podeCategorias = podeEditar
   const podeCores = modoDemo || liderGrade
   const podePersonalizar = !modoDemo && cargoGrade === 'adm_desenvolvedor'
@@ -552,7 +553,7 @@ export default function Conteudos() {
   }
 
   function abrirMaterial(modo: 'editar' | 'duplicar', material: Material) {
-    if (!podeEditar) return
+    if (modo==='editar'?!podeEditarMaterial:!podeEditar) return
     setFormulario({
       secao_id: material.secao_id,
       codigo: modo === 'duplicar' ? (podeCodigo?sugerirCodigo(material, materiais):'') : material.codigo ?? '',
@@ -589,7 +590,7 @@ export default function Conteudos() {
   }
   async function salvarFormulario(event?: FormEvent<HTMLFormElement>) {
     event?.preventDefault()
-    if (!dialogo || salvando || (estadoEnvio==='sucesso'||estadoEnvio==='fila') || catalogoOcupado || (!podeEditar && !(podeEnviar && dialogo.modo === 'novo'))) return
+    if (!dialogo || salvando || (estadoEnvio==='sucesso'||estadoEnvio==='fila') || catalogoOcupado || (dialogo.modo==='editar'?!podeEditarMaterial:(!podeEditar && !(podeEnviar && dialogo.modo === 'novo')))) return
     const entrada = formulario
     if(!secoes.some(s=>s.id===entrada.secao_id)){erroScc('Selecione uma seção para o material.','Campo obrigatório');return}
     if(usarPadrao&&!complementoValido){erroScc('Informe o complemento do material antes de continuar.','Campo obrigatório');return}
@@ -613,7 +614,7 @@ export default function Conteudos() {
     if (dialogo.modo === 'editar' && dialogo.original && vencidoGrade(dialogo.original, hoje) && entrada.vigencia_fim !== (dialogo.original.vigencia_fim ?? '') && (!entrada.vigencia_fim || entrada.vigencia_fim >= hoje) && entrada.status_grade !== 'removido' && (!entrada.vigencia_fim || !link || link === dialogo.original.link_externo)) {
       setErro('Para renovar, informe uma nova data final e o link do material atualizado.'); return
     }
-    if (podeEnviar && ((!link && !videoMaterial) || duracao === null || !confirmouRevisao)) { setErro('Informe a duração, selecione um MP4 ou informe o link e confirme a revisão interna.'); return }
+    if (podeEnviar && dialogo.modo==='novo' && ((!link && !videoMaterial) || duracao === null || !confirmouRevisao)) { setErro('Informe a duração, selecione um MP4 ou informe o link e confirme a revisão interna.'); return }
     if(videoMaterial&&(!usarPadrao||!destinoPadrao?.drive_folder_id||duracao===null)){setErro('Selecione um destino com pasta do Google Drive vinculada e informe a duração.');return}
     if(videoMaterial&&!uploadConcluido&&dataNome!==dataLocal()){setDataNome(dataLocal());setErro('A data do nome foi atualizada para hoje. Confira a prévia e envie novamente.');return}
     if (link) {
@@ -716,7 +717,7 @@ export default function Conteudos() {
     material: Material, chave: 'status_grade' | 'status_producao',
     valor: StatusGrade | StatusProducao | null,
   ) {
-    if (!administrador || salvando) return
+    if (!administrador || !podeEditarMaterial || salvando) return
     setSalvando(true)
     setErro('')
     setSucesso('')
@@ -1172,7 +1173,7 @@ export default function Conteudos() {
                     <td className="px-4 py-4 text-xs tabular-nums text-white/75">{m.duracao_segundos === null ? '—' : `${m.duracao_segundos}s`}</td>
                     <td className="px-4 py-3">
                       <select aria-label={'Situação na grade: ' + m.titulo} value={m.status_grade ?? ''}
-                        disabled={!administrador || salvando} onChange={e => void atualizarStatus(m, 'status_grade', e.target.value ? e.target.value as StatusGrade : null)}
+                        disabled={!administrador || !podeEditarMaterial || salvando} onChange={e => void atualizarStatus(m, 'status_grade', e.target.value ? e.target.value as StatusGrade : null)}
                         style={{borderColor:catalogoStatus.find(s=>s.grupo==='grade'&&s.valor===m.status_grade)?.cor_hex+'66'}} className="w-full min-w-0 rounded-lg border border-white/10 bg-[#050505] px-2 py-2 text-xs text-white/85 outline-none focus:border-[#e2fa00]/50 disabled:opacity-55">
                         <option value="">Sem classificação</option>
                         {opcoesStatus(catalogoStatus,'grade',m.status_grade).map(item => <option key={item.value} value={item.value}>{item.label}</option>)}
@@ -1180,7 +1181,7 @@ export default function Conteudos() {
                     </td>
                     <td className="px-4 py-3">
                       <select aria-label={'Status de produção: ' + m.titulo} value={m.status_producao ?? ''}
-                        disabled={!administrador || salvando} onChange={e => void atualizarStatus(m, 'status_producao', e.target.value ? e.target.value as StatusProducao : null)}
+                        disabled={!administrador || !podeEditarMaterial || salvando} onChange={e => void atualizarStatus(m, 'status_producao', e.target.value ? e.target.value as StatusProducao : null)}
                         style={{borderColor:catalogoStatus.find(s=>s.grupo==='producao'&&s.valor===m.status_producao)?.cor_hex+'66'}} className="w-full min-w-0 rounded-lg border border-white/10 bg-[#050505] px-2 py-2 text-xs text-white/85 outline-none focus:border-[#e2fa00]/50 disabled:opacity-55">
                         <option value="">Sem classificação</option>
                         {opcoesStatus(catalogoStatus,'producao',m.status_producao).map(item => <option key={item.value} value={item.value}>{item.label}</option>)}
@@ -1195,13 +1196,13 @@ export default function Conteudos() {
                       {responsaveisGrade[m.id]?<div className="flex min-w-0 items-center gap-2" title={responsaveisGrade[m.id].nome}><Avatar id={responsaveisGrade[m.id].usuario_id} nome={responsaveisGrade[m.id].nome} tamanho={30}/><span className="min-w-0 break-words text-xs font-semibold leading-tight text-white/85">{responsaveisGrade[m.id].nome}</span></div>:<span className="text-[11px] text-white/35">{erroResponsaveis?'Indisponível':'Sem responsável'}</span>}
                     </td>
                     <td className="px-3 py-4 text-center">
-                      {(podeEditar||podeExcluirIndividual||podeSolicitarExclusao) ? <div className="flex items-center justify-center gap-1.5">
-                        {podeEditar&&<><button type="button" disabled={salvando} onClick={() => abrirMaterial('editar', m)}
+                      {(podeEditar||podeEditarMaterial||podeExcluirIndividual||podeSolicitarExclusao) ? <div className="flex items-center justify-center gap-1.5">
+                        {podeEditarMaterial&&<button type="button" disabled={salvando} onClick={() => abrirMaterial('editar', m)}
                           title={'Editar ' + m.titulo} aria-label={'Editar ' + m.titulo}
-                          className="rounded-lg border border-white/10 p-2 text-white/70 transition hover:border-blue-400/50 hover:bg-blue-400/10 hover:text-blue-200 disabled:opacity-40"><Pencil size={15} /></button>
-                        <button type="button" disabled={salvando} onClick={() => abrirMaterial('duplicar', m)}
+                          className="rounded-lg border border-white/10 p-2 text-white/70 transition hover:border-blue-400/50 hover:bg-blue-400/10 hover:text-blue-200 disabled:opacity-40"><Pencil size={15} /></button>}
+                        {podeEditar&&<button type="button" disabled={salvando} onClick={() => abrirMaterial('duplicar', m)}
                           title={'Duplicar ' + m.titulo} aria-label={'Duplicar ' + m.titulo}
-                          className="rounded-lg border border-white/10 p-2 text-white/70 transition hover:border-[#e2fa00]/50 hover:bg-[#e2fa00]/10 hover:text-[#e2fa00] disabled:opacity-40"><Copy size={15} /></button></>}
+                          className="rounded-lg border border-white/10 p-2 text-white/70 transition hover:border-[#e2fa00]/50 hover:bg-[#e2fa00]/10 hover:text-[#e2fa00] disabled:opacity-40"><Copy size={15} /></button>}
                         {administrador && !modoDemo && m.status_grade!=='removido' && <button type="button" disabled={salvando} title="Atribuir responsável" aria-label={'Atribuir '+m.titulo} onClick={()=>setMaterialAtribuir(m)} className="rounded-lg border border-white/10 p-2 text-white/70 hover:border-[#e2fa00]/50 hover:text-[#e2fa00]"><UserRound size={15}/></button>}
                         {(podeExcluirIndividual || podeSolicitarExclusao) && <button type="button" disabled={salvando} onClick={() => solicitarExclusao(m)}
                           title={(podeSolicitarExclusao?'Solicitar exclusão de ':'Excluir ') + m.titulo} aria-label={(podeSolicitarExclusao?'Solicitar exclusão de ':'Excluir ') + m.titulo}
@@ -1287,12 +1288,12 @@ export default function Conteudos() {
             </div>
             {!administrador&&<p className="sm:col-span-2 flex items-center gap-2 text-xs text-white/45"><LockKeyhole size={13}/> Somente coordenadores e ADM podem alterar a situação na grade e o status de produção.</p>}
             <div><label htmlFor="material-link" className={rotulo}>Link do arquivo (HTTPS)</label>
-              <input id="material-link" required={podeEnviar&&!videoMaterial} readOnly={!!videoMaterial} type="url" className={campo} placeholder={videoMaterial?"Preenchido automaticamente após o upload":"https://..."} value={formulario.link_externo} onChange={e => mudar('link_externo', e.target.value)} />
+              <input id="material-link" required={podeEnviar&&dialogo.modo==='novo'&&!videoMaterial} readOnly={!!videoMaterial} type="url" className={campo} placeholder={videoMaterial?"Preenchido automaticamente após o upload":"https://..."} value={formulario.link_externo} onChange={e => mudar('link_externo', e.target.value)} />
             </div>
             <div className="sm:col-span-2"><label htmlFor="material-observacoes" className={rotulo}>Observações</label>
               <textarea id="material-observacoes" rows={3} maxLength={4000} className={campo} value={formulario.observacoes} onChange={e => mudar('observacoes', e.target.value)} />
             </div>
-            {podeEnviar && <label className="sm:col-span-2 flex items-start gap-3 rounded-xl border border-white/10 p-3 text-sm text-white/70"><input type="checkbox" checked={confirmouRevisao} onChange={e=>setConfirmouRevisao(e.target.checked)} className="mt-1 accent-[#e2fa00]"/> Confirmo que o material foi revisado internamente e está pronto para conferência técnica.</label>}
+            {podeEnviar && dialogo.modo==='novo' && <label className="sm:col-span-2 flex items-start gap-3 rounded-xl border border-white/10 p-3 text-sm text-white/70"><input type="checkbox" checked={confirmouRevisao} onChange={e=>setConfirmouRevisao(e.target.checked)} className="mt-1 accent-[#e2fa00]"/> Confirmo que o material foi revisado internamente e está pronto para conferência técnica.</label>}
             {usarPadrao&&<div className="sm:col-span-2 rounded-xl border border-white/10 bg-[#171717] p-4">
               <h3 className="flex items-center gap-2 text-sm font-bold"><UploadCloud size={19} className="text-blue-400"/> Enviar vídeo ao Google Drive</h3>
               <p className="mt-2 text-xs leading-5 text-white/55">Selecione o MP4 original. O vídeo será guardado na fila local e enviado ao Drive automaticamente, sem bloquear os próximos cadastros.</p>
