@@ -2,6 +2,7 @@ import { createPortal } from 'react-dom'
 import { useLocation } from 'react-router'
 import CalendarioEntregas from '../components/CalendarioEntregas'
 import AtividadesProducao from '../components/AtividadesProducao'
+import { useFeedbackScc, sucessoScc } from '../components/FeedbackScc'
 import CampoData from '../components/CampoData'
 import { useCallback, useEffect, useMemo, useState, type FormEvent, type DragEvent, type ReactNode } from 'react'
 import { ArrowRight, CalendarDays, MessageCircle, Paperclip, Plus, Search, X, Trash2, Users, ListChecks, SlidersHorizontal, History, ArrowUp, ArrowDown, CheckCircle2, LayoutDashboard, AtSign, Send, Paintbrush } from 'lucide-react'
@@ -72,6 +73,7 @@ export default function GestaoTarefas() {
   const [tituloRapido,setTituloRapido]=useState('')
   const [ocupado,setOcupado]=useState(false)
   const [erro,setErro]=useState('')
+  useFeedbackScc(erro)
   const [confirmacao,setConfirmacao]=useState<{tipo:'tarefa'|'etapa';id:string;nome:string}|null>(null)
   const [criacaoResponsavelAberto,setCriacaoResponsavelAberto]=useState(false)
   const [criacaoPrioridadeAberta,setCriacaoPrioridadeAberta]=useState(false)
@@ -208,7 +210,7 @@ export default function GestaoTarefas() {
         setStages(await listarEtapas())
         if(filtroProgresso===alvo.id)setFiltroProgresso('')
       }
-      setConfirmacao(null)
+      setConfirmacao(null);sucessoScc('Registro excluído com sucesso.')
     }catch(e){setErro(e instanceof Error?e.message:'Não foi possível concluir a exclusão.');setConfirmacao(null)}finally{setOcupado(false)}
   }
   const mover=async(id:string,etapa:EtapaTarefa)=>{
@@ -251,7 +253,7 @@ export default function GestaoTarefas() {
     setOcupado(true);setErro('')
     try{const p=pessoas.find(p=>p.id===form.responsavel_id)
       const t=await criarTarefa({titulo:form.titulo.trim(),programa:form.programa,responsavel:p?.nome||'',responsavel_id:p?.id||null,inicio:form.inicio||null,prazo:form.prazo||null,prioridade:form.prioridade,descricao:form.descricao})
-      setTarefas(v=>[t,...v]);setNova(false);setForm({titulo:'',programa:'',responsavel_id:'',inicio:'',prazo:'',prioridade:'normal',descricao:''})
+      setTarefas(v=>[t,...v]);setNova(false);setForm({titulo:'',programa:'',responsavel_id:'',inicio:'',prazo:'',prioridade:'normal',descricao:''});sucessoScc('Tarefa criada com sucesso.')
     }catch(e){setErro(e instanceof Error?e.message:'Falha ao criar tarefa')}finally{setOcupado(false)}
   }
   const criarRapida=async(e:FormEvent,etapa:EtapaTarefa)=>{
@@ -265,7 +267,7 @@ export default function GestaoTarefas() {
         try{await atualizarEtapa(novaTarefa.id,etapa);novaTarefa.etapa=etapa}
         catch{setTarefas(v=>[novaTarefa,...v]);setTituloRapido('');setEtapaRapida(null);setErro('Tarefa criada em A fazer, mas não foi possível movê-la para o status escolhido.');return}
       }
-      setTarefas(v=>[novaTarefa,...v]);setTituloRapido('');setEtapaRapida(null)
+      setTarefas(v=>[novaTarefa,...v]);setTituloRapido('');setEtapaRapida(null);sucessoScc('Tarefa criada com sucesso.')
     }catch(err){setErro(err instanceof Error?err.message:'Não foi possível criar a tarefa.')}
     finally{setOcupado(false)}
   }
