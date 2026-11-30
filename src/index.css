@@ -1343,7 +1343,12 @@ body { overflow-x: hidden; }
 }
 .scc-app-body .scc-app-header-inner {
   padding-inline:clamp(20px,2.3vw,64px);
-  min-height:68px;
+  min-height:84px;
+  padding-block:12px;
+  box-sizing:border-box;
+}
+.scc-app-body .scc-app-header-inner .scc-brand-logo {
+  max-height:clamp(38px,5svh,60px);
 }
 .scc-app-body .scc-app-header-inner > div:nth-child(2) {
   height:40px;
@@ -1352,7 +1357,7 @@ body { overflow-x: hidden; }
   letter-spacing:.055em;
 }
 .scc-app-body .scc-app-header-inner button {min-height:40px}
-.scc-app-body::before {inset-block-start:68px}
+.scc-app-body::before {inset-block-start:84px}
 .scc-app-body .scc-glass-panel {
   /* Mesmo vidro e transparência, com sombra menos pesada. */
   box-shadow:inset 0 1px 0 rgba(255,255,255,.035),0 8px 24px rgba(0,0,0,.13);
@@ -1403,8 +1408,9 @@ body { overflow-x: hidden; }
 @media(max-width:767px){
  .scc-app-body {--scc-ux-title:25px;--scc-ux-section:17px;--scc-ux-body:14px}
  .scc-app-body .scc-fluid-content {padding-top:16px;padding-inline:clamp(10px,3vw,18px)}
- .scc-app-body .scc-app-header-inner {min-height:66px;padding-inline:clamp(10px,3vw,18px)}
- .scc-app-body::before {inset-block-start:66px}
+ .scc-app-body .scc-app-header-inner {min-height:76px;padding-inline:clamp(12px,3vw,18px);padding-block:calc(10px + env(safe-area-inset-top,0px)) 10px}
+ .scc-app-body .scc-app-header-inner .scc-brand-logo {max-height:38px}
+ .scc-app-body::before {inset-block-start:calc(76px + env(safe-area-inset-top,0px))}
  .scc-app-body .scc-ux-welcome {min-height:0}
  .scc-app-body .scc-ux-home-kpi {padding:12px}
  .scc-app-body .scc-ux-home-kpi .scc-ux-kpi-number {font-size:30px}
