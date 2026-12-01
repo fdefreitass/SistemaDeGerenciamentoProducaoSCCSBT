@@ -17,7 +17,7 @@ export default function Organizacao(){
  const [form,setForm]=useState<{id?:string;nome:string;pai_id:string|null;cor_hex:string;ordem:number}|null>(null),[pessoa,setPessoa]=useState(''),[funcao,setFuncao]=useState<Vinculo['funcao']>('colaborador')
  async function carregar(){
   if(!supabase)return
-  const [a,v,p]=await Promise.all([supabase.from('organizacao_areas').select('*').order('ordem').order('nome'),supabase.from('organizacao_vinculos').select('usuario_id,area_id,funcao'),supabase.from('perfis').select('id,nome,ativo').order('nome')])
+  const [a,v,p]=await Promise.all([supabase.from('organizacao_areas').select('*').order('ordem').order('nome'),supabase.from('organizacao_vinculos').select('usuario_id,area_id,funcao'),supabase.from('perfis').select('id,nome,ativo').is('excluido_em',null).order('nome')])
   if(a.error||v.error||p.error)throw a.error||v.error||p.error
   setAreas(a.data??[]);setVinculos(v.data??[]);setPessoas(p.data??[]);setErro('')
   setSelecionada(s=>s||(a.data??[]).find(x=>x.raiz)?.id||'')

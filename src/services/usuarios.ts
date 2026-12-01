@@ -5,6 +5,7 @@ import type { Papel } from '../types/materiais'
 export type UsuarioResumo = {
   id: string
   nome: string
+  email: string | null
   papel: Papel
   ativo: boolean
   criado_em: string
@@ -13,15 +14,14 @@ export type UsuarioResumo = {
 
 export async function listarUsuarios(): Promise<UsuarioResumo[]> {
   const { data, error } = await obterSupabase()
-    .from('perfis')
-    .select('id, nome, papel, ativo, criado_em, troca_senha_pendente')
-    .order('criado_em', { ascending: false })
+    .rpc('scc_admin_listar_usuarios')
 
   if (error) {
     throw new Error('Não foi possível consultar os usuários.')
   }
 
-  return (data ?? []) as UsuarioResumo[]
+  if (!Array.isArray(data)) throw new Error('Lista de usuários indisponível.')
+  return data as UsuarioResumo[]
 }
 
 
@@ -76,4 +76,10 @@ export async function gerenciarUsuario(
     throw new Error(mensagem || 'A operação não pôde ser concluída. Verifique sua autorização e tente novamente.')
   }
   return { mensagem: data.mensagem ?? 'Operação concluída.' }
+}
+
+export async function renomearUsuario(usuarioId: string, anterior: string, nome: string): Promise<string> {
+  const {data,error}=await obterSupabase().rpc('scc_admin_renomear_usuario',{p_usuario:usuarioId,p_anterior:anterior,p_nome:nome.trim()})
+  if(error || typeof data!=='string') throw new Error(error?.message || 'Não foi possível atualizar o nome.')
+  return data
 }
