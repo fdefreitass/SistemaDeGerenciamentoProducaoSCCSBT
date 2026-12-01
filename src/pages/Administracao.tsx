@@ -8,6 +8,7 @@ import { listarUsuarios, redefinirSenhaUsuario, gerenciarUsuario, renomearUsuari
 import ConviteUsuario from '../components/ConviteUsuario'
 import Avatar from '../components/Avatar'
 import TransferenciaPendencias from '../components/TransferenciaPendencias'
+import ArvoreAdministrativa from '../components/ArvoreAdministrativa'
 
 type AcaoConta = Exclude<AcaoGerenciamento, 'alterar_papel'>
 
@@ -79,22 +80,6 @@ function HierarquiaOrganizacional({ usuarios, meuId, aoAtualizar }: { usuarios: 
     } finally { setOcupado(false) }
   }
 
-  function grupo(titulo: string, pessoas: UsuarioResumo[]) {
-    return <div className="rounded-xl border border-white/10 bg-[#050505]/50 p-4">
-      <h3 className="text-xs font-bold uppercase tracking-wider text-white/65">{titulo}</h3>
-      {pessoas.length === 0 ? <p className="mt-3 text-xs text-white/40">Nenhum colaborador</p> :
-        pessoas.map(u => {
-          const h = registros.find(r => r.perfil_id === u.id)
-          return <button key={u.id} type="button" disabled={ocupado || u.id === meuId || h?.cargo === 'adm_desenvolvedor'}
-            onClick={() => selecionar(u.id)}
-            className="mt-3 flex w-full items-center gap-2 rounded-lg p-2 text-left hover:bg-white/10 disabled:cursor-default">
-            <Avatar id={u.id} nome={u.nome} tamanho={32}/>
-            <span className="min-w-0 flex-1"><span className="block truncate text-sm font-semibold">{u.nome}</span>
-              <span className="block text-xs text-white/50">{h ? cargos[h.cargo] : 'Não definido'}{!u.ativo ? ' · Inativo' : ''}</span></span>
-          </button>
-        })}
-    </div>
-  }
   const ordenados = [...usuarios].sort((a,b) => {
     const nivel = (u: UsuarioResumo) => registros.find(r => r.perfil_id === u.id)?.cargo === 'coordenador' ? 0 : 1
     return nivel(a) - nivel(b) || a.nome.localeCompare(b.nome, 'pt-BR')
@@ -103,14 +88,8 @@ function HierarquiaOrganizacional({ usuarios, meuId, aoAtualizar }: { usuarios: 
     <h2 className="text-xl font-extrabold scc-ux-section-title">Hierarquia organizacional</h2>
     <p className="mt-2 text-xs leading-5 text-white/55 scc-ux-subtitle">Defina setor e cargo em um único lugar. Os acessos compatíveis são atualizados automaticamente.</p>
     {pronto && <>
-      <div className="mt-5 space-y-3">
-        {grupo('ADM Desenvolvedor', ordenados.filter(u => registros.some(h => h.perfil_id === u.id && h.cargo === 'adm_desenvolvedor')))}
-        {grupo('Diretoria', ordenados.filter(u => registros.some(h => h.perfil_id === u.id && h.cargo === 'diretor')))}
-        <div className="grid gap-3 lg:grid-cols-3">
-          {(Object.keys(setores) as SetorOrganizacional[]).map(s => <div key={s}>{grupo(setores[s], ordenados.filter(u => registros.some(h => h.perfil_id === u.id && h.setor === s)))}</div>)}
-        </div>
-        {grupo('Sem hierarquia definida', ordenados.filter(u => !registros.some(h => h.perfil_id === u.id)))}
-      </div>
+      <ArvoreAdministrativa usuarios={usuarios} hierarquia={registros} meuId={meuId} ocupado={ocupado} aoSelecionar={selecionar}/>
+      <p className="mt-5 text-xs text-white/55">Edite abaixo o cargo e o setor de acesso. Para alterar vínculos de área, use Gerenciar estrutura (ADM Desenvolvedor).</p>
       <div className="mt-5 grid gap-3 sm:grid-cols-3">
         <label className="text-xs font-semibold text-white/65">Colaborador
           <select value={selecionado} disabled={ocupado} onChange={e => selecionar(e.target.value)} className="mt-2 w-full rounded-xl border border-white/15 bg-[#050505] px-3 py-3 text-sm text-white">
