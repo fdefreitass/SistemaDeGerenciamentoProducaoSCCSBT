@@ -1,7 +1,7 @@
 import { withSupabase } from '@supabase/server'
 
 type Papel = 'admin' | 'editor' | 'leitor' | 'opec' | 'producao'
-type Acao = 'alterar_papel' | 'excluir' | 'desativar' | 'reativar'
+type Acao = 'alterar_papel' | 'excluir' | 'desativar' | 'reativar' | 'alterar_email'
 
 const resposta = (dados: Record<string, unknown>, status = 200) =>
   Response.json(dados, { status, headers: { 'Cache-Control': 'no-store' } })
@@ -38,7 +38,7 @@ export default {
     const usuario_id = dados.usuario_id
     const acao = dados.acao
     if (!uuidValido(usuario_id) ||
-        (acao !== 'alterar_papel' && acao !== 'excluir' && acao !== 'desativar' && acao !== 'reativar')) {
+        (acao !== 'alterar_papel' && acao !== 'excluir' && acao !== 'desativar' && acao !== 'reativar' && acao !== 'alterar_email')) {
       return resposta({ erro: 'Ação ou usuário inválido.' }, 400)
     }
 
@@ -57,6 +57,30 @@ export default {
     if (usuario.excluido_em) {
       if (acao === 'excluir' && dados.confirmacao === usuario.nome) return resposta({ ok: true, mensagem: 'Conta já excluída; histórico preservado.', usuario_id })
       return resposta({ erro: 'Esta conta foi excluída definitivamente. Crie um novo acesso.' }, 409)
+    }
+
+    if (acao === 'alterar_email') {
+      if (usuario.papel === 'admin') return resposta({ erro: 'E-mails de contas administrativas devem ser alterados pelo procedimento seguro de administração.' }, 403)
+      const email = typeof dados.email === 'string' ? dados.email.trim().toLowerCase() : ''
+      const anterior = typeof dados.email_anterior === 'string' ? dados.email_anterior.trim().toLowerCase() : ''
+      if (email.length > 254 || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email) || /[\x00-\x1f\x7f]/.test(email) || dados.confirmacao !== 'ALTERAR EMAIL') {
+        return resposta({ erro: 'Informe um e-mail válido e confirme a titularidade do novo endereço.' }, 400)
+      }
+      const { data: atual, error: erroAuth } = await ctx.supabaseAdmin.auth.admin.getUserById(usuario_id)
+      if (erroAuth || !atual?.user) return resposta({ erro: 'Não foi possível consultar a conta de autenticação.' }, 409)
+      const emailAtual = (atual.user.email ?? '').toLowerCase()
+      if (emailAtual === email) return resposta({ ok:true, mensagem:'E-mail já atualizado.', email })
+      if (emailAtual !== anterior) return resposta({ erro:'O endereço mudou em outra sessão. Atualize a lista.' },409)
+      const { count, error: erroConvite } = await ctx.supabaseAdmin.from('convites_ativacao').select('usuario_id',{count:'exact',head:true}).eq('usuario_id',usuario_id).gt('expira_em',new Date().toISOString())
+      if (erroConvite || (count ?? 0)>0) return resposta({ erro:'Não foi possível liberar a troca: revise o convite de ativação vigente antes de alterar o e-mail.' },409)
+      // A API Auth valida unicidade e atualiza a identidade de login. A confirmação
+      // administrativa é explícita, pois o endereço passa a receber recuperação de acesso.
+      const { data: alterado, error } = await ctx.supabaseAdmin.auth.admin.updateUserById(usuario_id,{ email, email_confirm:true })
+      if (error || alterado?.user?.email?.toLowerCase() !== email) {
+        if (error?.code === 'email_exists' || error?.code === 'user_already_exists') return resposta({ erro:'Este e-mail já está cadastrado em outra conta.' },409)
+        return resposta({ erro:'Não foi possível confirmar a troca do e-mail. Verifique se o endereço já está em uso e atualize a lista.' },409)
+      }
+      return resposta({ ok:true,mensagem:'E-mail de acesso atualizado. O colaborador deve usar o novo endereço no próximo login.',email })
     }
 
     // O último administrador ativo jamais pode perder o acesso. O banco possui
