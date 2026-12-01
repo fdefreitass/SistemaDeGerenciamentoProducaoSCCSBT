@@ -1,10 +1,10 @@
 import { useFeedbackScc, sucessoScc } from '../components/FeedbackScc'
 import { useEffect, useState } from 'react'
 import { Link } from 'react-router'
-import { Check, Copy, KeyRound, LockKeyhole, RefreshCw, Search, ShieldAlert, ShieldCheck, Trash2, UserRoundX, UserRoundCheck, X } from 'lucide-react'
+import { Check, Copy, KeyRound, LockKeyhole, RefreshCw, Search, ShieldAlert, ShieldCheck, Trash2, UserRoundX, UserRoundCheck, Pencil, X } from 'lucide-react'
 import { useAuth } from '../context/AuthContext'
 import { modoDemo, obterSupabase } from '../lib/supabase'
-import { listarUsuarios, redefinirSenhaUsuario, gerenciarUsuario, type AcaoGerenciamento, type UsuarioResumo } from '../services/usuarios'
+import { listarUsuarios, redefinirSenhaUsuario, gerenciarUsuario, renomearUsuario, type AcaoGerenciamento, type UsuarioResumo } from '../services/usuarios'
 import ConviteUsuario from '../components/ConviteUsuario'
 import Avatar from '../components/Avatar'
 
@@ -148,6 +148,18 @@ export default function Administracao() {
   const [atualizando, setAtualizando] = useState(false)
   const [erro, setErro] = useState('')
   const [busca, setBusca] = useState('')
+  const [edicaoNome,setEdicaoNome]=useState<UsuarioResumo|null>(null)
+  const [novoNome,setNovoNome]=useState('')
+  const [salvandoNome,setSalvandoNome]=useState(false)
+  const [erroNome,setErroNome]=useState('')
+  function abrirNome(usuario:UsuarioResumo){setEdicaoNome(usuario);setNovoNome(usuario.nome);setErroNome('');setErro('');setSucesso('')}
+  async function salvarNome(){
+    if(!administrador||!edicaoNome||salvandoNome||novoNome.trim().length<2||novoNome.trim().length>100)return
+    setSalvandoNome(true);setErroNome('')
+    try{await renomearUsuario(edicaoNome.id,edicaoNome.nome,novoNome);setEdicaoNome(null);await carregar();setSucesso('Nome do colaborador atualizado.')}
+    catch(e){setErroNome(e instanceof Error?e.message:'Não foi possível atualizar o nome.')}
+    finally{setSalvandoNome(false)}
+  }
   const [alvo, setAlvo] = useState<UsuarioResumo | null>(null)
   const [confirma, setConfirma] = useState(false)
   const [senhaProvisoria, setSenhaProvisoria] = useState('')
@@ -255,6 +267,7 @@ export default function Administracao() {
       setAlvoGestao(null)
       setSucesso(resultado.mensagem)
     } catch (e) {
+      await carregar()
       setErro(e instanceof Error ? e.message : 'Não foi possível executar a ação.')
     } finally {
       setProcessandoGestao(false)
@@ -270,7 +283,7 @@ export default function Administracao() {
   }
 
   const termo = busca.trim().toLocaleLowerCase('pt-BR')
-  const filtrados = usuarios.filter(u => (u.nome + ' ' + descricaoCargo(u.id)).toLocaleLowerCase('pt-BR').includes(termo))
+  const filtrados = usuarios.filter(u => (u.nome + ' ' + (u.email ?? '') + ' ' + descricaoCargo(u.id)).toLocaleLowerCase('pt-BR').includes(termo))
   const ativos = usuarios.filter(u => u.ativo).length
   const pendentes = usuarios.filter(u => u.troca_senha_pendente).length
 
@@ -305,7 +318,7 @@ export default function Administracao() {
 
       <div className="relative mt-7">
         <Search size={17} className="pointer-events-none absolute left-4 top-1/2 -translate-y-1/2 text-white/40"/>
-        <input aria-label="Buscar usuários" type="search" placeholder="Pesquisar colaborador ou perfil..."
+        <input aria-label="Buscar usuários" type="search" placeholder="Pesquisar nome, e-mail ou perfil..."
           value={busca} onChange={e => setBusca(e.target.value)}
           className="w-full rounded-xl border border-white/10 bg-[#050505] py-3 pl-11 pr-4 text-sm outline-none focus:border-blue-400" />
       </div>
@@ -335,7 +348,7 @@ export default function Administracao() {
                   <td className="px-5 py-3.5">
                     <div className="flex min-w-0 items-center gap-3">
                       <Avatar id={usuario.id} nome={usuario.nome} tamanho={44}/>
-                      <span className="min-w-0 truncate font-semibold" title={usuario.nome}>{usuario.nome}</span>
+                      <div className="min-w-0 flex-1"><p className="truncate font-semibold" title={usuario.nome}>{usuario.nome}</p><p className="mt-1 break-all text-xs leading-4 text-white/60" title={usuario.email??undefined}>{usuario.email??'E-mail não cadastrado'}</p></div>
                     </div>
                   </td>
                   <td className="px-5 py-3.5 text-white/70">{descricaoCargo(usuario.id)}</td>
@@ -348,9 +361,10 @@ export default function Administracao() {
                   <td className="px-5 py-3.5 text-white/55">{new Date(usuario.criado_em).toLocaleDateString('pt-BR')}</td>
                   <td className="px-5 py-3.5 text-right">
                     {usuario.id === perfil?.id ? (
-                      <span className="text-xs text-white/40">Sua conta</span>
+                      <div className="flex items-center justify-end gap-2"><span className="text-xs text-white/40">Sua conta</span><button type="button" onClick={()=>abrirNome(usuario)} title="Editar nome" aria-label={`Editar nome de ${usuario.nome}`} className="inline-flex h-9 w-9 items-center justify-center rounded-lg border border-white/15 text-white/65 hover:bg-white/10"><Pencil size={16}/></button></div>
                     ) : (
-                      <div className="flex items-center justify-end gap-2">
+                      <div className="flex flex-wrap items-center justify-end gap-2">
+                        <button type="button" onClick={()=>abrirNome(usuario)} title="Editar nome" aria-label={`Editar nome de ${usuario.nome}`} className="inline-flex h-9 w-9 items-center justify-center rounded-lg border border-white/15 text-white/65 hover:border-white/35 hover:bg-white/10 hover:text-white"><Pencil size={16}/></button>
                         {usuario.papel !== 'admin' && (
                           <button type="button" title="Redefinir senha" aria-label={`Redefinir senha de ${usuario.nome}`}
                             disabled={processando} onClick={() => {
@@ -393,6 +407,19 @@ export default function Administracao() {
         Ao redefinir uma senha, a anterior deixa de funcionar e o colaborador deverá criar uma nova.
       </p>
 
+      {edicaoNome && <div className="scc-modal-backdrop fixed inset-0 z-50 flex items-center justify-center overflow-y-auto bg-black/85 p-4 backdrop-blur-sm">
+        <section role="dialog" aria-modal="true" aria-labelledby="titulo-editar-nome" className="w-full max-w-[520px] rounded-3xl border border-white/15 bg-[#1f1f1f] p-6 shadow-2xl sm:p-8">
+          <div className="flex items-start justify-between gap-3"><div><Pencil size={26} className="text-[#e2fa00]"/><h2 id="titulo-editar-nome" className="mt-4 text-xl font-extrabold scc-ux-section-title">Editar colaborador</h2></div><button type="button" disabled={salvandoNome} onClick={()=>setEdicaoNome(null)} aria-label="Fechar janela" className="rounded-lg border border-white/10 p-2 text-white/65"><X size={18}/></button></div>
+          <form onSubmit={e=>{e.preventDefault();void salvarNome()}} className="mt-5 space-y-4">
+            <label className="block text-xs font-semibold text-white/70">Nome completo<input autoFocus required minLength={2} maxLength={100} disabled={salvandoNome} value={novoNome} onChange={e=>setNovoNome(e.target.value)} className="mt-2 w-full rounded-xl border border-white/15 bg-[#050505] p-3 text-sm text-white outline-none focus:border-[#e2fa00]"/></label>
+            <label className="block text-xs font-semibold text-white/70">E-mail de acesso<input readOnly value={edicaoNome.email??'E-mail não cadastrado'} className="mt-2 w-full rounded-xl border border-white/10 bg-[#101010] p-3 text-sm text-white/60"/></label>
+            <p className="text-xs leading-5 text-white/55">A mudança de nome não altera o e-mail, a senha, o cargo ou as permissões.</p>
+            {erroNome&&<p role="alert" className="rounded-xl bg-red-400/10 p-3 text-sm text-red-200">{erroNome}</p>}
+            <div className="flex flex-wrap justify-end gap-3"><button type="button" disabled={salvandoNome} onClick={()=>setEdicaoNome(null)} className="rounded-xl border border-white/15 px-5 py-3 text-sm font-semibold text-white/75 disabled:opacity-40">Cancelar</button><button type="submit" disabled={salvandoNome||novoNome.trim().length<2||novoNome.trim()===edicaoNome.nome} className="rounded-xl bg-[#e2fa00] px-5 py-3 text-sm font-bold text-black disabled:opacity-40">{salvandoNome?'Salvando…':'Salvar nome'}</button></div>
+          </form>
+        </section>
+      </div>}
+
       {alvoGestao && (
         <div className="scc-modal-backdrop fixed inset-0 z-50 flex items-center justify-center overflow-y-auto bg-black/85 p-4 backdrop-blur-sm">
           <section role="dialog" aria-modal="true" aria-labelledby="titulo-gestao"
@@ -421,9 +448,9 @@ export default function Administracao() {
             {acaoGestao === 'excluir' && (
               <div className="mt-6 space-y-4">
                 <p className="rounded-xl border border-red-400/25 bg-red-400/5 p-4 text-sm leading-6 text-white/75">
-                  Esta operação remove definitivamente a conta e não pode ser desfeita.
-                  Caso existam materiais, seções ou histórico ligados a esta pessoa, a exclusão será recusada.
-                  Nesse caso, use <strong>Desativar acesso</strong> para preservar os registros.
+                  Esta operação exclui definitivamente o login e retira a conta da lista de usuários. Não pode ser desfeita.
+                  Tarefas, materiais, comentários e registros históricos serão preservados. Revise as atribuições existentes para redistribuí-las à equipe.
+                  Se desejar permitir um retorno futuro, use <strong>Desativar acesso</strong>.
                 </p>
                 <label htmlFor="confirmar-exclusao" className="block text-xs font-semibold text-white/70">
                   Digite exatamente <strong className="text-white">{alvoGestao.nome}</strong> para confirmar
