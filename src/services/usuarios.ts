@@ -83,3 +83,11 @@ export async function renomearUsuario(usuarioId: string, anterior: string, nome:
   if(error || typeof data!=='string') throw new Error(error?.message || 'Não foi possível atualizar o nome.')
   return data
 }
+
+export const camposVinculos = ['tarefas','tarefas_criadas','tarefas_concluidas','tarefas_abertas','materiais','materiais_criados','materiais_atribuidos','comentarios','atividades_tarefa','anexos','tempos','atividades_producao','historico_materiais','solicitacoes','revisoes','secoes','padronizacoes','historico_padronizacoes','uploads','notificacoes_central','notificacoes_tarefa'] as const
+export type VinculosUsuario = Record<typeof camposVinculos[number],number>
+export async function consultarVinculosUsuario(usuarioId:string):Promise<VinculosUsuario>{
+ const {data,error}=await obterSupabase().rpc('scc_admin_vinculos_usuario',{p_usuario:usuarioId})
+ if(error||!data||typeof data!=='object'||camposVinculos.some(c=>typeof data[c]!=='number'||!Number.isSafeInteger(data[c])||data[c]<0))throw new Error('Não foi possível consultar os vínculos. Atualize a análise antes de excluir.')
+ return data as VinculosUsuario
+}
