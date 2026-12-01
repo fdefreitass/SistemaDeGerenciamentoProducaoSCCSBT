@@ -4,7 +4,7 @@ import { Link } from 'react-router'
 import { Check, Copy, KeyRound, LockKeyhole, RefreshCw, Search, ShieldAlert, ShieldCheck, Trash2, UserRoundX, UserRoundCheck, Pencil, X } from 'lucide-react'
 import { useAuth } from '../context/AuthContext'
 import { modoDemo, obterSupabase } from '../lib/supabase'
-import { listarUsuarios, redefinirSenhaUsuario, gerenciarUsuario, renomearUsuario, consultarVinculosUsuario, type VinculosUsuario, type AcaoGerenciamento, type UsuarioResumo } from '../services/usuarios'
+import { listarUsuarios, redefinirSenhaUsuario, gerenciarUsuario, renomearUsuario, alterarEmailUsuario, consultarVinculosUsuario, type VinculosUsuario, type AcaoGerenciamento, type UsuarioResumo } from '../services/usuarios'
 import ConviteUsuario from '../components/ConviteUsuario'
 import Avatar from '../components/Avatar'
 import TransferenciaPendencias from '../components/TransferenciaPendencias'
@@ -151,14 +151,30 @@ export default function Administracao() {
   const [busca, setBusca] = useState('')
   const [edicaoNome,setEdicaoNome]=useState<UsuarioResumo|null>(null)
   const [novoNome,setNovoNome]=useState('')
+  const [novoEmail,setNovoEmail]=useState('')
+  const [confirmarEmail,setConfirmarEmail]=useState(false)
+  const emailAlterado=Boolean(edicaoNome&&novoEmail.trim().toLowerCase()!==(edicaoNome.email??'').toLowerCase())
+  const podeEditarEmail=Boolean(edicaoNome&&edicaoNome.papel!=='admin'&&edicaoNome.id!==perfil?.id)
+  const emailValido=novoEmail.trim().length<=254&&/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(novoEmail.trim())
   const [salvandoNome,setSalvandoNome]=useState(false)
   const [erroNome,setErroNome]=useState('')
-  function abrirNome(usuario:UsuarioResumo){setEdicaoNome(usuario);setNovoNome(usuario.nome);setErroNome('');setErro('');setSucesso('')}
+  function abrirNome(usuario:UsuarioResumo){setEdicaoNome(usuario);setNovoNome(usuario.nome);setNovoEmail(usuario.email??'');setConfirmarEmail(false);setErroNome('');setErro('');setSucesso('')}
   async function salvarNome(){
     if(!administrador||!edicaoNome||salvandoNome||novoNome.trim().length<2||novoNome.trim().length>100)return
     setSalvandoNome(true);setErroNome('')
-    try{await renomearUsuario(edicaoNome.id,edicaoNome.nome,novoNome);setEdicaoNome(null);await carregar();setSucesso('Nome do colaborador atualizado.')}
+    try{await renomearUsuario(edicaoNome.id,edicaoNome.nome,novoNome);setEdicaoNome(v=>v?{...v,nome:novoNome.trim()}:v);await carregar();setSucesso('Nome do colaborador atualizado.');if(!emailAlterado)setEdicaoNome(null)}
     catch(e){setErroNome(e instanceof Error?e.message:'Não foi possível atualizar o nome.')}
+    finally{setSalvandoNome(false)}
+  }
+  async function salvarEmail(){
+    if(!administrador||!edicaoNome||!podeEditarEmail||salvandoNome||!emailAlterado||!emailValido||!confirmarEmail)return
+    setSalvandoNome(true);setErroNome('')
+    try{
+      const email=await alterarEmailUsuario(edicaoNome.id,edicaoNome.email,novoEmail)
+      setEdicaoNome(v=>v?{...v,email}:v);setNovoEmail(email);setConfirmarEmail(false)
+      await carregar();setSucesso('E-mail de acesso atualizado.')
+      if(novoNome.trim()===edicaoNome.nome)setEdicaoNome(null)
+    }catch(e){setErroNome(e instanceof Error?e.message:'Não foi possível atualizar o e-mail.')}
     finally{setSalvandoNome(false)}
   }
   const [alvo, setAlvo] = useState<UsuarioResumo | null>(null)
@@ -431,10 +447,10 @@ export default function Administracao() {
           <div className="flex items-start justify-between gap-3"><div><Pencil size={26} className="text-[#e2fa00]"/><h2 id="titulo-editar-nome" className="mt-4 text-xl font-extrabold scc-ux-section-title">Editar colaborador</h2></div><button type="button" disabled={salvandoNome} onClick={()=>setEdicaoNome(null)} aria-label="Fechar janela" className="rounded-lg border border-white/10 p-2 text-white/65"><X size={18}/></button></div>
           <form onSubmit={e=>{e.preventDefault();void salvarNome()}} className="mt-5 space-y-4">
             <label className="block text-xs font-semibold text-white/70">Nome completo<input autoFocus required minLength={2} maxLength={100} disabled={salvandoNome} value={novoNome} onChange={e=>setNovoNome(e.target.value)} className="mt-2 w-full rounded-xl border border-white/15 bg-[#050505] p-3 text-sm text-white outline-none focus:border-[#e2fa00]"/></label>
-            <label className="block text-xs font-semibold text-white/70">E-mail de acesso<input readOnly value={edicaoNome.email??'E-mail não cadastrado'} className="mt-2 w-full rounded-xl border border-white/10 bg-[#101010] p-3 text-sm text-white/60"/></label>
-            <p className="text-xs leading-5 text-white/55">A mudança de nome não altera o e-mail, a senha, o cargo ou as permissões.</p>
+            <label className="block text-xs font-semibold text-white/70">E-mail de acesso<input type="email" maxLength={254} readOnly={!podeEditarEmail} disabled={salvandoNome} value={novoEmail} onChange={e=>{setNovoEmail(e.target.value);setConfirmarEmail(false);setErroNome('')}} className="mt-2 w-full rounded-xl border border-white/15 bg-[#050505] p-3 text-sm text-white outline-none focus:border-[#e2fa00] read-only:text-white/55"/></label>
+            <p className="text-xs leading-5 text-white/55">O novo e-mail será usado para login, recuperação de acesso e futuras notificações. Nome e e-mail podem ser salvos separadamente. A senha, o cargo e os registros permanecem.</p>{!podeEditarEmail&&<p className="text-xs text-amber-200">Para proteger o acesso administrativo, a troca de e-mail de administradores exige procedimento seguro separado.</p>}{emailAlterado&&podeEditarEmail&&<label className="flex items-start gap-2 text-xs leading-5 text-amber-200"><input type="checkbox" className="mt-1 accent-[#e2fa00]" checked={confirmarEmail} disabled={salvandoNome} onChange={e=>setConfirmarEmail(e.target.checked)}/>Confirmo que o novo endereço pertence ao colaborador e pode receber mensagens de recuperação de acesso.</label>}
             {erroNome&&<p role="alert" className="rounded-xl bg-red-400/10 p-3 text-sm text-red-200">{erroNome}</p>}
-            <div className="flex flex-wrap justify-end gap-3"><button type="button" disabled={salvandoNome} onClick={()=>setEdicaoNome(null)} className="rounded-xl border border-white/15 px-5 py-3 text-sm font-semibold text-white/75 disabled:opacity-40">Cancelar</button><button type="submit" disabled={salvandoNome||novoNome.trim().length<2||novoNome.trim()===edicaoNome.nome} className="rounded-xl bg-[#e2fa00] px-5 py-3 text-sm font-bold text-black disabled:opacity-40">{salvandoNome?'Salvando…':'Salvar nome'}</button></div>
+            <div className="flex flex-wrap justify-end gap-3"><button type="button" disabled={salvandoNome} onClick={()=>setEdicaoNome(null)} className="rounded-xl border border-white/15 px-5 py-3 text-sm font-semibold text-white/75 disabled:opacity-40">Cancelar</button><button type="submit" disabled={salvandoNome||novoNome.trim().length<2||novoNome.trim()===edicaoNome.nome} className="rounded-xl bg-[#e2fa00] px-5 py-3 text-sm font-bold text-black disabled:opacity-40">{salvandoNome?'Salvando…':'Salvar nome'}</button>{podeEditarEmail&&<button type="button" disabled={salvandoNome||!emailAlterado||!emailValido||!confirmarEmail} onClick={()=>void salvarEmail()} className="rounded-xl bg-[#e2fa00] px-5 py-3 text-sm font-bold text-black disabled:opacity-40">{salvandoNome?'Salvando…':'Salvar e-mail'}</button>}</div>
           </form>
         </section>
       </div>}

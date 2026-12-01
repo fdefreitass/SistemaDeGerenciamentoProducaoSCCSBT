@@ -104,3 +104,13 @@ export async function transferirPendenciasUsuario(origem:string,destino:string,p
  if(error||!data||typeof data.tarefas!=='number')throw new Error(error?.message||'Resultado não confirmado. Repita a mesma operação para consultar sem duplicar.')
  return data as ResultadoTransferencia
 }
+
+export async function alterarEmailUsuario(usuarioId:string,anterior:string|null,email:string):Promise<string>{
+ const {data,error}=await obterSupabase().functions.invoke<{ok?:boolean;erro?:string;email?:string}>('gerenciar-usuario',{body:{usuario_id:usuarioId,acao:'alterar_email',email_anterior:anterior??'',email:email.trim().toLowerCase(),confirmacao:'ALTERAR EMAIL'}})
+ if(error||!data?.ok||typeof data.email!=='string'){
+  let mensagem=data?.erro
+  if(error?.context instanceof Response){try{const corpo=await error.context.clone().json();if(typeof corpo?.erro==='string')mensagem=corpo.erro}catch{/* resposta não JSON */}}
+  throw new Error(mensagem||'Não foi possível confirmar a troca do e-mail. Atualize a lista antes de tentar novamente.')
+ }
+ return data.email
+}
