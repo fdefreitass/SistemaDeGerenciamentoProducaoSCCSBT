@@ -91,3 +91,16 @@ export async function consultarVinculosUsuario(usuarioId:string):Promise<Vinculo
  if(error||!data||typeof data!=='object'||camposVinculos.some(c=>typeof data[c]!=='number'||!Number.isSafeInteger(data[c])||data[c]<0))throw new Error('Não foi possível consultar os vínculos. Atualize a análise antes de excluir.')
  return data as VinculosUsuario
 }
+
+export type TarefaTransferivel={id:string;titulo:string;etapa:string;responsavel:boolean;participante:boolean}
+export type ResultadoTransferencia={tarefas:number;responsaveis:number;participacoes:number;repetido:boolean}
+export async function consultarTransferenciaUsuario(origem:string):Promise<TarefaTransferivel[]>{
+ const {data,error}=await obterSupabase().rpc('scc_admin_previa_transferencia',{p_origem:origem})
+ if(error||!Array.isArray(data)||data.some(t=>!t||typeof t.id!=='string'||typeof t.titulo!=='string'||typeof t.etapa!=='string'||typeof t.responsavel!=='boolean'||typeof t.participante!=='boolean'))throw new Error('Não foi possível carregar as tarefas pendentes.')
+ return data as TarefaTransferivel[]
+}
+export async function transferirPendenciasUsuario(origem:string,destino:string,previa:TarefaTransferivel[],lote:string):Promise<ResultadoTransferencia>{
+ const {data,error}=await obterSupabase().rpc('scc_admin_transferir_tarefas',{p_origem:origem,p_destino:destino,p_previa:previa,p_lote:lote})
+ if(error||!data||typeof data.tarefas!=='number')throw new Error(error?.message||'Resultado não confirmado. Repita a mesma operação para consultar sem duplicar.')
+ return data as ResultadoTransferencia
+}

@@ -7,6 +7,7 @@ import { modoDemo, obterSupabase } from '../lib/supabase'
 import { listarUsuarios, redefinirSenhaUsuario, gerenciarUsuario, renomearUsuario, consultarVinculosUsuario, type VinculosUsuario, type AcaoGerenciamento, type UsuarioResumo } from '../services/usuarios'
 import ConviteUsuario from '../components/ConviteUsuario'
 import Avatar from '../components/Avatar'
+import TransferenciaPendencias from '../components/TransferenciaPendencias'
 
 type AcaoConta = Exclude<AcaoGerenciamento, 'alterar_papel'>
 
@@ -170,6 +171,8 @@ export default function Administracao() {
   const [confirmaGestao, setConfirmaGestao] = useState(false)
   const [nomeDigitado, setNomeDigitado] = useState('')
   const [processandoGestao, setProcessandoGestao] = useState(false)
+  const [transferindoPendencias,setTransferindoPendencias]=useState(false)
+  const [transferenciaConcluida,setTransferenciaConcluida]=useState('')
   const [previaVinculos,setPreviaVinculos]=useState<{id:string;dados:VinculosUsuario}|null>(null)
   const [erroVinculos,setErroVinculos]=useState('')
   const [revisaoVinculos,setRevisaoVinculos]=useState(0)
@@ -250,6 +253,8 @@ export default function Administracao() {
     if (usuario.id === perfil?.id) return
     setPreviaVinculos(null)
     setErroVinculos('')
+    setTransferenciaConcluida('')
+    setTransferindoPendencias(false)
     setAlvoGestao(usuario)
     setAcaoGestao(acao)
     setConfirmaGestao(false)
@@ -259,14 +264,14 @@ export default function Administracao() {
   }
 
   function fecharGestao() {
-    if (processandoGestao) return
+    if (processandoGestao || transferindoPendencias) return
     setAlvoGestao(null)
     setConfirmaGestao(false)
     setNomeDigitado('')
   }
 
   async function executarGestao() {
-    if (!administrador || !alvoGestao || !confirmaGestao || processandoGestao || alvoGestao.id === perfil?.id) return
+    if (!administrador || !alvoGestao || !confirmaGestao || processandoGestao || transferindoPendencias || alvoGestao.id === perfil?.id) return
     if (acaoGestao === 'excluir' && (nomeDigitado !== alvoGestao.nome || !vinculos)) return
 
     const confirmacao = acaoGestao === 'excluir' ? nomeDigitado
@@ -448,7 +453,7 @@ export default function Administracao() {
                     : acaoGestao === 'desativar' ? 'Desativar acesso' : 'Reativar acesso'}
                 </h2>
               </div>
-              <button type="button" onClick={fecharGestao} disabled={processandoGestao}
+              <button type="button" onClick={fecharGestao} disabled={processandoGestao||transferindoPendencias}
                 aria-label="Fechar janela" className="rounded-lg border border-white/10 p-2 text-white/65 hover:text-white disabled:opacity-40"><X size={18}/></button>
             </div>
             <div className="mt-5 flex items-center gap-3 rounded-xl border border-white/10 p-3">
@@ -467,18 +472,20 @@ export default function Administracao() {
                   Se desejar permitir um retorno futuro, use <strong>Desativar acesso</strong>.
                 </p>
                 <div className="rounded-xl border border-white/10 bg-[#101010] p-4">
-                  <div className="flex flex-wrap items-center justify-between gap-2"><h3 className="text-sm font-bold">Registros vinculados ao colaborador</h3><button type="button" disabled={processandoGestao} onClick={atualizarVinculos} className="inline-flex items-center gap-2 rounded-lg border border-white/15 px-3 py-2 text-xs text-white/70"><RefreshCw size={14}/> Atualizar</button></div>
+                  <div className="flex flex-wrap items-center justify-between gap-2"><h3 className="text-sm font-bold">Registros vinculados ao colaborador</h3><button type="button" disabled={processandoGestao||transferindoPendencias} onClick={atualizarVinculos} className="inline-flex items-center gap-2 rounded-lg border border-white/15 px-3 py-2 text-xs text-white/70"><RefreshCw size={14}/> Atualizar</button></div>
                   {erroVinculos?<p role="alert" className="mt-3 text-xs text-red-300">{erroVinculos}</p>:!vinculos?<p role="status" className="mt-3 text-xs text-white/60">Consultando registros no banco…</p>:<>
                     <div className="mt-3 grid grid-cols-2 gap-2">
                       {[{t:'Tarefas vinculadas',n:vinculos.tarefas},{t:'Tarefas concluídas',n:vinculos.tarefas_concluidas},{t:'Materiais vinculados',n:vinculos.materiais},{t:'Atividades de produção',n:vinculos.atividades_producao}].map(i=><div key={i.t} className="rounded-lg border border-white/10 p-3"><p className="text-xs text-white/60">{i.t}</p><p className="mt-1 text-xl font-bold tabular-nums">{i.n}</p></div>)}
                     </div>
-                    <div className="mt-3 rounded-lg border border-amber-400/20 bg-amber-400/5 p-3 text-xs leading-5 text-amber-200"><strong>{vinculos.tarefas_abertas}</strong> tarefa(s) não concluída(s) como responsável ou participante · <strong>{vinculos.materiais_atribuidos}</strong> material(is) com atribuição. Esses vínculos não serão transferidos automaticamente. Revise apenas as demandas que ainda precisam de acompanhamento.</div>
+                    <div className="mt-3 rounded-lg border border-amber-400/20 bg-amber-400/5 p-3 text-xs leading-5 text-amber-200"><strong>{vinculos.tarefas_abertas}</strong> tarefa(s) não concluída(s) como responsável ou participante · <strong>{vinculos.materiais_atribuidos}</strong> material(is) com atribuição. Você pode transferir as tarefas pendentes em massa abaixo. Materiais permanecem inalterados.</div>
                     <details className="mt-3 text-xs text-white/70"><summary className="cursor-pointer font-semibold">Ver contagem detalhada dos registros</summary><dl className="mt-2 grid grid-cols-[1fr_auto] gap-x-3 gap-y-2">
                       {[['Tarefas criadas',vinculos.tarefas_criadas],['Materiais criados',vinculos.materiais_criados],['Comentários',vinculos.comentarios],['Atividades do Kanban',vinculos.atividades_tarefa],['Anexos',vinculos.anexos],['Registros de tempo',vinculos.tempos],['Histórico de materiais',vinculos.historico_materiais],['Solicitações da grade',vinculos.solicitacoes],['Revisões de solicitações',vinculos.revisoes],['Seções criadas',vinculos.secoes],['Padronizações',vinculos.padronizacoes],['Histórico de padronizações',vinculos.historico_padronizacoes],['Uploads',vinculos.uploads],['Notificações da central',vinculos.notificacoes_central],['Notificações de tarefas',vinculos.notificacoes_tarefa]].map(([rotulo,n])=><div key={rotulo} className="contents"><dt>{rotulo}</dt><dd className="text-right font-semibold tabular-nums">{n}</dd></div>)}
                     </dl><p className="mt-3 text-white/45">As categorias se sobrepõem. Não some as contagens como um total único. Tarefas e materiais vinculados são contados sem duplicação.</p></details>
                     <p className="mt-3 text-xs text-emerald-300">Os registros acima permanecem no sistema após a exclusão do acesso.</p>
                   </>}
                 </div>
+                {transferenciaConcluida&&<p role="status" className="rounded-xl border border-emerald-400/20 bg-emerald-400/10 p-3 text-sm text-emerald-300">{transferenciaConcluida}</p>}
+                {vinculos&&vinculos.tarefas_abertas>0&&<TransferenciaPendencias key={alvoGestao.id} origem={alvoGestao} usuarios={usuarios} desabilitado={processandoGestao} onOcupado={setTransferindoPendencias} onConcluida={r=>{setTransferenciaConcluida(r.tarefas+' tarefa(s) transferida(s). O histórico foi preservado.');atualizarVinculos()}}/>}
                 <label htmlFor="confirmar-exclusao" className="block text-xs font-semibold text-white/70">
                   Digite exatamente <strong className="text-white">{alvoGestao.nome}</strong> para confirmar
                 </label>
@@ -508,12 +515,12 @@ export default function Administracao() {
             </label>
 
             <div className="mt-6 flex flex-wrap justify-end gap-3">
-              <button type="button" onClick={fecharGestao} disabled={processandoGestao}
+              <button type="button" onClick={fecharGestao} disabled={processandoGestao||transferindoPendencias}
                 className="rounded-xl border border-white/15 px-5 py-3 text-sm font-semibold text-white/75 disabled:opacity-40">
                 Cancelar
               </button>
               <button type="button" onClick={() => void executarGestao()}
-                disabled={processandoGestao || !confirmaGestao ||
+                disabled={processandoGestao || transferindoPendencias || !confirmaGestao ||
                   (acaoGestao === 'excluir' && (nomeDigitado !== alvoGestao.nome || !vinculos))}
                 className={`inline-flex items-center gap-2 rounded-xl px-5 py-3 text-sm font-extrabold disabled:cursor-not-allowed disabled:opacity-35 ${acaoGestao === 'excluir' ? 'bg-red-500 text-white' : 'bg-white text-black'}`}>
                 {acaoGestao === 'excluir' && <Trash2 size={16}/>}
