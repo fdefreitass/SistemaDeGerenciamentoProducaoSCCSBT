@@ -296,35 +296,75 @@ function dataGrade(data?: string | null) {
 function vencidoGrade(m: Material, hoje: string) {
   return Boolean(m.vigencia_fim && m.vigencia_fim < hoje && m.status_grade !== 'removido')
 }
-function AtribuirMaterial({material,fechar,aoSalvar}:{material:Material;fechar:()=>void;aoSalvar:()=>void}) {
+function AtribuirMaterial({material,ancora,fechar,aoSalvar}:{material:Material;ancora:HTMLElement;fechar:()=>void;aoSalvar:(pessoa:{id:string;nome:string}|null)=>void}) {
   const [pessoas,setPessoas]=useState<{id:string;nome:string}[]>([])
   const [atual,setAtual]=useState('')
-  const [selecionado,setSelecionado]=useState('')
   const [carregando,setCarregando]=useState(true)
   const [salvando,setSalvando]=useState(false)
   const [erro,setErro]=useState('')
-  useFeedbackScc(erro)
+  const [falhaConsulta,setFalhaConsulta]=useState(false)
+  const menu=useRef<HTMLDivElement>(null)
+  const ocupado=useRef(false)
+  const fecharRef=useRef(fechar)
+  useEffect(()=>{fecharRef.current=fechar},[fechar])
+  function calcularPosicao():CSSProperties {
+    const rect=ancora.getBoundingClientRect()
+    const largura=Math.min(280,window.innerWidth-16)
+    const abaixo=window.innerHeight-rect.bottom-12
+    const acima=rect.top-12
+    const abrirAcima=abaixo<260&&acima>abaixo
+    return {position:'fixed',width:largura,left:Math.max(8,Math.min(rect.left,window.innerWidth-largura-8)),...(abrirAcima?{bottom:window.innerHeight-rect.top+6}:{top:rect.bottom+6}),maxHeight:Math.max(60,Math.min(360,abrirAcima?acima:abaixo))}
+  }
+  const [posicao,setPosicao]=useState<CSSProperties>(calcularPosicao)
+  useEffect(()=>{
+    const atualizar=()=>{
+      const rect=ancora.getBoundingClientRect()
+      if(!ancora.isConnected||rect.bottom<0||rect.top>window.innerHeight){if(!ocupado.current)fecharRef.current();return}
+      const largura=Math.min(280,window.innerWidth-16)
+      const abaixo=window.innerHeight-rect.bottom-12,acima=rect.top-12
+      const abrirAcima=abaixo<260&&acima>abaixo
+      setPosicao({position:'fixed',width:largura,left:Math.max(8,Math.min(rect.left,window.innerWidth-largura-8)),...(abrirAcima?{bottom:window.innerHeight-rect.top+6}:{top:rect.bottom+6}),maxHeight:Math.max(60,Math.min(360,abrirAcima?acima:abaixo))})
+    }
+    const fora=(e:PointerEvent)=>{if(!ocupado.current&&!menu.current?.contains(e.target as Node)&&!ancora.contains(e.target as Node))fecharRef.current()}
+    const tecla=(e:KeyboardEvent)=>{if(e.key==='Escape'&&!ocupado.current){e.preventDefault();fecharRef.current();ancora.focus()}}
+    window.addEventListener('resize',atualizar)
+    window.addEventListener('scroll',atualizar,true)
+    document.addEventListener('pointerdown',fora)
+    document.addEventListener('keydown',tecla)
+    menu.current?.focus()
+    return()=>{window.removeEventListener('resize',atualizar);window.removeEventListener('scroll',atualizar,true);document.removeEventListener('pointerdown',fora);document.removeEventListener('keydown',tecla)}
+  },[ancora])
   useEffect(()=>{
     if(!supabase)return
     let ativo=true
     Promise.all([supabase.rpc('listar_producao_atribuicao'),supabase.from('material_responsaveis').select('usuario_id').eq('material_id',material.id).maybeSingle()]).then(([p,a])=>{
       if(!ativo)return
-      if(p.error||a.error){setErro('Não foi possível carregar os responsáveis.');return}
-      setPessoas((p.data??[]) as {id:string;nome:string}[]);setAtual(a.data?.usuario_id??'');setSelecionado(a.data?.usuario_id??'')
-    }).catch(()=>{if(ativo)setErro('Falha na consulta.')}).finally(()=>{if(ativo)setCarregando(false)})
+      if(p.error||a.error){setFalhaConsulta(true);setErro('Não foi possível carregar os responsáveis.');return}
+      setPessoas((p.data??[]) as {id:string;nome:string}[]);setAtual(a.data?.usuario_id??'')
+    }).catch(()=>{if(ativo){setFalhaConsulta(true);setErro('Falha na consulta.')}}).finally(()=>{if(ativo)setCarregando(false)})
     return()=>{ativo=false}
   },[material.id])
-  async function salvar(e:FormEvent<HTMLFormElement>){
-    e.preventDefault();if(!supabase||salvando||carregando||selecionado===atual)return
-    setSalvando(true);setErro('')
+  async function salvar(pessoa:{id:string;nome:string}|null){
+    const selecionado=pessoa?.id??''
+    if(!supabase||ocupado.current||carregando||falhaConsulta||selecionado===atual)return
+    ocupado.current=true;setSalvando(true);setErro('')
     try{
       const db=supabase.from('material_responsaveis')
       const r=selecionado ? atual ? await db.update({usuario_id:selecionado}).eq('material_id',material.id).select('material_id').single() : await db.insert({material_id:material.id,usuario_id:selecionado}).select('material_id').single() : await db.delete().eq('material_id',material.id).select('material_id').single()
       if(r.error)throw r.error
-      aoSalvar()
-    }catch{setErro('Não foi possível alterar a atribuição. Confira as permissões e o material.')}finally{setSalvando(false)}
+      aoSalvar(pessoa)
+    }catch{setErro('Não foi possível alterar a atribuição. Confira as permissões e o material.')}finally{ocupado.current=false;setSalvando(false)}
   }
-  return <div className="scc-modal-backdrop fixed inset-0 z-[80] flex items-center justify-center overflow-y-auto bg-black/85 p-4 backdrop-blur-sm"><section role="dialog" aria-modal="true" aria-label="Atribuir material" className="w-full max-w-md rounded-2xl border border-white/15 bg-[#1f1f1f] p-6"><div className="flex items-center justify-between gap-2"><h2 className="text-xl font-bold scc-ux-section-title">Atribuir material</h2><button type="button" disabled={salvando} onClick={fechar} aria-label="Fechar"><X size={20}/></button></div><p className="mt-3 break-words text-sm text-white/60">{material.codigo??'—'} · {material.titulo}</p><form onSubmit={e=>void salvar(e)} className="mt-5 space-y-4"><label className="block text-xs text-white/65">Responsável da Produção<select value={selecionado} disabled={carregando||salvando} onChange={e=>setSelecionado(e.target.value)} className={campo+' mt-2'}><option value="">Sem responsável</option>{atual&&!pessoas.some(p=>p.id===atual)&&<option value={atual}>Responsável anterior (indisponível)</option>}{pessoas.map(p=><option key={p.id} value={p.id}>{p.nome}</option>)}</select></label><p className="text-xs text-white/50">Ao atribuir, o colaborador recebe uma notificação individual com acesso ao material.</p>{erro&&<p role="alert" className="text-xs text-red-300">{erro}</p>}<button disabled={carregando||salvando||selecionado===atual} className="w-full rounded-xl bg-[#e2fa00] p-3 text-sm font-bold text-black disabled:opacity-40">{salvando?'Salvando...':'Salvar atribuição'}</button></form></section></div>
+  return createPortal(<div ref={menu} tabIndex={-1} role="group" aria-label="Atribuir responsável" aria-busy={carregando||salvando} style={posicao} className="z-[100] overflow-y-auto overscroll-contain rounded-xl border border-white/15 bg-[#1b1b1b] p-1.5 text-white shadow-2xl outline-none">
+    <div className="px-2.5 py-2 text-[11px] font-semibold text-white/50">Responsável da Produção</div>
+    {carregando?<p className="px-3 py-3 text-xs text-white/50">Carregando responsáveis...</p>:!falhaConsulta&&<>
+      <button type="button" disabled={salvando||!atual} onClick={()=>void salvar(null)} className="flex w-full items-center gap-2.5 rounded-lg px-2.5 py-2 text-left text-xs hover:bg-white/10 disabled:opacity-60"><span className="grid h-7 w-7 shrink-0 place-items-center rounded-full bg-white/5 text-white/50"><UserRound size={15}/></span><span className="flex-1">Sem responsável</span>{!atual&&<Check size={15} className="text-[#e2fa00]"/>}</button>
+      {atual&&!pessoas.some(p=>p.id===atual)&&<p className="px-3 py-2 text-xs text-white/45">Responsável anterior indisponível</p>}
+      {pessoas.map(p=><button type="button" key={p.id} disabled={salvando||p.id===atual} onClick={()=>void salvar(p)} className="flex w-full items-center gap-2.5 rounded-lg px-2.5 py-2 text-left text-xs hover:bg-white/10 disabled:opacity-60"><Avatar id={p.id} nome={p.nome} tamanho={28}/><span className="min-w-0 flex-1 break-words font-semibold">{p.nome}</span>{p.id===atual&&<Check size={15} className="shrink-0 text-[#e2fa00]"/>}</button>)}
+    </>}
+    {salvando&&<p role="status" className="px-3 py-2 text-xs text-[#e2fa00]">Salvando atribuição...</p>}
+    {erro&&<p role="alert" className="px-3 py-2 text-xs text-red-300">{erro}</p>}
+  </div>,document.body)
 }
 function CodigoMaterial({codigo}:{codigo:string|null}) {
   const [retorno,setRetorno]=useState<'copiado'|'erro'|null>(null)
@@ -394,7 +434,8 @@ export default function Conteudos() {
     window.addEventListener('focus', atualizarHoje)
     return () => { window.clearInterval(timer); window.removeEventListener('focus', atualizarHoje) }
   }, [])
-  const [materialAtribuir,setMaterialAtribuir]=useState<Material|null>(null)
+  const [materialAtribuir,setMaterialAtribuir]=useState<{material:Material;ancora:HTMLElement}|null>(null)
+  function abrirAtribuicao(material:Material,ancora:HTMLElement){setMaterialAtribuir(v=>v?.material.id===material.id&&v.ancora===ancora?null:{material,ancora})}
   const [responsaveisGrade,setResponsaveisGrade]=useState<Record<string,{usuario_id:string;nome:string}>>({})
   const [revisaoResponsaveis,setRevisaoResponsaveis]=useState(0)
   const [erroResponsaveis,setErroResponsaveis]=useState(false)
@@ -1405,7 +1446,7 @@ export default function Conteudos() {
                         : <span className="text-white/35">Sem link</span>}
                     </td>
                     <td className="px-3 py-3">
-                      {responsaveisGrade[m.id]?<div className="flex min-w-0 items-center gap-2" title={responsaveisGrade[m.id].nome}><Avatar id={responsaveisGrade[m.id].usuario_id} nome={responsaveisGrade[m.id].nome} tamanho={30}/><span className="min-w-0 break-words text-xs font-semibold leading-tight text-white/85">{responsaveisGrade[m.id].nome}</span></div>:<span className="text-[11px] text-white/35">{erroResponsaveis?'Indisponível':'Sem responsável'}</span>}
+                      {administrador&&!modoDemo&&m.status_grade!=='removido'?<button type="button" disabled={salvando} aria-label={'Alterar responsável de '+m.titulo} aria-expanded={materialAtribuir?.material.id===m.id} onClick={e=>abrirAtribuicao(m,e.currentTarget)} className="flex w-full min-w-0 items-center gap-2 rounded-lg px-1 py-1 text-left hover:bg-white/5 focus-visible:outline focus-visible:outline-1 focus-visible:outline-[#e2fa00] disabled:opacity-50">{responsaveisGrade[m.id]?<><Avatar id={responsaveisGrade[m.id].usuario_id} nome={responsaveisGrade[m.id].nome} tamanho={30}/><span className="min-w-0 flex-1 break-words text-xs font-semibold leading-tight text-white/85">{responsaveisGrade[m.id].nome}</span></>:<span className="min-w-0 flex-1 text-[11px] text-white/45">{erroResponsaveis?'Indisponível':'Sem responsável'}</span>}<ChevronDown size={13} className="shrink-0 text-white/35"/></button>:responsaveisGrade[m.id]?<div className="flex min-w-0 items-center gap-2" title={responsaveisGrade[m.id].nome}><Avatar id={responsaveisGrade[m.id].usuario_id} nome={responsaveisGrade[m.id].nome} tamanho={30}/><span className="min-w-0 break-words text-xs font-semibold leading-tight text-white/85">{responsaveisGrade[m.id].nome}</span></div>:<span className="text-[11px] text-white/35">{erroResponsaveis?'Indisponível':'Sem responsável'}</span>}
                     </td>
                     <td className="px-3 py-4 text-center">
                       {(podeEditar||podeEditarMaterial||podeExcluirIndividual||podeSolicitarExclusao) ? <div className="flex items-center justify-center gap-1.5">
@@ -1415,7 +1456,7 @@ export default function Conteudos() {
                         {podeEditar&&<button type="button" disabled={salvando} onClick={() => abrirMaterial('duplicar', m)}
                           title={'Duplicar ' + m.titulo} aria-label={'Duplicar ' + m.titulo}
                           className="rounded-lg border border-white/10 p-2 text-white/70 transition hover:border-[#e2fa00]/50 hover:bg-[#e2fa00]/10 hover:text-[#e2fa00] disabled:opacity-40"><Copy size={15} /></button>}
-                        {administrador && !modoDemo && m.status_grade!=='removido' && <button type="button" disabled={salvando} title="Atribuir responsável" aria-label={'Atribuir '+m.titulo} onClick={()=>setMaterialAtribuir(m)} className="rounded-lg border border-white/10 p-2 text-white/70 hover:border-[#e2fa00]/50 hover:text-[#e2fa00]"><UserRound size={15}/></button>}
+                        {administrador && !modoDemo && m.status_grade!=='removido' && <button type="button" disabled={salvando} title="Atribuir responsável" aria-label={'Atribuir '+m.titulo} onClick={e=>abrirAtribuicao(m,e.currentTarget)} className="rounded-lg border border-white/10 p-2 text-white/70 hover:border-[#e2fa00]/50 hover:text-[#e2fa00]"><UserRound size={15}/></button>}
                         {(podeExcluirIndividual || podeSolicitarExclusao) && <button type="button" disabled={salvando} onClick={() => solicitarExclusao(m)}
                           title={(podeSolicitarExclusao?'Solicitar exclusão de ':'Excluir ') + m.titulo} aria-label={(podeSolicitarExclusao?'Solicitar exclusão de ':'Excluir ') + m.titulo}
                           className="rounded-lg border border-white/10 p-2 text-white/70 transition hover:border-red-400/50 hover:bg-red-400/10 hover:text-red-300 disabled:opacity-40"><Trash2 size={15} /></button>}
@@ -1436,7 +1477,7 @@ export default function Conteudos() {
 
       </div>}
       {semPermissaoCodigo&&dialogo&&createPortal(<div className="fixed inset-0 z-[170] flex items-center justify-center bg-black/75 p-4 backdrop-blur-sm"><section role="alertdialog" aria-modal="true" aria-label="Sem permissão para editar código" className="w-full max-w-sm rounded-2xl border border-white/15 bg-[#1f1f1f] p-6 text-center shadow-2xl"><div className="mx-auto mb-4 flex h-12 w-12 items-center justify-center rounded-xl bg-amber-400/10 text-amber-300"><LockKeyhole size={25}/></div><h2 className="text-lg font-bold scc-ux-section-title">Sem permissão</h2><p className="mt-3 text-sm leading-6 text-white/65 scc-ux-subtitle">O código do material é definido exclusivamente pelo OPEC, pelos coordenadores ou pelo ADM Desenvolvedor. Você pode continuar o cadastro normalmente.</p><button type="button" onClick={()=>setSemPermissaoCodigo(false)} className="mt-5 w-full rounded-xl bg-[#e2fa00] px-4 py-3 text-sm font-bold text-black">Entendi</button></section></div>,document.body)}
-      {materialAtribuir&&administrador&&<AtribuirMaterial material={materialAtribuir} fechar={()=>setMaterialAtribuir(null)} aoSalvar={()=>{setMaterialAtribuir(null);setRevisaoResponsaveis(n=>n+1);setSucesso('Atribuição atualizada.')}}/>}
+      {materialAtribuir&&administrador&&<AtribuirMaterial key={materialAtribuir.material.id} material={materialAtribuir.material} ancora={materialAtribuir.ancora} fechar={()=>setMaterialAtribuir(null)} aoSalvar={pessoa=>{const id=materialAtribuir.material.id;setResponsaveisGrade(v=>{const novo={...v};if(pessoa)novo[id]={usuario_id:pessoa.id,nome:pessoa.nome};else delete novo[id];return novo});setMaterialAtribuir(v=>v?.material.id===id?null:v);setRevisaoResponsaveis(n=>n+1)}}/>}
       {dialogo && createPortal(<div className="scc-modal-backdrop fixed inset-0 z-[120] flex items-center justify-center overflow-hidden bg-black/85 p-2 backdrop-blur-md sm:p-4" role="presentation">
         <section role="dialog" aria-modal="true" aria-labelledby="titulo-formulario" className="scc-material-form flex max-h-[calc(100dvh-16px)] w-full max-w-[840px] min-h-0 flex-col overflow-hidden rounded-[22px] border border-white/15 bg-[#1f1f1f] shadow-2xl sm:max-h-[calc(100dvh-32px)]">
           <div className="flex shrink-0 items-start justify-between gap-3 border-b border-white/10 px-4 py-3 sm:px-7 sm:py-4">
