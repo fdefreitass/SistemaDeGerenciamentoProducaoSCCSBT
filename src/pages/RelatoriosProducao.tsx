@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState, useRef, type FormEvent } from 'react'
-import { BarChart3, ChevronLeft, ChevronRight, Download, RefreshCw, Settings2, Search, Plus, GripVertical, X, Printer, ArrowUp, ArrowDown } from 'lucide-react'
+import { ChevronLeft, ChevronRight, Download, RefreshCw, Settings2, Search, Plus, GripVertical, X, Printer, ArrowUp, ArrowDown } from 'lucide-react'
 import { supabase, modoDemo } from '../lib/supabase'
 import CampoData from '../components/CampoData'
 import { processarScc } from '../components/FeedbackScc'
@@ -43,7 +43,7 @@ const chave=(s:string|null)=>{if(!s)return '';try{const u=new URL(s);if(['drive.
 const minutosTexto=(n:number)=>Math.floor(n/60)+'h '+n%60+'min'
 const painel='rounded-[22px] border border-white/10 bg-[#1f1f1f] p-4 sm:p-6'
 const secoesPadrao=['areas','equipe','tipos','historico']
-const escapeHtml=(v:unknown)=>String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]??c))
+const escapeHtml=(v:unknown)=>String(v??'').replace(/[&<>"']/g,c=>(({ '&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;' } as Record<string,string>)[c]??c))
 export default function RelatoriosProducao({gestao,adm,podeClassificar}:{gestao:boolean;adm:boolean;podeClassificar:boolean}){
  const {perfil}=useAuth()
  const [ciclo,setCiclo]=useState<Ciclo>('mes'),[referencia,setReferencia]=useState(dia),[personal,setPersonal]=useState(()=>({inicio:dia().slice(0,7)+'-01',fim:dia()}))
