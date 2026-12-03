@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState, type CSSProperties, type FormEvent } from 'react'
+import { Fragment, useEffect, useRef, useState, type CSSProperties, type FormEvent } from 'react'
 import { createPortal } from 'react-dom'
 import {
   Plus, Search, Palette, Pencil, Check, X, Copy, Trash2,
@@ -9,6 +9,7 @@ import { useCoresSecoes, corDaSecao, paletaSecoes } from '../lib/coresSecoes'
 import { useConfigGrade, opcoesStatus, type StatusConfig, type IndicadorConfig } from '../lib/configGrade'
 import PersonalizarGrade from '../components/PersonalizarGrade'
 import OrdenarMateriais from '../components/OrdenarMateriais'
+import SubsecoesGrade, { type ConfigSubsecoes } from '../components/SubsecoesGrade'
 import StatusSecaoEmMassa from '../components/StatusSecaoEmMassa'
 import { useAcessosIndividuais } from '../lib/acessosIndividuais'
 import { useAprovacoesPendentes, type TotaisAprovacao } from '../lib/useAprovacoesPendentes'
@@ -438,6 +439,36 @@ export default function Conteudos() {
   const [ordensMateriais,setOrdensMateriais]=useState<Record<string,string[]>>({})
   const [ordenandoSecao,setOrdenandoSecao]=useState<string|null>(null)
   const [ordensProntas,setOrdensProntas]=useState(false)
+  const [subsecoes,setSubsecoes]=useState<Record<string,ConfigSubsecoes>>({})
+  const [subsecoesProntas,setSubsecoesProntas]=useState(false)
+  const [erroSubsecoes,setErroSubsecoes]=useState(false)
+  const [editandoSubsecoes,setEditandoSubsecoes]=useState<string|null>(null)
+  useEffect(()=>{
+    setSubsecoes({});setSubsecoesProntas(false);setEditandoSubsecoes(null)
+  },[perfil?.id])
+  useEffect(()=>{
+    if(modoDemo||!supabase||!perfil?.id)return
+    const db=supabase
+    let ativo=true,ocupado=false
+    async function carregar(){
+      if(ocupado)return
+      ocupado=true
+      try{
+        const linhas:ConfigSubsecoes[]=[]
+        for(let p=0;;p++){
+          const {data,error}=await db.from('subsecoes_grade_config').select('secao_id,versao,grupos').order('secao_id').range(p*500,p*500+499)
+          if(error)throw error
+          linhas.push(...(data??[]) as ConfigSubsecoes[])
+          if(!data||data.length<500)break
+        }
+        if(ativo){setSubsecoes(Object.fromEntries(linhas.map(x=>[x.secao_id,x])));setSubsecoesProntas(true);setErroSubsecoes(false)}
+      }catch{if(ativo)setErroSubsecoes(true)}
+      finally{ocupado=false}
+    }
+    const recarregar=()=>void carregar()
+    recarregar();const timer=window.setInterval(recarregar,60000);window.addEventListener('focus',recarregar)
+    return()=>{ativo=false;window.clearInterval(timer);window.removeEventListener('focus',recarregar)}
+  },[perfil?.id,revisaoGrade])
   const [erroOrdens,setErroOrdens]=useState('')
   useEffect(()=>{
     if(modoDemo||!supabase||!perfil?.id)return
@@ -1147,6 +1178,10 @@ export default function Conteudos() {
         {secoesVisiveis.map(secao => {
           const itens = ordenarLista(secao.id,filtrados.filter(m=>m.secao_id===secao.id))
           const todosSecao=ordenarLista(secao.id,materiais.filter(m=>m.secao_id===secao.id))
+          const grupos=subsecoes[secao.id]?.grupos??[]
+          const agrupados=new Set(grupos.flatMap(g=>g.materiais))
+          const livres=itens.filter(m=>!agrupados.has(m.id))
+          const blocos=[...grupos.map(g=>({id:g.id,nome:g.nome,itens:itens.filter(m=>g.materiais.includes(m.id))})).filter(g=>g.itens.length>0||itens.length===todosSecao.length),...(livres.length||!grupos.length?[{id:'livres',nome:grupos.length?'Sem subseção':'',itens:livres}]:[])]
           const aberta = abertas[secao.id] !== false
           const cor = corDaSecao(cores, secao.id, Math.max(0, secoes.findIndex(s => s.id === secao.id)))
           const editandoSecao = secaoEditando === secao.id
@@ -1166,7 +1201,7 @@ export default function Conteudos() {
               </button>
               {podePersonalizar&&ordensProntas&&todosSecao.length>0&&<button type="button" title="Reorganizar materiais" aria-label={'Reorganizar materiais de '+secao.nome} onClick={()=>{setOrdenandoSecao(v=>v===secao.id?null:secao.id);setAbertas(v=>({...v,[secao.id]:true}))}} className={'inline-flex shrink-0 items-center gap-2 rounded-xl border px-3.5 py-2.5 text-xs font-semibold transition '+(ordenandoSecao===secao.id?'border-[#e2fa00]/50 text-[#e2fa00]':'border-white/10 bg-white/[0.045] text-white/65 hover:text-white')}><span aria-hidden="true">↕</span><span>Reorganizar</span></button>}
               {podeCategorias && <button type="button" title="Personalizar seção" aria-label={'Personalizar ' + secao.nome}
-                onClick={() => { setSecaoEditando(editandoSecao ? null : secao.id); setNomeSecaoEditando(secao.nome); setCorSecaoEditando(cor.toUpperCase()) }}
+                onClick={() => { setEditandoSubsecoes(null); setSecaoEditando(editandoSecao ? null : secao.id); setNomeSecaoEditando(secao.nome); setCorSecaoEditando(cor.toUpperCase()) }}
                 className="inline-flex shrink-0 items-center gap-2 rounded-xl border border-white/10 bg-white/[0.045] px-3.5 py-2.5 text-xs font-semibold text-white/65 transition hover:border-white/20 hover:bg-white/[0.08] hover:text-white">
                 <Palette size={15} /><span className="hidden sm:inline">Personalizar</span>
               </button>}
@@ -1182,6 +1217,7 @@ export default function Conteudos() {
                 <button disabled={salvando} className="flex items-center gap-2 rounded-xl bg-white px-4 py-3 text-xs font-bold text-black disabled:opacity-40"><Check size={15} /> Salvar nome</button>
                 <button type="button" onClick={() => setSecaoEditando(null)} className="flex items-center gap-2 rounded-xl border border-white/20 px-4 py-3 text-xs text-white/70"><X size={15} /> Fechar</button>
               </form>
+              {!modoDemo&&<div className="mt-4 flex flex-wrap items-center gap-3 border-t border-white/10 pt-4"><button type="button" disabled={!subsecoesProntas||erroSubsecoes} onClick={()=>{setEditandoSubsecoes(v=>v===secao.id?null:secao.id);setOrdenandoSecao(null);setAbertas(v=>({...v,[secao.id]:true}))}} className="inline-flex items-center gap-2 rounded-xl border border-white/15 bg-[#151515] px-4 py-2.5 text-xs font-bold text-white/80 disabled:opacity-40"><Plus size={15}/> Barras de separação</button><span className="text-xs text-white/50">{erroSubsecoes?'Não foi possível consultar as subseções.':grupos.length+' subseções configuradas'}</span></div>}
               {podeCores && <div className="mt-6 border-t border-white/10 pt-5">
                 <p className="mb-3 text-xs font-semibold text-white/65">Cor da seção</p>
                 <div className="flex flex-wrap items-center gap-2.5">
@@ -1237,6 +1273,7 @@ export default function Conteudos() {
               </div>}
             </div>}
 
+            {editandoSecao&&editandoSubsecoes===secao.id&&podeCategorias&&subsecoesProntas&&<SubsecoesGrade key={secao.id} secaoId={secao.id} config={subsecoes[secao.id]} itens={todosSecao} fechar={()=>setEditandoSubsecoes(null)} aoSalvar={config=>{setSubsecoes(v=>({...v,[secao.id]:config}));setEditandoSubsecoes(null);setRevisaoGrade(n=>n+1)}}/>}
             {ordenandoSecao===secao.id&&podePersonalizar&&<OrdenarMateriais key={secao.id} secaoId={secao.id} itens={todosSecao} fechar={()=>setOrdenandoSecao(null)} aoSalvar={ids=>{setOrdensMateriais(v=>{const nova={...v};if(ids===null)delete nova[secao.id];else nova[secao.id]=ids;return nova});setOrdenandoSecao(null)}}/>}
             {aberta && <div className="overflow-x-auto">
               <table className="scc-material-table min-w-[1120px] w-full table-fixed border-collapse text-left" aria-label={'Materiais da seção ' + secao.nome}>
@@ -1254,7 +1291,9 @@ export default function Conteudos() {
                   {['Código', 'Título', 'Duração', 'Situação na grade', 'Status produção', 'Arquivo', 'Responsável', 'Ações'].map(nome => <th key={nome} scope="col" className={'px-4 py-4 ' + (nome === 'Ações' ? 'text-center' : '')}>{nome}</th>)}
                 </tr></thead>
                 <tbody>
-                  {itens.map(m => <tr key={m.id} className="scc-material-row border-t border-white/[0.06] bg-[#1f1f1f] transition hover:bg-[#292929]">
+                  {blocos.map(bloco=><Fragment key={bloco.id}>
+                    {bloco.nome&&<tr className="scc-subsecao-barra border-t border-white/10 bg-[#292929]"><td colSpan={8} style={{textAlign:'left',gridColumn:'1/-1',borderLeft:'3px solid '+cor}} className="px-4 py-2.5"><div className="flex items-center gap-2"><span className="text-xs font-bold" style={{color:cor}}>{bloco.nome}</span><span className="text-[10px] text-white/45">{bloco.itens.length} {bloco.itens.length===1?'material':'materiais'}</span></div></td></tr>}
+                    {bloco.itens.map(m => <tr key={m.id} className="scc-material-row border-t border-white/[0.06] bg-[#1f1f1f] transition hover:bg-[#292929]">
                     <td className="px-3 py-3 sm:px-4"><CodigoMaterial codigo={m.codigo}/></td>
                     <td className="px-4 py-4 text-[12px] font-semibold text-white/90"><span className="block truncate" title={m.titulo}>{m.titulo}</span>
                       {(m.vigencia_inicio || m.vigencia_fim) && <span className="mt-1 block text-[10px] font-normal text-white/50">{dataGrade(m.vigencia_inicio)} até {dataGrade(m.vigencia_fim)}</span>}
@@ -1300,6 +1339,7 @@ export default function Conteudos() {
                       </div> : <span className="text-xs text-white/35">Leitura</span>}
                     </td>
                   </tr>)}
+                  </Fragment>)}
                   {!itens.length && <tr><td colSpan={8} className="px-5 py-9 text-center text-sm text-white/45">Nenhum material nesta seção.</td></tr>}
                 </tbody>
               </table>
