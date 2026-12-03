@@ -1208,7 +1208,7 @@ export default function Conteudos() {
           const livres=itens.filter(m=>!agrupados.has(m.id))
           const movimentando=movendoSubsecao?.secao===secao.id
           const podeMoverSubsecao=podeCategorias&&!modoDemo&&subsecoesProntas&&!erroSubsecoes&&grupos.length>0&&!salvandoSubsecao&&editandoSubsecoes!==secao.id&&ordenandoSecao!==secao.id&&!salvando
-          const blocos=[...grupos.map(g=>({id:g.id,nome:g.nome,itens:itens.filter(m=>g.materiais.includes(m.id))})).filter(g=>g.itens.length>0||itens.length===todosSecao.length||movimentando),{id:'livres',nome:'SEM CLASSIFICAÇÃO',itens:livres}]
+          const blocos=[...grupos.map(g=>({id:g.id,nome:g.nome,itens:itens.filter(m=>g.materiais.includes(m.id))})).filter(g=>g.itens.length>0||itens.length===todosSecao.length||movimentando),...(livres.length||!grupos.length||movimentando?[{id:'livres',nome:grupos.length?'SEM CLASSIFICAÇÃO':'',itens:livres}]:[])]
           const aberta = abertas[secao.id] !== false
           const cor = corDaSecao(cores, secao.id, Math.max(0, secoes.findIndex(s => s.id === secao.id)))
           const editandoSecao = secaoEditando === secao.id
