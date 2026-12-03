@@ -1,9 +1,9 @@
 import { supabase } from '../lib/supabase'
 
 export type UploadDriveResultado = { url:string; nome:string; id:string }
-type UploadDriveOpcoes = { arquivo:File; destinoId:string; complemento:string; duracao:number; nomePrevisto:string; progresso:(valor:number)=>void; filaId?:string; dataNome?:string; usuarioId?:string; signal?:AbortSignal }
+type UploadDriveOpcoes = { arquivo:File; destinoId:string; complemento:string; duracao:number; nomePrevisto:string; progresso:(valor:number)=>void; filaId?:string; dataNome?:string; acervoTipoId?:string; usuarioId?:string; signal?:AbortSignal }
 
-export async function uploadDrive({arquivo,destinoId,complemento,duracao,nomePrevisto,progresso,filaId,dataNome,usuarioId,signal}:UploadDriveOpcoes):Promise<UploadDriveResultado>{
+export async function uploadDrive({arquivo,destinoId,complemento,duracao,nomePrevisto,progresso,filaId,dataNome,acervoTipoId,usuarioId,signal}:UploadDriveOpcoes):Promise<UploadDriveResultado>{
   if(!supabase)throw new Error('Banco indisponível.')
   if(!arquivo.name.toLowerCase().endsWith('.mp4')||arquivo.size<=0)throw new Error('Selecione um vídeo MP4 válido.')
   const db=supabase
@@ -31,7 +31,7 @@ export async function uploadDrive({arquivo,destinoId,complemento,duracao,nomePre
     }finally{window.clearTimeout(timer);signal?.removeEventListener('abort',abortar)}
   }
   progresso(0)
-  const inicio=await enviar({action:'start',destino_id:destinoId,complemento,duracao,original_name:arquivo.name,total_bytes:arquivo.size,expected_name:nomePrevisto,...(filaId?{queue_id:filaId,data_nome:dataNome}:{})})
+  const inicio=await enviar({action:'start',destino_id:destinoId,complemento,duracao,original_name:arquivo.name,total_bytes:arquivo.size,expected_name:nomePrevisto,...(acervoTipoId?{acervo_tipo_id:acervoTipoId}:{}),...(filaId?{queue_id:filaId,data_nome:dataNome}:{})})
   if(typeof inicio.upload_id!=='string'||inicio.name!==nomePrevisto||(filaId&&inicio.upload_id!==filaId))throw new Error('Não foi possível validar o nome do arquivo no Drive.')
   if(inicio.done){
     if(typeof inicio.url!=='string'||!inicio.url.startsWith('https://'))throw new Error('Link recuperado inválido.')
