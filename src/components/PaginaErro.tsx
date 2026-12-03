@@ -56,6 +56,6 @@ export function AvisoSemConexao(){
 export class LimiteErro extends Component<{children:ReactNode},{falhou:boolean}>{
  state={falhou:false}
  static getDerivedStateFromError(){return {falhou:true}}
- componentDidCatch(_erro:Error,_info:ErrorInfo){/* A interface não expõe detalhes técnicos ou dados da sessão. */}
+ componentDidCatch(erro:Error,info:ErrorInfo){console.error('[SCC] Falha de interface:',erro.name,erro.message,info.componentStack)}
  render(){return this.state.falhou?<PaginaErro tipo={typeof navigator!=='undefined'&&!navigator.onLine?'offline':'500'}/>:this.props.children}
 }
