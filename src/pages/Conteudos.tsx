@@ -2,7 +2,7 @@ import { Fragment, useEffect, useRef, useState, type CSSProperties, type FormEve
 import { createPortal } from 'react-dom'
 import {
   Plus, Search, Palette, Pencil, Check, X, Copy, Trash2,
-  ShieldAlert, ChevronDown, ArrowUpRight, FileVideo2, UserRound, LockKeyhole, UploadCloud, LibraryBig, ClipboardCheck,
+  ShieldAlert, ChevronDown, ArrowUpRight, FileVideo2, UserRound, LockKeyhole, UploadCloud, LibraryBig, ClipboardCheck, GripVertical,
 } from 'lucide-react'
 import { useLocation, useNavigate , Link } from 'react-router'
 import { useCoresSecoes, corDaSecao, paletaSecoes } from '../lib/coresSecoes'
@@ -443,8 +443,33 @@ export default function Conteudos() {
   const [subsecoesProntas,setSubsecoesProntas]=useState(false)
   const [erroSubsecoes,setErroSubsecoes]=useState(false)
   const [editandoSubsecoes,setEditandoSubsecoes]=useState<string|null>(null)
+  const [movendoSubsecao,setMovendoSubsecao]=useState<{secao:string;material:string;origem:string;versao:string}|null>(null)
+  const [alvoSubsecao,setAlvoSubsecao]=useState<string|null>(null)
+  const [salvandoSubsecao,setSalvandoSubsecao]=useState(false)
+  const bloqueioSubsecao=useRef(false)
+  function cancelarMovimentoSubsecao(){setMovendoSubsecao(null);setAlvoSubsecao(null)}
+  useEffect(()=>{const tecla=(e:KeyboardEvent)=>{if(e.key==='Escape'){setMovendoSubsecao(null);setAlvoSubsecao(null)}};window.addEventListener('keydown',tecla);return()=>window.removeEventListener('keydown',tecla)},[])
+  async function moverParaSubsecao(secaoId:string,destino:string){
+    const movimento=movendoSubsecao
+    if(!movimento||movimento.secao!==secaoId||movimento.origem===destino||bloqueioSubsecao.current||!podeCategorias||!subsecoesProntas||erroSubsecoes||!supabase)return
+    const config=subsecoes[secaoId]
+    cancelarMovimentoSubsecao()
+    if(!config||config.versao!==movimento.versao){erroScc('A organização mudou. Selecione o material novamente.');return}
+    if(!materiais.some(m=>m.id===movimento.material&&m.secao_id===secaoId)|| (destino!=='livres'&&!config.grupos.some(g=>g.id===destino))){erroScc('O material ou a subseção não está mais disponível.');return}
+    const grupos=config.grupos.map(g=>({...g,materiais:[...g.materiais.filter(id=>id!==movimento.material),...(g.id===destino?[movimento.material]:[])]}))
+    bloqueioSubsecao.current=true;setSalvandoSubsecao(true)
+    const feedback=processarScc('Movendo material para a subseção.')
+    try{
+      const {data,error}=await supabase.rpc('salvar_subsecoes_grade',{p_secao:secaoId,p_versao:config.versao,p_grupos:grupos})
+      if(error)throw error
+      if(data?.secao_id!==secaoId||!Array.isArray(data.grupos)||!data.versao)throw new Error('O servidor não confirmou o movimento.')
+      setSubsecoes(v=>({...v,[secaoId]:data as ConfigSubsecoes}))
+      feedback.sucesso('Material reorganizado com sucesso.')
+    }catch(e){feedback.erro(e&&typeof e==='object'&&'message' in e?String(e.message):'Não foi possível mover o material.')}
+    finally{bloqueioSubsecao.current=false;setSalvandoSubsecao(false);setRevisaoGrade(n=>n+1)}
+  }
   useEffect(()=>{
-    setSubsecoes({});setSubsecoesProntas(false);setEditandoSubsecoes(null)
+    setSubsecoes({});setSubsecoesProntas(false);setEditandoSubsecoes(null);setMovendoSubsecao(null);setAlvoSubsecao(null)
   },[perfil?.id])
   useEffect(()=>{
     if(modoDemo||!supabase||!perfil?.id)return
@@ -1181,7 +1206,9 @@ export default function Conteudos() {
           const grupos=subsecoes[secao.id]?.grupos??[]
           const agrupados=new Set(grupos.flatMap(g=>g.materiais))
           const livres=itens.filter(m=>!agrupados.has(m.id))
-          const blocos=[...grupos.map(g=>({id:g.id,nome:g.nome,itens:itens.filter(m=>g.materiais.includes(m.id))})).filter(g=>g.itens.length>0||itens.length===todosSecao.length),...(livres.length||!grupos.length?[{id:'livres',nome:grupos.length?'Sem subseção':'',itens:livres}]:[])]
+          const movimentando=movendoSubsecao?.secao===secao.id
+          const podeMoverSubsecao=podeCategorias&&!modoDemo&&subsecoesProntas&&!erroSubsecoes&&grupos.length>0&&!salvandoSubsecao&&editandoSubsecoes!==secao.id&&ordenandoSecao!==secao.id&&!salvando
+          const blocos=[...grupos.map(g=>({id:g.id,nome:g.nome,itens:itens.filter(m=>g.materiais.includes(m.id))})).filter(g=>g.itens.length>0||itens.length===todosSecao.length||movimentando),...(livres.length||!grupos.length||movimentando?[{id:'livres',nome:grupos.length?'Sem subseção':'',itens:livres}]:[])]
           const aberta = abertas[secao.id] !== false
           const cor = corDaSecao(cores, secao.id, Math.max(0, secoes.findIndex(s => s.id === secao.id)))
           const editandoSecao = secaoEditando === secao.id
@@ -1199,9 +1226,9 @@ export default function Conteudos() {
                 </span>
                 <ChevronDown size={17} className={'shrink-0 text-white/45 transition-transform ' + (aberta ? 'rotate-180' : '')} />
               </button>
-              {podePersonalizar&&ordensProntas&&todosSecao.length>0&&<button type="button" title="Reorganizar materiais" aria-label={'Reorganizar materiais de '+secao.nome} onClick={()=>{setOrdenandoSecao(v=>v===secao.id?null:secao.id);setAbertas(v=>({...v,[secao.id]:true}))}} className={'inline-flex shrink-0 items-center gap-2 rounded-xl border px-3.5 py-2.5 text-xs font-semibold transition '+(ordenandoSecao===secao.id?'border-[#e2fa00]/50 text-[#e2fa00]':'border-white/10 bg-white/[0.045] text-white/65 hover:text-white')}><span aria-hidden="true">↕</span><span>Reorganizar</span></button>}
+              {podePersonalizar&&ordensProntas&&todosSecao.length>0&&<button type="button" title="Reorganizar materiais" aria-label={'Reorganizar materiais de '+secao.nome} onClick={()=>{cancelarMovimentoSubsecao();setOrdenandoSecao(v=>v===secao.id?null:secao.id);setAbertas(v=>({...v,[secao.id]:true}))}} className={'inline-flex shrink-0 items-center gap-2 rounded-xl border px-3.5 py-2.5 text-xs font-semibold transition '+(ordenandoSecao===secao.id?'border-[#e2fa00]/50 text-[#e2fa00]':'border-white/10 bg-white/[0.045] text-white/65 hover:text-white')}><span aria-hidden="true">↕</span><span>Reorganizar</span></button>}
               {podeCategorias && <button type="button" title="Personalizar seção" aria-label={'Personalizar ' + secao.nome}
-                onClick={() => { setEditandoSubsecoes(null); setSecaoEditando(editandoSecao ? null : secao.id); setNomeSecaoEditando(secao.nome); setCorSecaoEditando(cor.toUpperCase()) }}
+                onClick={() => { cancelarMovimentoSubsecao(); setEditandoSubsecoes(null); setSecaoEditando(editandoSecao ? null : secao.id); setNomeSecaoEditando(secao.nome); setCorSecaoEditando(cor.toUpperCase()) }}
                 className="inline-flex shrink-0 items-center gap-2 rounded-xl border border-white/10 bg-white/[0.045] px-3.5 py-2.5 text-xs font-semibold text-white/65 transition hover:border-white/20 hover:bg-white/[0.08] hover:text-white">
                 <Palette size={15} /><span className="hidden sm:inline">Personalizar</span>
               </button>}
@@ -1275,6 +1302,7 @@ export default function Conteudos() {
 
             {editandoSecao&&editandoSubsecoes===secao.id&&podeCategorias&&subsecoesProntas&&<SubsecoesGrade key={secao.id} secaoId={secao.id} config={subsecoes[secao.id]} itens={todosSecao} fechar={()=>setEditandoSubsecoes(null)} aoSalvar={config=>{setSubsecoes(v=>({...v,[secao.id]:config}));setEditandoSubsecoes(null);setRevisaoGrade(n=>n+1)}}/>}
             {ordenandoSecao===secao.id&&podePersonalizar&&<OrdenarMateriais key={secao.id} secaoId={secao.id} itens={todosSecao} fechar={()=>setOrdenandoSecao(null)} aoSalvar={ids=>{setOrdensMateriais(v=>{const nova={...v};if(ids===null)delete nova[secao.id];else nova[secao.id]=ids;return nova});setOrdenandoSecao(null)}}/>}
+            {aberta&&podeMoverSubsecao&&<div className="flex flex-wrap items-center justify-between gap-2 border-b border-white/10 bg-[#1b1b1b] px-4 py-2 text-[11px] text-white/50">{movimentando?<><span className="text-[#e2fa00]">Solte o material na barra desejada ou toque em Mover para cá.</span><button type="button" className="text-white/70 underline" onClick={cancelarMovimentoSubsecao}>Cancelar movimento</button></>:<span className="inline-flex items-center gap-1.5"><GripVertical size={14}/> Arraste pela alça ao lado do título para alterar a subseção. No celular, toque na alça.</span>}</div>}
             {aberta && <div className="overflow-x-auto">
               <table className="scc-material-table min-w-[1120px] w-full table-fixed border-collapse text-left" aria-label={'Materiais da seção ' + secao.nome}>
                 <colgroup>
@@ -1292,10 +1320,17 @@ export default function Conteudos() {
                 </tr></thead>
                 <tbody>
                   {blocos.map(bloco=><Fragment key={bloco.id}>
-                    {bloco.nome&&<tr className="scc-subsecao-barra border-t border-white/10 bg-[#292929]"><td colSpan={8} style={{textAlign:'left',gridColumn:'1/-1',borderLeft:'3px solid '+cor}} className="px-4 py-2.5"><div className="flex items-center gap-2"><span className="text-xs font-bold" style={{color:cor}}>{bloco.nome}</span><span className="text-[10px] text-white/45">{bloco.itens.length} {bloco.itens.length===1?'material':'materiais'}</span></div></td></tr>}
+                    {bloco.nome&&<tr className="scc-subsecao-barra border-t border-white/10 bg-[#292929]"
+                      onDragOver={e=>{if(podeMoverSubsecao&&movimentando&&movendoSubsecao?.origem!==bloco.id){e.preventDefault();e.dataTransfer.dropEffect='move';setAlvoSubsecao(bloco.id)}}}
+                      onDragLeave={e=>{if(!e.currentTarget.contains(e.relatedTarget as Node|null))setAlvoSubsecao(v=>v===bloco.id?null:v)}}
+                      onDrop={e=>{if(!podeMoverSubsecao||!movimentando)return;e.preventDefault();if(e.dataTransfer.getData('text/plain')===movendoSubsecao?.material)void moverParaSubsecao(secao.id,bloco.id);else cancelarMovimentoSubsecao()}}>
+                      <td colSpan={8} style={{textAlign:'left',gridColumn:'1/-1',borderLeft:'3px solid '+cor,background:movimentando&&alvoSubsecao===bloco.id?'#e2fa0020':undefined,outline:movimentando&&alvoSubsecao===bloco.id?'1px solid #e2fa00':undefined,outlineOffset:-1}} className="px-4 py-2.5"><div className="flex flex-wrap items-center gap-2"><span className="text-xs font-bold" style={{color:cor}}>{bloco.nome}</span><span className="text-[10px] text-white/45">{bloco.itens.length} {bloco.itens.length===1?'material':'materiais'}</span>{movimentando&&podeMoverSubsecao&&movendoSubsecao?.origem!==bloco.id&&<button type="button" onClick={()=>void moverParaSubsecao(secao.id,bloco.id)} className="ml-auto rounded-md border border-[#e2fa00]/40 px-2 py-1 text-xs font-semibold text-[#e2fa00]">Mover para cá</button>}</div></td></tr>}
                     {bloco.itens.map(m => <tr key={m.id} className="scc-material-row border-t border-white/[0.06] bg-[#1f1f1f] transition hover:bg-[#292929]">
                     <td className="px-3 py-3 sm:px-4"><CodigoMaterial codigo={m.codigo}/></td>
-                    <td className="px-4 py-4 text-[12px] font-semibold text-white/90"><span className="block truncate" title={m.titulo}>{m.titulo}</span>
+                    <td className="px-4 py-4 text-[12px] font-semibold text-white/90"><div className="flex min-w-0 items-center gap-1.5">{podeMoverSubsecao&&<button type="button" draggable title="Arraste ou toque para mover de subseção" aria-label={'Mover '+m.titulo+' para outra subseção'} aria-pressed={movendoSubsecao?.material===m.id} className={'shrink-0 cursor-grab rounded-md p-1.5 active:cursor-grabbing '+(movendoSubsecao?.material===m.id?'bg-[#e2fa00]/15 text-[#e2fa00]':'text-white/35 hover:bg-white/10 hover:text-[#e2fa00]')}
+                      onClick={()=>{if(movendoSubsecao?.material===m.id)cancelarMovimentoSubsecao();else{setAlvoSubsecao(null);setMovendoSubsecao({secao:secao.id,material:m.id,origem:bloco.id,versao:subsecoes[secao.id].versao})}}}
+                      onDragStart={e=>{e.dataTransfer.setData('text/plain',m.id);e.dataTransfer.effectAllowed='move';setAlvoSubsecao(null);setMovendoSubsecao({secao:secao.id,material:m.id,origem:bloco.id,versao:subsecoes[secao.id].versao})}}
+                      onDragEnd={cancelarMovimentoSubsecao}><GripVertical size={15}/></button>}<span className="block min-w-0 truncate" title={m.titulo}>{m.titulo}</span></div>
                       {(m.vigencia_inicio || m.vigencia_fim) && <span className="mt-1 block text-[10px] font-normal text-white/50">{dataGrade(m.vigencia_inicio)} até {dataGrade(m.vigencia_fim)}</span>}
                       {vencidoGrade(m,hoje) ? <span className="mt-1 inline-block rounded-md bg-red-400/15 px-2 py-1 text-[10px] font-bold text-red-300">VIGÊNCIA VENCIDA</span> : m.vigencia_inicio && m.vigencia_inicio>hoje && m.status_grade!=='removido' ? <span className="mt-1 inline-block rounded-md bg-blue-400/10 px-2 py-1 text-[10px] font-bold text-blue-300">VIGÊNCIA FUTURA</span> : null}
                     </td>
