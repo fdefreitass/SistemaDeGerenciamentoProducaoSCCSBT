@@ -447,8 +447,52 @@ export default function Conteudos() {
   const [alvoSubsecao,setAlvoSubsecao]=useState<string|null>(null)
   const [salvandoSubsecao,setSalvandoSubsecao]=useState(false)
   const bloqueioSubsecao=useRef(false)
-  function cancelarMovimentoSubsecao(){setMovendoSubsecao(null);setAlvoSubsecao(null)}
-  useEffect(()=>{const tecla=(e:KeyboardEvent)=>{if(e.key==='Escape'){setMovendoSubsecao(null);setAlvoSubsecao(null)}};window.addEventListener('keydown',tecla);return()=>window.removeEventListener('keydown',tecla)},[])
+  const rolagemSubsecao=useRef<{origem:HTMLElement;y:number}|null>(null)
+  function cancelarMovimentoSubsecao(){rolagemSubsecao.current=null;setMovendoSubsecao(null);setAlvoSubsecao(null)}
+  useEffect(()=>{
+    let quadro=0
+    const parar=()=>{rolagemSubsecao.current=null;if(quadro){window.cancelAnimationFrame(quadro);quadro=0}}
+    const velocidade=(y:number,topo:number,base:number)=>{
+      const margem=Math.min(110,(base-topo)/3)
+      if(margem<=0||y<topo||y>base)return 0
+      if(y<topo+margem)return -Math.ceil(22*(1-(y-topo)/margem))
+      if(y>base-margem)return Math.ceil(22*(1-(base-y)/margem))
+      return 0
+    }
+    const rolar=()=>{
+      quadro=0
+      const arraste=rolagemSubsecao.current
+      if(!arraste)return
+      let rolou=false
+      for(let el=arraste.origem.parentElement;el&&el!==document.body&&el!==document.documentElement;el=el.parentElement){
+        if(!/(auto|scroll|overlay)/.test(window.getComputedStyle(el).overflowY)||el.scrollHeight<=el.clientHeight+1)continue
+        const rect=el.getBoundingClientRect()
+        const delta=velocidade(arraste.y,Math.max(0,rect.top),Math.min(window.innerHeight,rect.bottom))
+        if(delta&&((delta<0&&el.scrollTop>0)||(delta>0&&el.scrollTop+el.clientHeight<el.scrollHeight-1))){
+          el.scrollTop+=delta;rolou=true;break
+        }
+      }
+      if(!rolou){
+        const delta=velocidade(arraste.y,0,window.innerHeight)
+        if(delta)window.scrollBy(0,delta)
+      }
+      quadro=window.requestAnimationFrame(rolar)
+    }
+    const acompanhar=(e:DragEvent)=>{
+      if(!rolagemSubsecao.current)return
+      rolagemSubsecao.current.y=e.clientY
+      if(!quadro)quadro=window.requestAnimationFrame(rolar)
+    }
+    const tecla=(e:KeyboardEvent)=>{if(e.key==='Escape'){parar();setMovendoSubsecao(null);setAlvoSubsecao(null)}}
+    const sair=(e:DragEvent)=>{if(e.relatedTarget===null&&(e.target===document.documentElement||e.target===document)){if(quadro){window.cancelAnimationFrame(quadro);quadro=0}}}
+    document.addEventListener('dragover',acompanhar,true)
+    document.addEventListener('dragleave',sair,true)
+    document.addEventListener('dragend',parar,true)
+    document.addEventListener('drop',parar,true)
+    window.addEventListener('blur',parar)
+    window.addEventListener('keydown',tecla)
+    return()=>{parar();document.removeEventListener('dragover',acompanhar,true);document.removeEventListener('dragleave',sair,true);document.removeEventListener('dragend',parar,true);document.removeEventListener('drop',parar,true);window.removeEventListener('blur',parar);window.removeEventListener('keydown',tecla)}
+  },[])
   async function moverParaSubsecao(secaoId:string,destino:string){
     const movimento=movendoSubsecao
     if(!movimento||movimento.secao!==secaoId||movimento.origem===destino||bloqueioSubsecao.current||!podeCategorias||!subsecoesProntas||erroSubsecoes||!supabase)return
@@ -469,7 +513,7 @@ export default function Conteudos() {
     finally{bloqueioSubsecao.current=false;setSalvandoSubsecao(false);setRevisaoGrade(n=>n+1)}
   }
   useEffect(()=>{
-    setSubsecoes({});setSubsecoesProntas(false);setEditandoSubsecoes(null);setMovendoSubsecao(null);setAlvoSubsecao(null)
+    rolagemSubsecao.current=null;setSubsecoes({});setSubsecoesProntas(false);setEditandoSubsecoes(null);setMovendoSubsecao(null);setAlvoSubsecao(null)
   },[perfil?.id])
   useEffect(()=>{
     if(modoDemo||!supabase||!perfil?.id)return
@@ -1302,7 +1346,7 @@ export default function Conteudos() {
 
             {editandoSecao&&editandoSubsecoes===secao.id&&podeCategorias&&subsecoesProntas&&<SubsecoesGrade key={secao.id} secaoId={secao.id} config={subsecoes[secao.id]} itens={todosSecao} fechar={()=>setEditandoSubsecoes(null)} aoSalvar={config=>{setSubsecoes(v=>({...v,[secao.id]:config}));setEditandoSubsecoes(null);setRevisaoGrade(n=>n+1)}}/>}
             {ordenandoSecao===secao.id&&podePersonalizar&&<OrdenarMateriais key={secao.id} secaoId={secao.id} itens={todosSecao} fechar={()=>setOrdenandoSecao(null)} aoSalvar={ids=>{setOrdensMateriais(v=>{const nova={...v};if(ids===null)delete nova[secao.id];else nova[secao.id]=ids;return nova});setOrdenandoSecao(null)}}/>}
-            {aberta&&podeMoverSubsecao&&<div className="flex flex-wrap items-center justify-between gap-2 border-b border-white/10 bg-[#1b1b1b] px-4 py-2 text-[11px] text-white/50">{movimentando?<><span className="text-[#e2fa00]">Solte o material na barra desejada ou toque em Mover para cá.</span><button type="button" className="text-white/70 underline" onClick={cancelarMovimentoSubsecao}>Cancelar movimento</button></>:<span className="inline-flex items-center gap-1.5"><GripVertical size={14}/> Arraste pela alça ao lado do título para alterar a subseção. No celular, toque na alça.</span>}</div>}
+            {aberta&&podeMoverSubsecao&&<div className="flex flex-wrap items-center justify-between gap-2 border-b border-white/10 bg-[#1b1b1b] px-4 py-2 text-[11px] text-white/50">{movimentando?<><span className="text-[#e2fa00]">Solte o material na barra ou em qualquer linha da subseção. Aproxime das bordas para rolar.</span><button type="button" className="text-white/70 underline" onClick={cancelarMovimentoSubsecao}>Cancelar movimento</button></>:<span className="inline-flex items-center gap-1.5"><GripVertical size={14}/> Arraste pela alça ao lado do título para alterar a subseção. No celular, toque na alça.</span>}</div>}
             {aberta && <div className="overflow-x-auto">
               <table className="scc-material-table min-w-[1120px] w-full table-fixed border-collapse text-left" aria-label={'Materiais da seção ' + secao.nome}>
                 <colgroup>
@@ -1325,11 +1369,15 @@ export default function Conteudos() {
                       onDragLeave={e=>{if(!e.currentTarget.contains(e.relatedTarget as Node|null))setAlvoSubsecao(v=>v===bloco.id?null:v)}}
                       onDrop={e=>{if(!podeMoverSubsecao||!movimentando)return;e.preventDefault();if(e.dataTransfer.getData('text/plain')===movendoSubsecao?.material)void moverParaSubsecao(secao.id,bloco.id);else cancelarMovimentoSubsecao()}}>
                       <td colSpan={8} style={{textAlign:'left',gridColumn:'1/-1',borderLeft:'3px solid '+cor,background:movimentando&&alvoSubsecao===bloco.id?'#e2fa0020':undefined,outline:movimentando&&alvoSubsecao===bloco.id?'1px solid #e2fa00':undefined,outlineOffset:-1}} className="px-4 py-2.5"><div className="flex flex-wrap items-center gap-2"><span className="text-xs font-bold" style={{color:cor}}>{bloco.nome}</span><span className="text-[10px] text-white/45">{bloco.itens.length} {bloco.itens.length===1?'material':'materiais'}</span>{movimentando&&podeMoverSubsecao&&movendoSubsecao?.origem!==bloco.id&&<button type="button" onClick={()=>void moverParaSubsecao(secao.id,bloco.id)} className="ml-auto rounded-md border border-[#e2fa00]/40 px-2 py-1 text-xs font-semibold text-[#e2fa00]">Mover para cá</button>}</div></td></tr>}
-                    {bloco.itens.map(m => <tr key={m.id} className="scc-material-row border-t border-white/[0.06] bg-[#1f1f1f] transition hover:bg-[#292929]">
+                    {bloco.itens.map(m => <tr key={m.id} className="scc-material-row border-t border-white/[0.06] bg-[#1f1f1f] transition hover:bg-[#292929]"
+                    style={movimentando&&alvoSubsecao===bloco.id&&movendoSubsecao?.origem!==bloco.id?{backgroundColor:'#e2fa0012'}:undefined}
+                    onDragOver={e=>{if(podeMoverSubsecao&&movimentando&&movendoSubsecao?.origem!==bloco.id){e.preventDefault();e.dataTransfer.dropEffect='move';setAlvoSubsecao(bloco.id)}}}
+                    onDragLeave={e=>{if(!e.currentTarget.contains(e.relatedTarget as Node|null))setAlvoSubsecao(v=>v===bloco.id?null:v)}}
+                    onDrop={e=>{if(!podeMoverSubsecao||!movimentando||movendoSubsecao?.origem===bloco.id)return;e.preventDefault();if(e.dataTransfer.getData('text/plain')===movendoSubsecao?.material)void moverParaSubsecao(secao.id,bloco.id);else cancelarMovimentoSubsecao()}}> 
                     <td className="px-3 py-3 sm:px-4"><CodigoMaterial codigo={m.codigo}/></td>
                     <td className="px-4 py-4 text-[12px] font-semibold text-white/90"><div className="flex min-w-0 items-center gap-1.5">{podeMoverSubsecao&&<button type="button" draggable title="Arraste ou toque para mover de subseção" aria-label={'Mover '+m.titulo+' para outra subseção'} aria-pressed={movendoSubsecao?.material===m.id} className={'shrink-0 cursor-grab rounded-md p-1.5 active:cursor-grabbing '+(movendoSubsecao?.material===m.id?'bg-[#e2fa00]/15 text-[#e2fa00]':'text-white/35 hover:bg-white/10 hover:text-[#e2fa00]')}
                       onClick={()=>{if(movendoSubsecao?.material===m.id)cancelarMovimentoSubsecao();else{setAlvoSubsecao(null);setMovendoSubsecao({secao:secao.id,material:m.id,origem:bloco.id,versao:subsecoes[secao.id].versao})}}}
-                      onDragStart={e=>{e.dataTransfer.setData('text/plain',m.id);e.dataTransfer.effectAllowed='move';setAlvoSubsecao(null);setMovendoSubsecao({secao:secao.id,material:m.id,origem:bloco.id,versao:subsecoes[secao.id].versao})}}
+                      onDragStart={e=>{e.dataTransfer.setData('text/plain',m.id);e.dataTransfer.effectAllowed='move';rolagemSubsecao.current={origem:e.currentTarget,y:e.clientY};setAlvoSubsecao(null);setMovendoSubsecao({secao:secao.id,material:m.id,origem:bloco.id,versao:subsecoes[secao.id].versao})}}
                       onDragEnd={cancelarMovimentoSubsecao}><GripVertical size={15}/></button>}<span className="block min-w-0 truncate" title={m.titulo}>{m.titulo}</span></div>
                       {(m.vigencia_inicio || m.vigencia_fim) && <span className="mt-1 block text-[10px] font-normal text-white/50">{dataGrade(m.vigencia_inicio)} até {dataGrade(m.vigencia_fim)}</span>}
                       {vencidoGrade(m,hoje) ? <span className="mt-1 inline-block rounded-md bg-red-400/15 px-2 py-1 text-[10px] font-bold text-red-300">VIGÊNCIA VENCIDA</span> : m.vigencia_inicio && m.vigencia_inicio>hoje && m.status_grade!=='removido' ? <span className="mt-1 inline-block rounded-md bg-blue-400/10 px-2 py-1 text-[10px] font-bold text-blue-300">VIGÊNCIA FUTURA</span> : null}
