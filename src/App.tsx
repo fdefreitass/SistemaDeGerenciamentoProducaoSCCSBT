@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react'
 import { Link, Navigate, NavLink, Route, Routes, useLocation } from 'react-router'
-import { ChevronDown, Clapperboard, LayoutDashboard, LibraryBig, LogOut, RefreshCcw, ArchiveX, Users, UserRound, ClipboardList, BarChart3, CalendarDays, Network, Mail, Search, PanelTop } from 'lucide-react'
+import { ChevronDown, Clapperboard, LayoutDashboard, LibraryBig, LogOut, RefreshCcw, ArchiveX, Users, UserRound, ClipboardList, BarChart3, CalendarDays, Network, Mail, Search, PanelTop, Construction } from 'lucide-react'
 import { useAuth } from './context/AuthContext'
 import { modoDemo, supabase } from './lib/supabase'
 import logoBranca from './assets/SCC SBT BRANCA.png'
@@ -20,10 +20,7 @@ import DefinirSenha from './pages/DefinirSenha'
 import PrimeiroAcesso from './pages/PrimeiroAcesso'
 import { can } from './lib/permissoes'
 import { useAcessosIndividuais } from './lib/acessosIndividuais'
-import GestaoTarefas from './pages/GestaoTarefas'
 import RelatoriosProducao from './pages/RelatoriosProducao'
-import AtividadesProducao from './components/AtividadesProducao'
-import MontarGrade from './pages/MontarGrade'
 import CentralNotificacoes from './components/CentralNotificacoes'
 import { PaginaErro, AvisoSemConexao, useConexao } from './components/PaginaErro'
 import NavegacaoRapida from './components/NavegacaoRapida'
@@ -55,6 +52,8 @@ const titulos: Record<string, string> = {
   '/montar-grade': 'MONTAR GRADE',
 }
 
+const modulosEmDesenvolvimento=new Set(['/tarefas','/agenda','/montar-grade'])
+function ModuloEmDesenvolvimento({titulo}:{titulo:string}){return <main className="scc-fluid-content pb-16 pt-8"><section className="mx-auto max-w-xl rounded-[22px] border border-white/10 bg-[#1f1f1f] p-8 text-center sm:p-12"><div className="mx-auto grid h-16 w-16 place-items-center rounded-2xl border border-[#e2fa00]/30 bg-[#e2fa00]/10 text-[#e2fa00]"><Construction size={30}/></div><p className="mt-6 text-xs font-bold uppercase tracking-widest text-[#e2fa00]">Em desenvolvimento</p><h1 className="mt-3 text-3xl font-extrabold scc-ux-title">{titulo}</h1><p className="mt-3 text-sm leading-6 text-white/55">Esta área está temporariamente indisponível enquanto projetamos uma nova experiência. Os dados existentes foram preservados.</p><Link to="/painel" className="mt-6 inline-flex rounded-xl bg-[#e2fa00] px-5 py-3 text-sm font-bold text-black">Voltar à visão geral</Link></section></main>}
 export default function App() {
   const { carregando, faseAcesso, email, perfil, erro, sair } = useAuth()
   const { pathname } = useLocation()
@@ -84,8 +83,6 @@ export default function App() {
   },[perfil?.id,perfil?.ativo,perfil?.troca_senha_pendente,perfil?.papel,pathname])
   const hBreak = perfil?.ativo && !perfil.troca_senha_pendente && hierarquiaBreak?.perfil_id===perfil.id ? hierarquiaBreak : null
   const acessoBreak = acessos.permite('break.ler')
-  const editarBreak = acessoBreak&&acessos.permite('break.editar')
-  const excluirBreak = acessoBreak&&acessos.permite('break.excluir')
   const menuContaRef = useRef<HTMLDivElement>(null)
   const botaoPerfilRef = useRef<HTMLButtonElement>(null)
 
@@ -151,7 +148,7 @@ export default function App() {
   const administrador = !modoDemo && perfil?.papel === 'admin'
   const acessoTarefas = modoDemo || administrador || can(perfil?.papel, 'tasks.read')
   const gestaoRelatorios = Boolean(hBreak && ['adm_desenvolvedor','diretor','coordenador'].includes(hBreak.cargo))
-  const acessoRelatorios = modoDemo || gestaoRelatorios || hBreak?.setor==='producao' || acessos.permite('relatorios.classificar')
+  const acessoRelatorios = modoDemo || hBreak?.setor==='producao' || hBreak?.cargo==='adm_desenvolvedor' || hBreak?.cargo==='diretor'
   const acessoGrade = modoDemo || administrador || can(perfil?.papel, 'grade.read')
   const itensMenu = [
     { rota: '/painel', texto: 'Visão geral', Icone: LayoutDashboard },
@@ -166,7 +163,7 @@ export default function App() {
     ] : []),
   ]
   const nome = modoDemo ? 'Demonstração local' : perfil?.nome || email || 'Colaborador'
-  const atalhos=[...itensMenu,{rota:'/perfil',texto:'Meu Perfil',Icone:UserRound},...(administrador?[{rota:'/comunicacao',texto:'Central de Comunicação',Icone:Mail},{rota:'/administracao',texto:'Usuários e acessos',Icone:Users}]:[])]
+  const atalhos=[...itensMenu.filter(i=>!modulosEmDesenvolvimento.has(i.rota)),{rota:'/perfil',texto:'Meu Perfil',Icone:UserRound},...(administrador?[{rota:'/comunicacao',texto:'Central de Comunicação',Icone:Mail},{rota:'/administracao',texto:'Usuários e acessos',Icone:Users}]:[])]
   const abrirBusca=()=>{setMenuAberto(false);setBuscaAberta(true)}
 
   return (
@@ -215,7 +212,7 @@ export default function App() {
                       onClick={() => setMenuAberto(false)}
                       className={({ isActive }) => `flex items-center gap-3 rounded-xl px-3 py-3 text-sm transition ${isActive ? 'bg-white/10 text-white' : 'text-white/65 hover:bg-white/[0.07] hover:text-white'}`}
                     >
-                      <Icone size={17} />{texto}
+                      <Icone size={17} /><span className="min-w-0 flex-1">{texto}{modulosEmDesenvolvimento.has(rota)&&<span className="mt-0.5 block text-[10px] font-medium text-white/40">Em desenvolvimento</span>}</span>{modulosEmDesenvolvimento.has(rota)&&<Construction size={14} className="shrink-0 text-white/35"/>}
                     </NavLink>
                   ))}
                   <div className="mt-2 border-t border-white/10 pt-2">
@@ -258,11 +255,11 @@ export default function App() {
       <div className="scc-app-content relative z-10">
       <Routes>
         <Route path="/painel" element={<Home />} />
-        <Route path="/tarefas" element={acessoTarefas ? <GestaoTarefas /> : <PaginaErro tipo="403" interno />} />
+        <Route path="/tarefas" element={acessoTarefas ? <ModuloEmDesenvolvimento titulo="Gestão de Tarefas"/> : <PaginaErro tipo="403" interno />} />
         <Route path="/padronizacao" element={<Navigate to="/relatorios" replace />} />
-        <Route path="/agenda" element={carregandoBreak&&!modoDemo ? <AberturaAcesso compacta fase="permissoes" /> : <main className="scc-fluid-content min-w-0 pb-16 pt-4 sm:pt-8"><AtividadesProducao agenda gestao={gestaoRelatorios} adm={hBreak?.cargo==='adm_desenvolvedor'}/></main>} />
+        <Route path="/agenda" element={<ModuloEmDesenvolvimento titulo="Minha agenda"/>} />
         <Route path="/relatorios" element={(carregandoBreak||acessos.carregando)&&!modoDemo ? <AberturaAcesso compacta fase="permissoes" /> : acessoRelatorios ? <RelatoriosProducao gestao={gestaoRelatorios||modoDemo} podeClassificar={acessos.permite('relatorios.classificar')} adm={hBreak?.cargo==='adm_desenvolvedor'} /> : <PaginaErro tipo="403" interno />} />
-        <Route path="/montar-grade" element={carregandoBreak||acessos.carregando ? <AberturaAcesso compacta fase="permissoes" /> : acessoBreak ? <MontarGrade podeEditar={editarBreak} podeExcluir={excluirBreak} /> : <PaginaErro tipo="403" interno />} />
+        <Route path="/montar-grade" element={carregandoBreak||acessos.carregando ? <AberturaAcesso compacta fase="permissoes" /> : acessoBreak ? <ModuloEmDesenvolvimento titulo="Montar Grade"/> : <PaginaErro tipo="403" interno />} />
         <Route path="/grade" element={acessoGrade ? <Conteudos /> : <PaginaErro tipo="403" interno />} />
         <Route path="/conteudos" element={acessoGrade ? <Conteudos /> : <PaginaErro tipo="403" interno />} />
         <Route path="/gravacao" element={acessoGrade ? <Modulo titulo="Gravação" descricao="Controle de novas gravações e demandas." cor="#FF6900" /> : <PaginaErro tipo="403" interno />} />
