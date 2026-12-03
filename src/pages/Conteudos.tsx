@@ -34,8 +34,9 @@ import {
 } from '../types/materiais'
 
 type FiltroProducao = StatusProducao | 'todos'
-type AbaGrade='grade'|'uploads'|'gerenciamento'
+type AbaGrade='grade'|'interna'|'uploads'|'gerenciamento'
 function abaInicial(params:URLSearchParams):AbaGrade{
+  if(params.get('aba')==='interna')return 'interna'
   if(params.get('aba')==='uploads'||(params.get('aba')==='gerenciamento'&&params.get('fila')==='1'))return 'uploads'
   return params.get('aba')==='gerenciamento'||params.get('aba')==='aprovacao'?'gerenciamento':'grade'
 }
@@ -1138,10 +1139,10 @@ export default function Conteudos() {
 
   return (
     <main className="scc-materials-page scc-fluid-content min-h-[calc(100svh-90px)] pb-20 pt-7 sm:pt-9">
-      {(acessoGerenciamento||acessoUploads)&&<nav aria-label="Central de Materiais" className="mb-4 grid w-full grid-cols-[minmax(0,.8fr)_minmax(0,1fr)_minmax(0,1fr)] gap-1 rounded-xl border border-white/10 bg-[#1f1f1f] p-1 sm:flex sm:w-fit">
-        {([{id:'grade',nome:'Grade',curto:'Grade',Icone:LibraryBig,visivel:true,contador:0},{id:'uploads',nome:'Central de Uploads',curto:'Uploads',Icone:UploadCloud,visivel:acessoUploads,contador:pendentesUpload},{id:'gerenciamento',nome:'Central de Aprovação',curto:'Aprovação',Icone:ClipboardCheck,visivel:acessoGerenciamento,contador:aprovacoesPendentes.total??0}] as const).filter(a=>a.visivel).map(a=><button key={a.id} type="button" aria-current={abaGrade===a.id?'page':undefined} onClick={()=>abrirAba(a.id)} className={'relative flex min-h-12 min-w-0 flex-col items-center justify-center gap-1 rounded-lg px-1.5 py-2 text-[11px] font-bold leading-tight transition sm:flex-row sm:gap-2 sm:px-4 sm:text-xs '+(abaGrade===a.id?'bg-white text-black':'text-white/60 hover:bg-white/5')}><a.Icone size={17} className="shrink-0"/><span className="sm:hidden">{a.curto}</span><span className="hidden sm:inline">{a.nome}</span>{a.contador>0&&<span className="rounded-full bg-[#e2fa00] px-1.5 py-0.5 text-[10px] leading-none text-black">{a.contador}</span>}</button>)}
-      </nav>}
-      {abaGrade==='uploads'&&acessoUploads?<CentralUploads aoAdicionar={(podeEnviar||podeEditar)&&(secoes.length>0||podeCategorias)?novoMaterial:undefined}/>:abaGrade==='gerenciamento'&&acessoGerenciamento?<>
+      <nav aria-label="Grade de Programação" className="mb-4 grid w-full grid-cols-2 gap-1 rounded-xl border border-white/10 bg-[#1f1f1f] p-1 sm:flex sm:w-fit sm:flex-wrap">
+        {([{id:'grade',nome:'Grade de Programação',curto:'Programação',Icone:LibraryBig,visivel:true,contador:0},{id:'interna',nome:'Grade interna',curto:'Interna',Icone:FileVideo2,visivel:true,contador:0},{id:'uploads',nome:'Central de Uploads',curto:'Uploads',Icone:UploadCloud,visivel:acessoUploads,contador:pendentesUpload},{id:'gerenciamento',nome:'Central de Aprovação',curto:'Aprovação',Icone:ClipboardCheck,visivel:acessoGerenciamento,contador:aprovacoesPendentes.total??0}] as const).filter(a=>a.visivel).map(a=><button key={a.id} type="button" aria-current={abaGrade===a.id?'page':undefined} onClick={()=>abrirAba(a.id)} className={'relative flex min-h-12 min-w-0 flex-col items-center justify-center gap-1 rounded-lg px-1.5 py-2 text-[11px] font-bold leading-tight transition sm:flex-row sm:gap-2 sm:px-4 sm:text-xs '+(abaGrade===a.id?'bg-white text-black':'text-white/60 hover:bg-white/5')}><a.Icone size={17} className="shrink-0"/><span className="sm:hidden">{a.curto}</span><span className="hidden sm:inline">{a.nome}</span>{a.contador>0&&<span className="rounded-full bg-[#e2fa00] px-1.5 py-0.5 text-[10px] leading-none text-black">{a.contador}</span>}</button>)}
+      </nav>
+      {abaGrade==='interna'?<section className="scc-v8-reveal scc-materials-overview rounded-[26px] border border-white/[0.09] bg-[#1f1f1f] p-5 sm:p-7 xl:p-9"><p className="text-[11px] font-extrabold uppercase tracking-[.18em] text-[#e2fa00]">SCC PRODUÇÃO <span className="mx-2 text-white/30">/</span> PRODUÇÃO INTERNA</p><h1 className="mt-3 text-[clamp(26px,2.4vw,48px)] font-extrabold tracking-[-.045em] text-white scc-ux-title">Grade interna</h1><p className="mt-2 text-sm text-white/50">Materiais e atividades que não fazem parte da grade de programação.</p><div className="mt-6 rounded-xl border border-dashed border-white/15 bg-[#141414] p-8 text-center"><FileVideo2 size={28} className="mx-auto mb-3 text-white/40"/><p className="text-sm font-semibold text-white/80">Em desenvolvimento</p><p className="mx-auto mt-1 max-w-md text-xs leading-relaxed text-white/45">Área reservada para o futuro gerenciamento das produções internas, sem interferir na grade da emissora.</p></div></section>:abaGrade==='uploads'&&acessoUploads?<CentralUploads aoAdicionar={(podeEnviar||podeEditar)&&(secoes.length>0||podeCategorias)?novoMaterial:undefined}/>:abaGrade==='gerenciamento'&&acessoGerenciamento?<>
         {sucesso && <p role="status" className="mb-4 rounded-xl bg-emerald-400/10 p-3 text-sm text-emerald-200">{sucesso}</p>}
         <CentralAprovacao totaisGlobais={aprovacoesPendentes.totais} erroTotais={aprovacoesPendentes.erro} revisao={revisaoGrade} catalogoStatus={catalogoStatus} podeCodigo={podeCodigo} podeStatus={administrador} referencia={referenciaNotificacao} meuId={perfil?.id} revisarEntrada={podeRevisarEntrada} revisarExclusao={podeRevisarExclusao} enviar={podeEnviar}
           aoRevisar={()=>setRevisaoGrade(n=>n+1)}/>
@@ -1166,7 +1167,7 @@ export default function Conteudos() {
         <div className="relative z-10 flex flex-wrap items-end justify-between gap-5">
           <div className="min-w-0">
             <p className="text-[11px] font-extrabold uppercase tracking-[.18em] text-[#e2fa00]">SCC PRODUÇÃO <span className="mx-2 text-white/30">/</span> GESTÃO DE CONTEÚDOS</p>
-            <h1 id="titulo-central" className="mt-3 text-[clamp(26px,2.4vw,48px)] font-extrabold tracking-[-.045em] text-white scc-ux-title">Central de Materiais</h1>
+            <h1 id="titulo-central" className="mt-3 text-[clamp(26px,2.4vw,48px)] font-extrabold tracking-[-.045em] text-white scc-ux-title">Grade de Programação</h1>
             <p className="mt-2 max-w-3xl text-[clamp(13px,.85vw,18px)] leading-relaxed text-white/50 scc-ux-subtitle">Acompanhe sua programação, encontre pendências e mantenha os conteúdos organizados.</p>
           </div>
           <div className="flex flex-wrap items-center gap-2">
