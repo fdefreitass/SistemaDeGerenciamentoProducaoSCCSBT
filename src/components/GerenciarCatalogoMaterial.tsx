@@ -23,12 +23,12 @@ export default function GerenciarCatalogoMaterial({modo,tipo,aoAlterar,aoSelecio
  const [falha,setFalha]=useState('')
  async function carregar(){
   if(!supabase)return
-  const r=modo==='tipo'?await supabase.from('tipos_padronizacao').select('codigo,nome,ativo,drive_folder_id').order('nome'):await supabase.from('destinos_padronizacao').select('id,tipo,nome,ativo,drive_folder_id').eq('tipo',tipo).order('nome')
+  const r=modo==='tipo'?await supabase.from('tipos_padronizacao').select('codigo,nome,ativo,drive_folder_id').neq('codigo','INT').order('nome'):await supabase.from('destinos_padronizacao').select('id,tipo,nome,ativo,drive_folder_id').eq('tipo',tipo).order('nome')
   if(r.error)throw r.error
   setItens((r.data??[]) as Item[])
  }
  useEffect(()=>{let ativo=true;setItens([]);setFalha('');setMensagem('');setEditando(null);setNome('');setCodigo('');if(!supabase)return
-  const q=modo==='tipo'?supabase.from('tipos_padronizacao').select('codigo,nome,ativo,drive_folder_id').order('nome'):supabase.from('destinos_padronizacao').select('id,tipo,nome,ativo,drive_folder_id').eq('tipo',tipo).order('nome')
+  const q=modo==='tipo'?supabase.from('tipos_padronizacao').select('codigo,nome,ativo,drive_folder_id').neq('codigo','INT').order('nome'):supabase.from('destinos_padronizacao').select('id,tipo,nome,ativo,drive_folder_id').eq('tipo',tipo).order('nome')
   void q.then(({data,error})=>{if(ativo){if(error)setFalha('Não foi possível carregar o catálogo.');else setItens((data??[]) as Item[])}})
   return()=>{ativo=false}
  },[modo,tipo])
@@ -53,7 +53,7 @@ export default function GerenciarCatalogoMaterial({modo,tipo,aoAlterar,aoSelecio
   if(!supabase)return
   const n=modo==='tipo'?nome.trim():normalizeName(nome)
   const c=codigo.trim().toUpperCase()
-  if(!n||n.length>100||modo==='tipo'&&!/^[A-Z][A-Z0-9]{1,11}$/.test(c))throw new Error('Informe os dados válidos do catálogo.')
+  if(!n||n.length>100||modo==='tipo'&&(c==='INT'||!/^[A-Z][A-Z0-9]{1,11}$/.test(c)))throw new Error('Informe os dados válidos do catálogo.')
   const existente=itens.find(i=>modo==='tipo'?idDe(i)===c:i.nome===n)
   if(existente?.ativo)throw new Error('Já existe. Utilize a opção de editar.')
   const r=modo==='tipo'?(existente?await supabase.from('tipos_padronizacao').update({nome:n,ativo:true}).eq('codigo',c).select('codigo,nome,ativo,drive_folder_id').single():await supabase.from('tipos_padronizacao').insert({codigo:c,nome:n}).select('codigo,nome,ativo,drive_folder_id').single()):(existente?await supabase.from('destinos_padronizacao').update({ativo:true}).eq('id',idDe(existente)).select('id,tipo,nome,ativo,drive_folder_id').single():await supabase.from('destinos_padronizacao').insert({tipo,nome:n}).select('id,tipo,nome,ativo,drive_folder_id').single())
