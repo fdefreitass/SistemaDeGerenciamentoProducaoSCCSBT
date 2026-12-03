@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react'
 import { Link, Navigate, NavLink, Route, Routes, useLocation } from 'react-router'
-import { ChevronDown, Clapperboard, LayoutDashboard, LibraryBig, LogOut, RefreshCcw, ArchiveX, Users, UserRound, ClipboardList, BarChart3, CalendarDays, Network, Mail, Search, PanelTop, Construction } from 'lucide-react'
+import { ChevronDown, Clapperboard, LayoutDashboard, LibraryBig, LogOut, RefreshCcw, ArchiveX, Users, UserRound, ClipboardList, BarChart3, CalendarDays, Network, Mail, Search, Construction } from 'lucide-react'
 import { useAuth } from './context/AuthContext'
 import { modoDemo, supabase } from './lib/supabase'
 import logoBranca from './assets/SCC SBT BRANCA.png'
@@ -60,12 +60,11 @@ export default function App() {
   const acessos=useAcessosIndividuais(perfil?.ativo&&!perfil.troca_senha_pendente?perfil.id:undefined)
   const online=useConexao()
   const [menuAberto, setMenuAberto] = useState(false)
-  const [visualClassico,setVisualClassico]=useState(()=>{try{return localStorage.getItem('scc-visual')==='classico'}catch{return false}})
   const [buscaAberta,setBuscaAberta]=useState(false)
   const painelDisponivel=pathname!=='/'&&pathname!=='/login'&&pathname!=='/definir-senha'&&pathname!=='/primeiro-acesso'&&(modoDemo||Boolean(perfil?.ativo&&perfil.troca_senha_pendente===false&&!carregando&&!erro&&email))
-  useSccReveal(painelDisponivel&&!visualClassico,pathname)
-  useEffect(()=>{try{localStorage.setItem('scc-visual',visualClassico?'classico':'v8')}catch{/* preferência local opcional */}},[visualClassico])
-  useEffect(()=>{if(!painelDisponivel||visualClassico)return;const onKey=(e:KeyboardEvent)=>{if((e.ctrlKey||e.metaKey)&&!e.altKey&&e.key.toLowerCase()==='k'&&!document.querySelector('[aria-modal="true"],dialog[open]')){e.preventDefault();setMenuAberto(false);setBuscaAberta(true)}};document.addEventListener('keydown',onKey);return()=>document.removeEventListener('keydown',onKey)},[painelDisponivel,visualClassico])
+  useSccReveal(painelDisponivel,pathname)
+  useEffect(()=>{try{localStorage.setItem('scc-visual','v8')}catch{/* preferência local opcional */}},[])
+  useEffect(()=>{if(!painelDisponivel)return;const onKey=(e:KeyboardEvent)=>{if((e.ctrlKey||e.metaKey)&&!e.altKey&&e.key.toLowerCase()==='k'&&!document.querySelector('[aria-modal="true"],dialog[open]')){e.preventDefault();setMenuAberto(false);setBuscaAberta(true)}};document.addEventListener('keydown',onKey);return()=>document.removeEventListener('keydown',onKey)},[painelDisponivel])
   const [hierarquiaBreak, setHierarquiaBreak] = useState<{perfil_id:string;setor:string|null;cargo:string}|null>(null)
   const [carregandoBreak,setCarregandoBreak] = useState(true)
   useEffect(()=>{
@@ -152,32 +151,33 @@ export default function App() {
   const acessoGrade = modoDemo || administrador || can(perfil?.papel, 'grade.read')
   const itensMenu = [
     { rota: '/painel', texto: 'Visão geral', Icone: LayoutDashboard },
+    ...(acessoGrade ? [{ rota: '/grade', texto: 'Grade da Programação', Icone: LibraryBig }] : []),
+    ...(acessoBreak ? [{ rota: '/montar-grade', texto: 'Montar Grade', Icone: CalendarDays }] : []),
+    ...(acessoRelatorios ? [{ rota: '/relatorios', texto: 'Relatórios de Produção', Icone: BarChart3 }] : []),
+    ...(acessoGrade ? navegacao.filter(item => !['/painel', '/conteudos'].includes(item.rota)) : []),
     ...(acessoTarefas ? [{ rota: '/tarefas', texto: 'Gestão de Tarefas', Icone: ClipboardList }] : []),
     { rota: '/agenda', texto: 'Minha agenda', Icone: CalendarDays },
+  ]
+  const itensAdministracao=[
     ...(hBreak?.cargo==='adm_desenvolvedor' ? [{rota:'/organizacao',texto:'Estrutura organizacional',Icone:Network}] : []),
-    ...(acessoRelatorios ? [{ rota: '/relatorios', texto: 'Relatórios de Produção', Icone: BarChart3 }] : []),
-    ...(acessoBreak ? [{ rota: '/montar-grade', texto: 'Montar Grade', Icone: CalendarDays }] : []),
-    ...(acessoGrade ? [
-      { rota: '/grade', texto: 'Grade da Programação', Icone: LibraryBig },
-      ...navegacao.filter(item => !['/painel', '/conteudos'].includes(item.rota)),
-    ] : []),
+    ...(administrador?[{rota:'/comunicacao',texto:'Central de Comunicação',Icone:Mail},{rota:'/administracao',texto:'Usuários e acessos',Icone:Users}]:[]),
   ]
   const nome = modoDemo ? 'Demonstração local' : perfil?.nome || email || 'Colaborador'
-  const atalhos=[...itensMenu.filter(i=>!modulosEmDesenvolvimento.has(i.rota)),{rota:'/perfil',texto:'Meu Perfil',Icone:UserRound},...(administrador?[{rota:'/comunicacao',texto:'Central de Comunicação',Icone:Mail},{rota:'/administracao',texto:'Usuários e acessos',Icone:Users}]:[])]
+  const atalhos=[...itensMenu.filter(i=>!modulosEmDesenvolvimento.has(i.rota)),{rota:'/perfil',texto:'Meu Perfil',Icone:UserRound},...itensAdministracao]
   const abrirBusca=()=>{setMenuAberto(false);setBuscaAberta(true)}
 
   return (
-    <div className={`scc-app-body relative isolate min-h-screen bg-[#050505] text-white ${visualClassico?'scc-classico':'scc-v8'}`}>
+    <div className="scc-app-body relative isolate min-h-screen bg-[#050505] text-white scc-v8">
       <header className="scc-v8-header sticky top-0 z-30 border-b border-white/[0.07] bg-[#050505]/95 backdrop-blur-xl">
         <div className="scc-app-header-inner grid min-h-[82px] grid-cols-[1fr_auto] items-center gap-4 lg:grid-cols-[1fr_minmax(300px,1.65fr)_1fr]">
           <Link to="/" className="flex w-fit items-center" aria-label="Voltar à apresentação SCC Produção">
             <img src={logoBranca} alt="SCC SBT" className="scc-brand-logo w-auto object-contain" />
           </Link>
           <div className="hidden h-[48px] items-center justify-center rounded-xl border border-white/[0.06] bg-[#1f1f1f] text-[12px] font-extrabold tracking-[.08em] lg:flex">
-            {visualClassico?(titulos[pathname.toLowerCase()] ?? 'PRODUÇÃO SCC SBT'):<button type="button" onClick={abrirBusca} className="scc-v8-header-search" aria-label="Buscar módulo (Ctrl ou Command K)"><Search size={17}/><span>{titulos[pathname.toLowerCase()] ?? 'PRODUÇÃO SCC SBT'}</span><kbd>Ctrl K</kbd></button>}
+            {<button type="button" onClick={abrirBusca} className="scc-v8-header-search" aria-label="Buscar módulo (Ctrl ou Command K)"><Search size={17}/><span>{titulos[pathname.toLowerCase()] ?? 'PRODUÇÃO SCC SBT'}</span><kbd>Ctrl K</kbd></button>}
           </div>
           <div className="flex items-center justify-end gap-2.5">
-            {!visualClassico&&<button type="button" onClick={abrirBusca} aria-label="Buscar módulo" className="scc-v8-mobile-search lg:hidden"><Search size={19}/></button>}
+            {<button type="button" onClick={abrirBusca} aria-label="Buscar módulo" className="scc-v8-mobile-search lg:hidden"><Search size={19}/></button>}
             {!modoDemo && perfil?.id && <IndicadorUploads />}
             {!modoDemo && perfil?.id && <CentralNotificacoes key={perfil.id} usuarioId={perfil.id} podePublicar={administrador} />}
             <div className="relative" ref={menuContaRef}>
@@ -199,7 +199,7 @@ export default function App() {
                 <nav
                   id="menu-conta"
                   aria-label="Menu da conta e navegação"
-                  className="absolute right-0 top-[calc(100%+12px)] z-40 w-[min(300px,calc(100vw-32px))] overflow-hidden rounded-2xl border border-white/15 bg-[#1f1f1f] p-2 shadow-2xl shadow-black/80"
+                  className="absolute right-0 top-[calc(100%+12px)] z-40 w-[min(300px,calc(100vw-32px))] max-h-[calc(100dvh-100px)] overflow-y-auto overscroll-contain rounded-2xl border border-white/15 bg-[#1f1f1f] p-2 shadow-2xl shadow-black/80"
                 >
                   <div className="mb-2 border-b border-white/10 px-3 pb-3 pt-2">
                     <p className="truncate text-sm font-bold text-white">{nome}</p>
@@ -219,18 +219,11 @@ export default function App() {
                     <NavLink to="/perfil" onClick={() => setMenuAberto(false)} className={({ isActive }) => `flex items-center gap-3 rounded-xl px-3 py-3 text-sm transition ${isActive ? 'bg-white/10 text-white' : 'text-white/65 hover:bg-white/[0.07] hover:text-white'}`}>
                       <UserRound size={17} /> Meu Perfil
                     </NavLink>
-                    {administrador && (
-                      <NavLink to="/comunicacao" onClick={() => setMenuAberto(false)} className={({ isActive }) => `flex items-center gap-3 rounded-xl px-3 py-3 text-sm transition ${isActive ? 'bg-white/10 text-white' : 'text-white/65 hover:bg-white/[0.07] hover:text-white'}`}>
-                        <Mail size={17} /> Central de Comunicação
-                      </NavLink>
-                    )}
-                    {administrador && (
-                      <NavLink to="/administracao" onClick={() => setMenuAberto(false)} className={({ isActive }) => `flex items-center gap-3 rounded-xl px-3 py-3 text-sm transition ${isActive ? 'bg-white/10 text-white' : 'text-white/65 hover:bg-white/[0.07] hover:text-white'}`}>
-                        <Users size={17} /> Usuários e acessos
-                      </NavLink>
-                    )}
                   </div>
-                  <div className="mt-2 border-t border-white/10 pt-2"><button type="button" onClick={()=>{setVisualClassico(v=>!v);setMenuAberto(false)}} className="flex w-full items-center gap-3 rounded-xl px-3 py-3 text-left text-sm text-white/65 transition hover:bg-white/[0.07] hover:text-white"><PanelTop size={17}/><span>{visualClassico?'Usar visual V8.0':'Usar visual clássico'}</span></button></div>
+                  {itensAdministracao.length>0&&<div className="mt-2 border-t border-white/10 pt-2">
+                    <p className="px-3 pb-1 pt-1 text-[10px] font-semibold uppercase tracking-[.1em] text-white/40">Administração</p>
+                    {itensAdministracao.map(({rota,texto,Icone})=><NavLink key={rota} to={rota} onClick={()=>setMenuAberto(false)} className={({isActive})=>`flex items-center gap-3 rounded-xl px-3 py-3 text-sm transition ${isActive?'bg-white/10 text-white':'text-white/65 hover:bg-white/[0.07] hover:text-white'}`}><Icone size={17}/><span className="min-w-0 flex-1">{texto}</span></NavLink>)}
+                  </div>}
                   {!modoDemo && (
                     <div className="mt-2 border-t border-white/10 pt-2">
                       <button
@@ -250,7 +243,7 @@ export default function App() {
         </div>
       </header>
 
-      {!visualClassico&&<NavegacaoRapida itens={atalhos} aberto={buscaAberta} onFechar={()=>setBuscaAberta(false)}/>}
+      {<NavegacaoRapida itens={atalhos} aberto={buscaAberta} onFechar={()=>setBuscaAberta(false)}/>}
       {!online && <AvisoSemConexao />}
       <div className="scc-app-content relative z-10">
       <Routes>
