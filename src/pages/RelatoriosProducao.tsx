@@ -128,7 +128,7 @@ export default function RelatoriosProducao({gestao,adm}:{gestao:boolean;adm:bool
   const intervaloTexto=br(periodo.inicio)+' a '+br(periodo.fim)
   const participantesRelatorio=(r:Registro)=>participantesArea(r).filter(p=>filtroPessoa==='todos'||p.usuario_id===filtroPessoa)
   const tiposContagem=new Map<string,number>()
-  for(const r of registrosRelatorio){const tipo=r.tipo+' · '+(r.origem==='grade'?'Programação':'Interno');tiposContagem.set(tipo,(tiposContagem.get(tipo)??0)+1)}
+  for(const r of registrosRelatorio){const tipo=r.tipo+' · '+(r.origem==='grade'?'Programação':r.acervo?'Grade interna':'Atividade interna');tiposContagem.set(tipo,(tiposContagem.get(tipo)??0)+1)}
   const tiposResumo=[...tiposContagem.entries()].sort((a,b)=>b[1]-a[1]||a[0].localeCompare(b[0],'pt-BR'))
   const areasResumo=areaAtiva?[]:subareas.map(a=>({nome:a.nome,n:registrosRelatorio.filter(r=>participantesRelatorio(r).some(p=>p.org_ids.includes(a.id))).length})).filter(a=>a.n>0)
   const maxPessoa=Math.max(1,...resumo.map(p=>p.grade+p.manual))
@@ -141,7 +141,7 @@ export default function RelatoriosProducao({gestao,adm}:{gestao:boolean;adm:bool
    const nomes=ps.map(p=>p.nome).join(' / ')
    const frentes=[...new Set(ps.map(p=>p.org_nomes?.[p.org_nomes.length-1]).filter(Boolean))].join(' / ')
    const info=[r.duracao!==null?tempo(r.duracao):'',r.minutos!==null?minutosTexto(r.minutos)+' dedicados':''].filter(Boolean)
-   return '<tr><td class="num ordem">'+String(i+1).padStart(2,'0')+'</td><td class="data">'+esc(br(r.data))+'</td><td><strong class="material">'+esc(r.titulo)+'</strong>'+(r.descricao&&r.descricao!==r.titulo?'<div class="descricao">'+esc(r.descricao)+'</div>':'')+'</td><td><span class="origem '+r.origem+'">'+(r.origem==='grade'?'PROGRAMAÇÃO':'INTERNO')+'</span><div class="descricao">'+esc(r.tipo)+'</div>'+'</td><td>'+esc(nomes)+(frentes&&(!areaAtiva||frentes!==areaNome)?'<div class="descricao">'+esc(frentes)+'</div>':'')+'</td><td>'+esc(info.join(' · ')||'—')+'</td></tr>'
+   return '<tr><td class="num ordem">'+String(i+1).padStart(2,'0')+'</td><td class="data">'+esc(br(r.data))+'</td><td><strong class="material">'+esc(r.titulo)+'</strong>'+(r.descricao&&r.descricao!==r.titulo?'<div class="descricao">'+esc(r.descricao)+'</div>':'')+'</td><td><span class="origem '+r.origem+'">'+(r.origem==='grade'?'PROGRAMAÇÃO':r.acervo?'GRADE INTERNA':'ATIVIDADE INTERNA')+'</span><div class="descricao">'+esc(r.tipo)+'</div>'+'</td><td>'+esc(nomes)+(frentes&&(!areaAtiva||frentes!==areaNome)?'<div class="descricao">'+esc(frentes)+'</div>':'')+'</td><td>'+esc(info.join(' · ')||'—')+'</td></tr>'
   }).join('')
   const html='<!doctype html><html lang="pt-BR"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>'+esc('SCC Produção - '+escopo+' - '+periodo.inicio+' a '+periodo.fim)+'</title><style>'+
   '@page{size:A4 landscape;margin:12mm 13mm 15mm;@bottom-left{content:"SCC PRODUÇÃO  /  RELATÓRIO GERENCIAL";font:8pt Arial;color:#71717a}@bottom-right{content:"Página " counter(page) " de " counter(pages);font:8pt Arial;color:#71717a}}'+
