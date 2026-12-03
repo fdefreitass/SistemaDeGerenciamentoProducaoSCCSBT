@@ -1,5 +1,5 @@
 import { Component, useEffect, useState, type CSSProperties, type ReactNode } from 'react'
-import { Link } from 'react-router-dom'
+import { Link } from 'react-router'
 import { Plus, Search, ChevronDown, FileVideo2, ArrowUpRight } from 'lucide-react'
 import { supabase, modoDemo } from '../lib/supabase'
 import Avatar from './Avatar'
