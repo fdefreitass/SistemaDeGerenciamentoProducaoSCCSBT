@@ -1,4 +1,4 @@
-import { useEffect, useState, type CSSProperties } from 'react'
+import { Component, useEffect, useState, type CSSProperties, type ReactNode } from 'react'
 import { Link } from 'react-router-dom'
 import { Plus, Search, ChevronDown, FileVideo2, ArrowUpRight } from 'lucide-react'
 import { supabase, modoDemo } from '../lib/supabase'
@@ -10,10 +10,18 @@ type MaterialInterno={id:string;tipo_nome:string;titulo:string;descricao:string;
 const estados:Record<Estado,{nome:string;cor:string}>={agendada:{nome:'Agendada',cor:'#a78bfa'},concluida:{nome:'Concluída',cor:'#2dd4bf'},cancelada:{nome:'Cancelada',cor:'#fb7185'}}
 const campo='scc-materials-input h-12 w-full min-w-0 rounded-xl border border-white/10 bg-[#050505] px-4 text-sm text-white outline-none transition focus:border-[#e2fa00]/45'
 const botao='rounded-lg border border-white/10 bg-white/[0.035] px-3.5 py-2.5 text-xs font-semibold text-white/60 transition hover:border-white/20 hover:text-white'
-const normalizar=(v:string)=>v.normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase()
-const dataBr=(v:string)=>v.split('-').reverse().join('/')
+const normalizar=(v:unknown)=>String(v??'').normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase()
+const dataBr=(v:unknown)=>typeof v==='string'&&/^\d{4}-\d{2}-\d{2}$/.test(v)?v.split('-').reverse().join('/'):'—'
 const tempo=(s:number)=>s>=60?Math.floor(s/60)+'min '+s%60+'s':s+'s'
-export default function GradeInterna({usuarioId,podeRegistrar}:{usuarioId?:string;podeRegistrar:boolean}){
+type Props={usuarioId?:string;podeRegistrar:boolean}
+class LimiteGradeInterna extends Component<{children:ReactNode},{falhou:boolean}>{
+ state={falhou:false}
+ static getDerivedStateFromError(){return {falhou:true}}
+ componentDidCatch(erro:Error){console.error('[SCC] Grade interna:',erro.name,erro.message)}
+ render(){return this.state.falhou?<section className="rounded-[26px] border border-white/10 bg-[#1f1f1f] p-6"><h1 className="text-2xl font-extrabold">Grade interna</h1><p role="alert" className="mt-3 text-sm text-white/65">Não foi possível exibir os materiais internos. A Grade de Programação continua disponível.</p><button type="button" className={botao+' mt-4'} onClick={()=>this.setState({falhou:false})}>Tentar novamente</button></section>:this.props.children}
+}
+export default function GradeInterna(props:Props){return <LimiteGradeInterna><PainelInterno {...props}/></LimiteGradeInterna>}
+function PainelInterno({usuarioId,podeRegistrar}:Props){
  const [materiais,setMateriais]=useState<MaterialInterno[]>([])
  const [carregando,setCarregando]=useState(!modoDemo)
  const [erro,setErro]=useState('')
@@ -36,13 +44,14 @@ export default function GradeInterna({usuarioId,podeRegistrar}:{usuarioId?:strin
      if(error)throw error
      if(!ativo)return
      for(const a of (data??[]) as unknown as MaterialInterno[]){
-      const participantes=a.atividade_producao_participantes.filter(p=>p.org_nomes?.some(n=>normalizar(n)==='producao'))
-      if(participantes.length)lista.push({...a,atividade_producao_participantes:participantes})
+      if(!a||typeof a.id!=='string')continue
+      const participantes=(Array.isArray(a.atividade_producao_participantes)?a.atividade_producao_participantes:[]).filter(p=>p&&typeof p.usuario_id==='string'&&Array.isArray(p.org_nomes)&&p.org_nomes.some(n=>normalizar(n)==='producao')).map(p=>({...p,nome:typeof p.nome==='string'&&p.nome.trim()?p.nome:'Colaborador'}))
+      if(participantes.length)lista.push({...a,titulo:typeof a.titulo==='string'?a.titulo:'Material sem título',tipo_nome:typeof a.tipo_nome==='string'&&a.tipo_nome.trim()?a.tipo_nome:'Sem classificação',descricao:typeof a.descricao==='string'?a.descricao:'',atividade_producao_participantes:participantes})
      }
      if(!data||data.length<500)break
     }
     if(ativo)setMateriais(lista)
-   }catch{if(ativo){setMateriais([]);setErro('Não foi possível consultar as produções internas.')}}
+   }catch(e){console.warn('[SCC] Consulta de materiais internos indisponível.',e instanceof Error?e.name:'Erro de consulta');if(ativo){setMateriais([]);setErro('Não foi possível consultar as produções internas.')}}
    finally{if(ativo)setCarregando(false)}
   }
   void carregar()
