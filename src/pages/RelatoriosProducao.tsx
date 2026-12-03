@@ -34,7 +34,7 @@ function tempo(segundos:number){const h=Math.floor(segundos/3600),m=Math.floor(s
 
 type Participante={usuario_id:string;nome:string;org_ids:string[];org_nomes:string[]}
 type Atividade={id:string;acervo_interno:boolean;tipo_nome:string;tipo_id:string;titulo:string;descricao:string;dia_atividade:string;minutos_dedicados:number|null;duracao_material_segundos:number|null;link_material:string|null;atividade_producao_participantes:Participante[]}
-type Tipo={id:string;nome:string;ativo:boolean}
+type Tipo={id:string;nome:string;ativo:boolean;tipo_acervo?:boolean}
 type Registro={id:string;acervo?:boolean;data:string;titulo:string;tipo:string;origem:'grade'|'manual';descricao:string;duracao:number|null;minutos:number|null;link:string|null;participantes:Participante[]}
 type Formulario={id:string;tipo:string;titulo:string;descricao:string;data:string;minutos:string;duracao:string;link:string;participantes:string[]}
 const normalizar=(s:string)=>s.normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase().trim()
@@ -58,7 +58,7 @@ export default function RelatoriosProducao({gestao,adm}:{gestao:boolean;adm:bool
   if(modoDemo||!supabase){setPronto(true);setCarregando(false);return}
   let ativo=true;const db=supabase
   const carregar=async()=>{try{
-   const [c,p,a,v,o,m]=await Promise.all([db.from('ciclos_producao_config').select('inicio_mensal').eq('id',1).single(),db.from('equipe_relatorio_producao').select('id,nome'),db.from('organizacao_areas').select('*').order('ordem').order('nome'),db.from('organizacao_vinculos').select('usuario_id,area_id'),db.from('organizacao_escopo_relatorio').select('id'),db.from('tipos_atividade_producao').select('id,nome,ativo').order('nome')])
+   const [c,p,a,v,o,m]=await Promise.all([db.from('ciclos_producao_config').select('inicio_mensal').eq('id',1).single(),db.from('equipe_relatorio_producao').select('id,nome'),db.from('organizacao_areas').select('*').order('ordem').order('nome'),db.from('organizacao_vinculos').select('usuario_id,area_id'),db.from('organizacao_escopo_relatorio').select('id'),db.from('tipos_atividade_producao').select('id,nome,ativo,tipo_acervo').order('nome')])
    if(c.error||p.error||a.error||v.error||o.error||m.error)throw new Error('Falha na configuração.')
    if(ativo){setConfig(c.data as Config);setPessoas(p.data??[]);setAreas(a.data??[]);setTipos(m.data??[]);setEscopoAreas((o.data??[]).map(x=>x.id));setVinculos(v.data??[]);setPronto(true);setErroConfig('')}
   }catch{if(ativo){setErroConfig('Não foi possível consultar a configuração da Produção.');setPronto(false);setCarregando(false)}}}
@@ -107,7 +107,7 @@ export default function RelatoriosProducao({gestao,adm}:{gestao:boolean;adm:bool
  const participacoes=registrosRelatorio.reduce((n,r)=>n+participantesArea(r).filter(p=>filtroPessoa==='todos'||p.usuario_id===filtroPessoa).length,0)
  const areaNome=areas.find(a=>a.id===areaAtiva)?.nome??'Produção'
  const podeRegistrar=!!perfil?.id&&(equipeProducao.some(p=>p.id===perfil.id)||(gestao&&equipeProducao.length>0))&&!modoDemo
- const tiposManuais=tipos.filter(t=>t.ativo&&!['Vídeo institucional','Vídeo interno','Depoimento','Chamada interna','Vídeo de evento'].includes(t.nome))
+ const tiposManuais=tipos.filter(t=>t.ativo&&!t.tipo_acervo)
  const novoRegistro=()=>{selecionarOrigem('manual');setErroForm('');setForm({id:crypto.randomUUID(),tipo:tiposManuais[0]?.id??'',titulo:'',descricao:'',data:dia(),minutos:'',duracao:'',link:'',participantes:equipeProducao.some(p=>p.id===perfil?.id)?[perfil!.id]:[]})}
  async function registrar(e:FormEvent){e.preventDefault();if(!form||!supabase||!podeRegistrar||bloqueio.current)return;const f=form;const num=(s:string)=>s.trim()?Number(s):null;const min=num(f.minutos),dur=num(f.duracao);if(!f.participantes.length||!f.tipo||f.titulo.trim().length<2||!f.data||f.data>dia()||(min!==null&&(!Number.isInteger(min)||min<1||min>10080))||(dur!==null&&(!Number.isInteger(dur)||dur<1||dur>86400))){setErroForm('Revise o título, a data, os participantes e os tempos informados.');return}
   bloqueio.current=true;setRegistrando(true);setErroForm('');const feedback=processarScc('Registrando produção.')
