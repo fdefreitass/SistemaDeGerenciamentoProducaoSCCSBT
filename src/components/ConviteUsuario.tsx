@@ -17,7 +17,6 @@ export default function ConviteUsuario({ aoConvidar }: { aoConvidar?: () => void
   const [senhaProvisoria, setSenhaProvisoria] = useState('')
   const [nome, setNome] = useState('')
   const [email, setEmail] = useState('')
-  const [papel, setPapel] = useState<Exclude<Papel, 'admin'>>('leitor')
   const [enviando, setEnviando] = useState(false)
   const [link, setLink] = useState('')
   const [copiado, setCopiado] = useState(false)
@@ -33,7 +32,7 @@ export default function ConviteUsuario({ aoConvidar }: { aoConvidar?: () => void
     setEnviando(true)
     try {
       const { data, error } = await obterSupabase().functions.invoke<RespostaConvite & { senha_provisoria?: string }>(modoCriacao === 'direto' ? 'criar-usuario-direto' : 'convidar-usuario', {
-        body: { nome: nome.trim(), email: email.trim().toLowerCase(), papel, origem: window.location.origin },
+        body: { nome: nome.trim(), email: email.trim().toLowerCase(), papel: 'leitor', origem: window.location.origin },
       })
       if (error || !data?.ok || (modoCriacao === 'convite' && !data.link_ativacao) || (modoCriacao === 'direto' && !data.senha_provisoria)) {
         const status = error?.context instanceof Response ? error.context.status : 0
@@ -47,7 +46,6 @@ export default function ConviteUsuario({ aoConvidar }: { aoConvidar?: () => void
       else setLink(data.link_ativacao ?? '')
       setNome('')
       setEmail('')
-      setPapel('leitor')
       aoConvidar?.()
     } catch (e) {
       setErro(e instanceof Error ? e.message : 'Não foi possível gerar o convite.')
@@ -112,15 +110,8 @@ export default function ConviteUsuario({ aoConvidar }: { aoConvidar?: () => void
             <input id="convite-email" type="email" required value={email} onChange={e => setEmail(e.target.value)}
               placeholder={modoCriacao === "direto" ? "teste01@example.test" : "colaborador@empresa.com.br"} className="w-full rounded-xl border border-white/15 bg-[#050505] px-4 py-3 text-sm outline-none focus:border-blue-400" />
           </div>
-          <div>
-            <label htmlFor="convite-papel" className="mb-2 block text-xs font-semibold text-white/75">Perfil de acesso</label>
-            <select id="convite-papel" value={papel} onChange={e => setPapel(e.target.value as Exclude<Papel, 'admin'>)}
-              className="w-full rounded-xl border border-white/15 bg-[#050505] px-4 py-3 text-sm outline-none focus:border-blue-400">
-              <option value="leitor">Leitor — somente consulta</option>
-              <option value="editor">Editor — gerencia materiais</option>
-              <option value="opec">OPEC — gerencia a grade</option>
-              <option value="producao">PRODUÇÃO — tarefas e padronização</option>
-            </select>
+          <div className="rounded-xl border border-white/10 bg-[#050505]/50 p-3 text-xs leading-5 text-white/60">
+            A conta começa com acesso de consulta. Defina setor e cargo no painel de hierarquia organizacional após o cadastro.
           </div>
           <div className="flex items-end">
             <button type="submit" disabled={enviando}

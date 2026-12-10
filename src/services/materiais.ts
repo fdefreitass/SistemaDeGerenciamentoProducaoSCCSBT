@@ -6,7 +6,7 @@ export async function listarDados() {
   const [resultadoSecoes, resultadoMateriais] = await Promise.all([
     client.from('secoes').select('id, nome').order('nome'),
     client.from('materiais')
-      .select('id, secao_id, codigo, titulo, duracao_segundos, status_grade, status_producao, link_externo, observacoes')
+      .select('id, secao_id, codigo, titulo, duracao_segundos, status_grade, status_producao, link_externo, observacoes, vigencia_inicio, vigencia_fim')
       .order('codigo'),
   ])
   if (resultadoSecoes.error) throw resultadoSecoes.error
@@ -26,11 +26,11 @@ export async function criarSecao(nome: string): Promise<Secao> {
 
 export async function criarMaterial(
   novo: Pick<Material, 'secao_id' | 'codigo' | 'titulo' | 'duracao_segundos' | 'link_externo'> &
-    Partial<Pick<Material, 'status_grade' | 'status_producao' | 'observacoes'>>
+    Partial<Pick<Material, 'status_grade' | 'status_producao' | 'observacoes' | 'vigencia_inicio' | 'vigencia_fim'>>
 ): Promise<Material> {
   const { data, error } = await obterSupabase()
     .from('materiais').insert(novo)
-    .select('id, secao_id, codigo, titulo, duracao_segundos, status_grade, status_producao, link_externo, observacoes')
+    .select('id, secao_id, codigo, titulo, duracao_segundos, status_grade, status_producao, link_externo, observacoes, vigencia_inicio, vigencia_fim')
     .single()
   if (error) throw error
   return data as Material
@@ -38,11 +38,11 @@ export async function criarMaterial(
 
 export async function atualizarMaterial(
   id: string,
-  alteracoes: Partial<Pick<Material, 'secao_id' | 'codigo' | 'titulo' | 'duracao_segundos' | 'status_grade' | 'status_producao' | 'link_externo' | 'observacoes'>>
+  alteracoes: Partial<Pick<Material, 'secao_id' | 'codigo' | 'titulo' | 'duracao_segundos' | 'status_grade' | 'status_producao' | 'link_externo' | 'observacoes' | 'vigencia_inicio' | 'vigencia_fim'>>
 ): Promise<Material> {
   const { data, error } = await obterSupabase()
       .from('materiais').update(alteracoes).eq('id', id)
-    .select('id, secao_id, codigo, titulo, duracao_segundos, status_grade, status_producao, link_externo, observacoes').single()
+    .select('id, secao_id, codigo, titulo, duracao_segundos, status_grade, status_producao, link_externo, observacoes, vigencia_inicio, vigencia_fim').single()
   if (error) throw error
   if (!data) throw new Error('Material não localizado ou operação não permitida.')
   return data as Material

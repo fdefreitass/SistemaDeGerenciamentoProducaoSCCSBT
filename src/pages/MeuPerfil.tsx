@@ -1,3 +1,4 @@
+import { useFeedbackScc } from '../components/FeedbackScc'
 import { useEffect, useState, type ChangeEvent, type FormEvent } from 'react'
 import { useNavigate } from 'react-router'
 import { Camera, Check, LockKeyhole, ShieldCheck, Trash2, UserRound } from 'lucide-react'
@@ -21,6 +22,7 @@ export default function MeuPerfil() {
   const [ocupado, setOcupado] = useState(false)
   const [erro, setErro] = useState('')
   const [sucesso, setSucesso] = useState('')
+  useFeedbackScc(erro,sucesso)
 
   useEffect(() => { setNome(perfil?.nome ?? '') }, [perfil?.nome])
 
@@ -137,10 +139,10 @@ export default function MeuPerfil() {
   }
 
   return <main className="scc-fluid-content pb-20 pt-9">
-    <div className="mb-8">
+    <div className="scc-v8-reveal mb-8">
       <p className="text-xs font-bold uppercase tracking-[.18em] text-[#e2fa00]">CONFIGURAÇÕES DE CONTA</p>
-      <h1 className="mt-3 text-3xl font-extrabold tracking-tight sm:text-4xl">Meu Perfil</h1>
-      <p className="mt-3 text-sm text-white/50">Atualize suas informações pessoais sem alterar suas permissões de acesso.</p>
+      <h1 className="mt-3 text-3xl font-extrabold tracking-tight sm:text-4xl scc-ux-title">Meu Perfil</h1>
+      <p className="mt-3 text-sm text-white/50 scc-ux-subtitle">Atualize suas informações pessoais sem alterar suas permissões de acesso.</p>
     </div>
 
     {modoDemo && <p className="mb-6 rounded-xl border border-amber-500/20 bg-amber-500/5 p-4 text-sm text-amber-300">Modo demonstração: alterações desativadas.</p>}
@@ -150,8 +152,8 @@ export default function MeuPerfil() {
     <div className="grid gap-6 xl:grid-cols-[minmax(0,1fr)_minmax(320px,.9fr)]">
       <div className="space-y-6">
         <section className="rounded-[22px] border border-white/10 bg-[#1f1f1f] p-6 sm:p-8">
-          <h2 className="flex items-center gap-2 text-lg font-bold"><Camera size={19} className="text-[#e2fa00]" /> Foto de perfil</h2>
-          <p className="mt-2 text-xs leading-5 text-white/45">Imagem privada, visível apenas na sua conta. JPG, PNG ou WebP, até 2 MB.</p>
+          <h2 className="flex items-center gap-2 text-lg font-bold scc-ux-section-title"><Camera size={19} className="text-[#e2fa00]" /> Foto de perfil</h2>
+          <p className="mt-2 text-xs leading-5 text-white/45 scc-ux-subtitle">Imagem privada, visível apenas na sua conta. JPG, PNG ou WebP, até 2 MB.</p>
           <div className="mt-6 flex flex-wrap items-center gap-5">
             <Avatar id={perfil?.id} nome={perfil?.nome || email || 'SCC Produção'} tamanho={104} />
             <div className="flex flex-wrap gap-2">
@@ -169,7 +171,7 @@ export default function MeuPerfil() {
         </section>
 
         <section className="rounded-[22px] border border-white/10 bg-[#1f1f1f] p-6 sm:p-8">
-          <h2 className="flex items-center gap-2 text-lg font-bold"><UserRound size={19} className="text-[#e2fa00]" /> Dados pessoais</h2>
+          <h2 className="flex items-center gap-2 text-lg font-bold scc-ux-section-title"><UserRound size={19} className="text-[#e2fa00]" /> Dados pessoais</h2>
           <form onSubmit={e => void salvarNome(e)} className="mt-6 space-y-5">
             <div>
               <label htmlFor="perfil-nome" className="text-xs font-semibold text-white/70">Seu nome</label>
@@ -195,8 +197,8 @@ export default function MeuPerfil() {
       </div>
 
       <section className="h-fit rounded-[22px] border border-white/10 bg-[#1f1f1f] p-6 sm:p-8">
-        <h2 className="flex items-center gap-2 text-lg font-bold"><LockKeyhole size={19} className="text-[#e2fa00]" /> Alterar senha</h2>
-        <p className="mt-2 text-xs leading-5 text-white/45">Informe a senha atual para confirmar que a conta pertence a você. Após a alteração, será necessário entrar novamente.</p>
+        <h2 className="flex items-center gap-2 text-lg font-bold scc-ux-section-title"><LockKeyhole size={19} className="text-[#e2fa00]" /> Alterar senha</h2>
+        <p className="mt-2 text-xs leading-5 text-white/45 scc-ux-subtitle">Informe a senha atual para confirmar que a conta pertence a você. Após a alteração, será necessário entrar novamente.</p>
         <form onSubmit={e => void trocarSenha(e)} className="mt-6 space-y-5">
           <div>
             <label htmlFor="senha-atual-perfil" className="text-xs font-semibold text-white/70">Senha atual</label>

@@ -1,13 +1,13 @@
 import { withSupabase } from '@supabase/server'
 
-type Papel = 'admin' | 'editor' | 'leitor'
-type Acao = 'alterar_papel' | 'excluir' | 'desativar' | 'reativar'
+type Papel = 'admin' | 'editor' | 'leitor' | 'opec' | 'producao'
+type Acao = 'alterar_papel' | 'excluir' | 'desativar' | 'reativar' | 'alterar_email'
 
 const resposta = (dados: Record<string, unknown>, status = 200) =>
   Response.json(dados, { status, headers: { 'Cache-Control': 'no-store' } })
 
 function papelValido(papel: unknown): papel is Papel {
-  return papel === 'admin' || papel === 'editor' || papel === 'leitor'
+  return papel === 'admin' || papel === 'editor' || papel === 'leitor' || papel === 'opec' || papel === 'producao'
 }
 function uuidValido(id: unknown): id is string {
   return typeof id === 'string' &&
@@ -38,7 +38,7 @@ export default {
     const usuario_id = dados.usuario_id
     const acao = dados.acao
     if (!uuidValido(usuario_id) ||
-        (acao !== 'alterar_papel' && acao !== 'excluir' && acao !== 'desativar' && acao !== 'reativar')) {
+        (acao !== 'alterar_papel' && acao !== 'excluir' && acao !== 'desativar' && acao !== 'reativar' && acao !== 'alterar_email')) {
       return resposta({ erro: 'Ação ou usuário inválido.' }, 400)
     }
 
@@ -48,11 +48,40 @@ export default {
 
     const { data: usuario, error: erroUsuario } = await ctx.supabaseAdmin
       .from('perfis')
-      .select('id, nome, papel, ativo, troca_senha_pendente')
+      .select('id, nome, papel, ativo, troca_senha_pendente, excluido_em')
       .eq('id', usuario_id)
       .maybeSingle()
 
     if (erroUsuario || !usuario) return resposta({ erro: 'Conta não encontrada.' }, 404)
+
+    if (usuario.excluido_em) {
+      if (acao === 'excluir' && dados.confirmacao === usuario.nome) return resposta({ ok: true, mensagem: 'Conta já excluída; histórico preservado.', usuario_id })
+      return resposta({ erro: 'Esta conta foi excluída definitivamente. Crie um novo acesso.' }, 409)
+    }
+
+    if (acao === 'alterar_email') {
+      if (usuario.papel === 'admin') return resposta({ erro: 'E-mails de contas administrativas devem ser alterados pelo procedimento seguro de administração.' }, 403)
+      const email = typeof dados.email === 'string' ? dados.email.trim().toLowerCase() : ''
+      const anterior = typeof dados.email_anterior === 'string' ? dados.email_anterior.trim().toLowerCase() : ''
+      if (email.length > 254 || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email) || /[\x00-\x1f\x7f]/.test(email) || dados.confirmacao !== 'ALTERAR EMAIL') {
+        return resposta({ erro: 'Informe um e-mail válido e confirme a titularidade do novo endereço.' }, 400)
+      }
+      const { data: atual, error: erroAuth } = await ctx.supabaseAdmin.auth.admin.getUserById(usuario_id)
+      if (erroAuth || !atual?.user) return resposta({ erro: 'Não foi possível consultar a conta de autenticação.' }, 409)
+      const emailAtual = (atual.user.email ?? '').toLowerCase()
+      if (emailAtual === email) return resposta({ ok:true, mensagem:'E-mail já atualizado.', email })
+      if (emailAtual !== anterior) return resposta({ erro:'O endereço mudou em outra sessão. Atualize a lista.' },409)
+      const { count, error: erroConvite } = await ctx.supabaseAdmin.from('convites_ativacao').select('usuario_id',{count:'exact',head:true}).eq('usuario_id',usuario_id).gt('expira_em',new Date().toISOString())
+      if (erroConvite || (count ?? 0)>0) return resposta({ erro:'Não foi possível liberar a troca: revise o convite de ativação vigente antes de alterar o e-mail.' },409)
+      // A API Auth valida unicidade e atualiza a identidade de login. A confirmação
+      // administrativa é explícita, pois o endereço passa a receber recuperação de acesso.
+      const { data: alterado, error } = await ctx.supabaseAdmin.auth.admin.updateUserById(usuario_id,{ email, email_confirm:true })
+      if (error || alterado?.user?.email?.toLowerCase() !== email) {
+        if (error?.code === 'email_exists' || error?.code === 'user_already_exists') return resposta({ erro:'Este e-mail já está cadastrado em outra conta.' },409)
+        return resposta({ erro:'Não foi possível confirmar a troca do e-mail. Verifique se o endereço já está em uso e atualize a lista.' },409)
+      }
+      return resposta({ ok:true,mensagem:'E-mail de acesso atualizado. O colaborador deve usar o novo endereço no próximo login.',email })
+    }
 
     // O último administrador ativo jamais pode perder o acesso. O banco possui
     // uma segunda camada de proteção por trigger (migração 06).
@@ -109,46 +138,23 @@ export default {
         return resposta({ erro: 'Digite o nome exato do usuário para confirmar a exclusão.' }, 400)
       }
 
-      // Bloquear a exclusão quando o usuário é autor de materiais/seções
-      // ou consta na trilha de auditoria: preservar autoria e histórico.
-      const consultas = await Promise.all([
-        ctx.supabaseAdmin.from('materiais').select('id', { count: 'exact', head: true }).eq('criado_por', usuario_id),
-        ctx.supabaseAdmin.from('secoes').select('id', { count: 'exact', head: true }).eq('criado_por', usuario_id),
-        ctx.supabaseAdmin.from('historico_materiais').select('id', { count: 'exact', head: true }).eq('usuario_id', usuario_id),
-      ])
-      if (consultas.some(item => item.error)) {
-        return resposta({ erro: 'Não foi possível conferir a autoria dos registros. Exclusão cancelada.' }, 503)
-      }
-      const vinculados = consultas.map(item => item.count ?? 0)
-      if (vinculados.some(n => n > 0)) {
-        return resposta({
-          erro: 'Este usuário possui materiais, seções ou ações registradas. Para preservar a auditoria, desative a conta em vez de excluí-la.',
-          possui_registros: true,
-        }, 409)
-      }
-
-      // Qualquer sessão prévia perde acesso a dados privados imediatamente.
-      // Se a exclusão no Auth falhar, a conta permanece bloqueada, sem dano a materiais.
-      const { error: erroBloqueio } = await ctx.supabaseAdmin.from('perfis')
+      // Desabilitar o acesso antes da exclusão Auth. Mantemos o UUID de autoria
+      // e os registros vinculados: a exclusão física destruiria a integridade.
+      const { data: bloqueado, error: erroBloqueio } = await ctx.supabaseAdmin.from('perfis')
         .update({ ativo: false }).eq('id', usuario_id).eq('ativo', usuario.ativo)
-      if (erroBloqueio) return resposta({ erro: 'Não foi possível bloquear a conta antes da exclusão.' }, 500)
+        .eq('nome', usuario.nome).is('excluido_em', null).select('id').maybeSingle()
+      if (erroBloqueio || !bloqueado) return resposta({ erro: 'Não foi possível bloquear a conta. Atualize a lista e tente novamente.' }, 409)
 
-      // O Storage requer a remoção de arquivos pertencentes ao usuário para
-      // excluir a conta Auth. Somente o avatar do próprio usuário é atingido.
-      const { error: erroAvatar } = await ctx.supabaseAdmin.storage
-        .from('scc-avatars').remove([`${usuario_id}/avatar`])
-      if (erroAvatar) {
-        return resposta({ erro: 'Conta bloqueada, mas a remoção da foto falhou. Revise e tente novamente.' }, 500)
+      // Exclusão irreversível do login no Auth, preservando a identidade técnica
+      // utilizada pelos registros históricos. Não remover arquivos ou comentários.
+      const { error: erroExclusao } = await ctx.supabaseAdmin.auth.admin.deleteUser(usuario_id, true)
+      const { data: arquivado, error: erroArquivo } = await ctx.supabaseAdmin.from('perfis')
+        .select('ativo, excluido_em').eq('id', usuario_id).maybeSingle()
+      if (erroArquivo || !arquivado?.excluido_em || arquivado.ativo) {
+        console.error('scc_exclusao_usuario', { codigo: erroExclusao?.code ?? 'arquivo_nao_confirmado' })
+        return resposta({ erro: 'A conta está desativada, mas a exclusão do login não foi confirmada. Tente novamente. Nenhum histórico foi removido.' }, 409)
       }
-
-      const { error: erroExclusao } = await ctx.supabaseAdmin.auth.admin.deleteUser(usuario_id)
-      if (erroExclusao) {
-        return resposta({
-          erro: 'Não foi possível concluir a exclusão (possível vínculo externo). A conta já está desativada; revise as referências antes de tentar novamente.',
-        }, 409)
-      }
-
-      return resposta({ ok: true, mensagem: 'Usuário excluído definitivamente.', usuario_id })
+      return resposta({ ok: true, mensagem: 'Conta excluída definitivamente do acesso. Histórico preservado.', usuario_id })
     }
 
     return resposta({ erro: 'Ação não suportada.' }, 400)
