@@ -42,6 +42,14 @@ export function checkExport(duration:number,width:number,height:number,total:num
  // Never mark a short export as complete. Allow only small recorder/container overhead.
  if(!Number.isFinite(duration)||duration+0.000001<total||duration>total+0.20)throw Error('Duração conferida: '+(Number.isFinite(duration)?duration.toFixed(3)+'s':'indisponível')+'. Esperado '+total.toFixed(2)+'s. Resultado não liberado; tente novamente ou use FFmpeg local.')
 }
+// A readable export can be useful for review even when the container clock
+// fails the strict delivery check. Never label it as validated.
+export function assessPreview(duration:number,width:number,height:number,total:number):{duration:number|null;warning:string|null}{
+ if(width!==EXPORT_WIDTH||height!==EXPORT_HEIGHT)throw Error('Resolução do arquivo gerado diferente de 1920 × 1080.')
+ if(!Number.isFinite(duration)||duration<=0)return {duration:null,warning:'Duração não aferida pelo navegador. Prévia não validada; confira antes de usar.'}
+ if(Math.abs(duration-total)>1.000001)throw Error('Duração gerada: '+duration.toFixed(3)+'s; esperada: '+total.toFixed(2)+'s. Divergência maior que 1s; tente novamente ou use o motor local.')
+ try{checkExport(duration,width,height,total);return {duration,warning:null}}catch{return {duration,warning:'Duração gerada: '+duration.toFixed(3)+'s; esperada: '+total.toFixed(2)+'s. Prévia não validada para exibição.'}}
+}
 async function inspectOutput(blob:Blob,total:number,signal:AbortSignal){
  const v=document.createElement('video'),url=URL.createObjectURL(blob);v.preload='metadata';v.src=url
  try{
@@ -52,11 +60,10 @@ async function inspectOutput(blob:Blob,total:number,signal:AbortSignal){
    await new Promise<void>((resolve)=>{const done=()=>{clearTimeout(timer);v.removeEventListener('durationchange',changed);resolve()};const changed=()=>{if(Number.isFinite(v.duration))done()};const timer=setTimeout(done,5000);v.addEventListener('durationchange',changed);try{v.currentTime=1e9}catch{done()}})
   }
   if(signal.aborted)throw Error('Cancelado.')
-  checkExport(v.duration,v.videoWidth,v.videoHeight,total)
-  return v.duration
+  return assessPreview(v.duration,v.videoWidth,v.videoHeight,total)
  }finally{v.removeAttribute('src');v.load();URL.revokeObjectURL(url)}
 }
-export async function renderPreview(source:Source,signature:Source,cut:number,total:number,ctx:AudioContext,signal:AbortSignal,progress:(v:number)=>void,options:RenderOptions={transition:'soft',fade:0.5}):Promise<{blob:Blob;duration:number}>{
+export async function renderPreview(source:Source,signature:Source,cut:number,total:number,ctx:AudioContext,signal:AbortSignal,progress:(v:number)=>void,options:RenderOptions={transition:'soft',fade:0.5}):Promise<{blob:Blob;duration:number|null;warning:string|null}>{
  const issue=batchIssue([source.duration],signature.duration,cut,total);if(issue)throw Error(issue)
  if(signal.aborted||document.hidden)throw Error('Processamento cancelado ou aba inativa.')
  if(!Number.isFinite(options.fade)||options.fade<0||options.fade>3)throw Error('Transição inválida.')
@@ -107,8 +114,8 @@ export async function renderPreview(source:Source,signature:Source,cut:number,to
   videos.forEach(v=>v.pause());gains.forEach(gain=>gain.gain.setValueAtTime(0,ctx.currentTime))
   // Keep the last decoded frame through the requested duration. The 70ms
   // recorder guard compensates frame/container startup rounding; verify below.
-  await new Promise<void>((resolve,reject)=>{const tick=()=>{if(signal.aborted||document.hidden){reject(Error('Cancelado.'));return}if(performance.now()-recordStart>=total*1000+70){resolve();return}raf=requestAnimationFrame(tick)};tick()})
+  await new Promise<void>((resolve,reject)=>{const tick=()=>{if(signal.aborted||document.hidden){reject(Error('Cancelado.'));return}if(performance.now()-recordStart>=total*1000+70){resolve();return}g.drawImage(canvas,0,0);raf=requestAnimationFrame(tick)};tick()})
   recorder.stop();const blob=await recording;if(!blob.size)throw Error('Arquivo vazio.')
-  progress(0.99);const duration=await inspectOutput(blob,total,signal);progress(1);return {blob,duration}
+  progress(0.99);const assessment=await inspectOutput(blob,total,signal);progress(1);return {blob,...assessment}
  }finally{clearTimeout(timer);cancelAnimationFrame(raf);if(rec&&rec.state!=='inactive')rec.stop();videos.forEach(v=>{v.pause();v.removeAttribute('src');v.load()});nodes.forEach(n=>n.disconnect());gains.forEach(n=>n.disconnect());stream.getTracks().forEach(t=>t.stop());dest.stream.getTracks().forEach(t=>t.stop());urls.forEach(u=>URL.revokeObjectURL(u))}
 }
