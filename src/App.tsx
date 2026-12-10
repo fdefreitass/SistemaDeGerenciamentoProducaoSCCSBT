@@ -11,6 +11,7 @@ import MeuPerfil from './pages/MeuPerfil'
 import BoasVindas from './pages/BoasVindas'
 import Conteudos from './pages/Conteudos'
 import Home from './pages/Home'
+import Revolux from './pages/Revolux'
 import Login from './pages/Login'
 import Modulo from './pages/Modulo'
 import Administracao from './pages/Administracao'
@@ -53,6 +54,7 @@ const titulos: Record<string, string> = {
   '/agenda': 'MINHA AGENDA',
   '/grade': 'GRADE DA PROGRAMAÇÃO',
   '/montar-grade': 'MONTAR GRADE',
+  '/revolux': 'REVOLUX · HOMOLOGAÇÃO',
 }
 
 export default function App() {
@@ -153,10 +155,12 @@ export default function App() {
   const gestaoRelatorios = Boolean(hBreak && ['adm_desenvolvedor','diretor','coordenador'].includes(hBreak.cargo))
   const acessoRelatorios = modoDemo || gestaoRelatorios || hBreak?.setor==='producao' || acessos.permite('relatorios.classificar')
   const acessoGrade = modoDemo || administrador || can(perfil?.papel, 'grade.read')
+  const acessoRevolux = import.meta.env.VITE_REVOLUX_LAB === 'true' && (modoDemo || administrador)
   const itensMenu = [
     { rota: '/painel', texto: 'Visão geral', Icone: LayoutDashboard },
     ...(acessoTarefas ? [{ rota: '/tarefas', texto: 'Gestão de Tarefas', Icone: ClipboardList }] : []),
     { rota: '/agenda', texto: 'Minha agenda', Icone: CalendarDays },
+    ...(acessoRevolux ? [{ rota: '/revolux', texto: 'Revolux · LAB', Icone: Clapperboard }] : []),
     ...(hBreak?.cargo==='adm_desenvolvedor' ? [{rota:'/organizacao',texto:'Estrutura organizacional',Icone:Network}] : []),
     ...(acessoRelatorios ? [{ rota: '/relatorios', texto: 'Relatórios de Produção', Icone: BarChart3 }] : []),
     ...(acessoBreak ? [{ rota: '/montar-grade', texto: 'Montar Grade', Icone: CalendarDays }] : []),
@@ -258,6 +262,7 @@ export default function App() {
       <div className="scc-app-content relative z-10">
       <Routes>
         <Route path="/painel" element={<Home />} />
+        <Route path="/revolux" element={acessoRevolux ? <Revolux key={perfil?.id ?? "demo"} /> : <PaginaErro tipo="403" interno />} />
         <Route path="/tarefas" element={acessoTarefas ? <GestaoTarefas /> : <PaginaErro tipo="403" interno />} />
         <Route path="/padronizacao" element={<Navigate to="/relatorios" replace />} />
         <Route path="/agenda" element={carregandoBreak&&!modoDemo ? <AberturaAcesso compacta fase="permissoes" /> : <main className="scc-fluid-content min-w-0 pb-16 pt-4 sm:pt-8"><AtividadesProducao agenda gestao={gestaoRelatorios} adm={hBreak?.cargo==='adm_desenvolvedor'}/></main>} />
