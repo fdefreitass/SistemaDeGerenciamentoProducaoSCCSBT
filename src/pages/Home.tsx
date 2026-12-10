@@ -175,6 +175,7 @@ export default function Home() {
           </form>
           <div className="mt-4 space-y-2">
             {[
+              ...(import.meta.env.VITE_REVOLUX_LAB !== 'false' ? [{ rota: '/revolux', nome: 'Revolux · BETA', Icone: Clapperboard }] : []),
               { rota: '/gravacao', nome: 'Gravação', Icone: Clapperboard },
               { rota: '/atualizacao', nome: 'Atualização', Icone: RefreshCcw },
               { rota: '/remocao', nome: 'Remoção', Icone: Clock3 },
