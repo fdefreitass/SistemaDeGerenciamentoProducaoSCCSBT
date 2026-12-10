@@ -66,13 +66,13 @@ export default function Modulo({ titulo, descricao, cor }: ModuloProps) {
 
   return (
     <main className="scc-fluid-content pb-20 pt-9">
-      <div className="flex flex-wrap items-end justify-between gap-4">
+      <div className="scc-v8-reveal flex flex-wrap items-end justify-between gap-4">
         <div>
           <p className="text-[11px] font-bold uppercase tracking-[.18em] text-white/45">FLUXO DE PRODUÇÃO · SCC SBT</p>
-          <h1 className="mt-4 flex items-center gap-3 text-[clamp(34px,4vw,54px)] font-extrabold tracking-[-.055em]">
+          <h1 className="mt-4 flex items-center gap-3 text-[clamp(34px,4vw,54px)] font-extrabold tracking-[-.055em] scc-ux-title">
             <span style={{ color: cor }}><Icone size={35} strokeWidth={1.8}/></span>{titulo}
           </h1>
-          <p className="mt-3 max-w-xl text-sm text-white/50">{descricao}</p>
+          <p className="mt-3 max-w-xl text-sm text-white/50 scc-ux-subtitle">{descricao}</p>
         </div>
         <Link to={rotaCentral} className="inline-flex items-center gap-2 rounded-xl bg-white px-5 py-3 text-sm font-bold text-black transition hover:bg-[#e2fa00]">
           Central de Materiais <ArrowUpRight size={17}/>
@@ -99,8 +99,8 @@ export default function Modulo({ titulo, descricao, cor }: ModuloProps) {
       <section className="mt-8 overflow-hidden rounded-[24px] border border-white/10 bg-[#1f1f1f]">
         <div className="flex flex-wrap items-center justify-between gap-4 border-b border-white/[.08] px-6 py-5">
           <div>
-            <h2 className="text-lg font-bold">Materiais relacionados</h2>
-            <p className="mt-1 text-xs text-white/40">Visualização da etapa atual, com dados da sua Central de Materiais.</p>
+            <h2 className="text-lg font-bold scc-ux-section-title">Materiais relacionados</h2>
+            <p className="mt-1 text-xs text-white/40 scc-ux-subtitle">Visualização da etapa atual, com dados da sua Central de Materiais.</p>
           </div>
           <label className="sr-only" htmlFor="busca-modulo">Pesquisar materiais</label>
           <input id="busca-modulo" type="search" placeholder="Pesquisar nesta etapa..." value={busca} onChange={e => setBusca(e.target.value)} className="w-full rounded-xl border border-white/10 bg-[#050505] px-4 py-3 text-sm outline-none focus:border-white/30 sm:max-w-68" />

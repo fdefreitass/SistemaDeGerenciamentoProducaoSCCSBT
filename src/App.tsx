@@ -1,22 +1,34 @@
 import { useEffect, useRef, useState } from 'react'
 import { Link, Navigate, NavLink, Route, Routes, useLocation } from 'react-router'
-import { ChevronDown, Clapperboard, LayoutDashboard, LibraryBig, LogOut, RefreshCcw, ArchiveX, Users, UserRound, ClipboardList, FileCheck2 } from 'lucide-react'
+import { ChevronDown, Clapperboard, LayoutDashboard, LibraryBig, LogOut, RefreshCcw, ArchiveX, Users, UserRound, ClipboardList, BarChart3, CalendarDays, Network, Mail, Search } from 'lucide-react'
 import { useAuth } from './context/AuthContext'
 import { modoDemo, supabase } from './lib/supabase'
 import logoBranca from './assets/SCC SBT BRANCA.png'
 import Avatar from './components/Avatar'
+import AberturaAcesso from './components/AberturaAcesso'
+import { IndicadorUploads } from './components/CentralUploads'
 import MeuPerfil from './pages/MeuPerfil'
 import BoasVindas from './pages/BoasVindas'
 import Conteudos from './pages/Conteudos'
 import Home from './pages/Home'
+import Revolux from './pages/Revolux'
+import GestaoTarefas from './pages/GestaoTarefas'
+import MontarGrade from './pages/MontarGrade'
+import AtividadesProducao from './components/AtividadesProducao'
 import Login from './pages/Login'
 import Modulo from './pages/Modulo'
 import Administracao from './pages/Administracao'
+import CentralComunicacao from './pages/CentralComunicacao'
+import Organizacao from './pages/Organizacao'
 import DefinirSenha from './pages/DefinirSenha'
 import PrimeiroAcesso from './pages/PrimeiroAcesso'
 import { can } from './lib/permissoes'
-import GestaoTarefas from './pages/GestaoTarefas'
-import Padronizacao from './pages/Padronizacao'
+import { useAcessosIndividuais } from './lib/acessosIndividuais'
+import RelatoriosProducao from './pages/RelatoriosProducao'
+import CentralNotificacoes from './components/CentralNotificacoes'
+import { PaginaErro, AvisoSemConexao, useConexao } from './components/PaginaErro'
+import NavegacaoRapida from './components/NavegacaoRapida'
+import { useSccReveal } from './lib/useSccReveal'
 
 const navegacao = [
   { rota: '/painel', texto: 'Visão geral', Icone: LayoutDashboard },
@@ -33,21 +45,54 @@ const titulos: Record<string, string> = {
   '/atualizacao': 'ATUALIZAÇÕES',
   '/remocao': 'REMOÇÕES',
   '/administracao': 'ADMINISTRAÇÃO',
+  '/comunicacao': 'CENTRAL DE COMUNICAÇÃO',
+  '/organizacao': 'ESTRUTURA ORGANIZACIONAL',
   '/perfil': 'MEU PERFIL',
   '/tarefas': 'GESTÃO DE TAREFAS',
-  '/padronizacao': 'SISTEMA DE PADRONIZAÇÃO',
+  '/padronizacao': 'RELATÓRIOS DE PRODUÇÃO',
+  '/relatorios': 'RELATÓRIOS DE PRODUÇÃO',
+  '/agenda': 'MINHA AGENDA',
   '/grade': 'GRADE DA PROGRAMAÇÃO',
+  '/montar-grade': 'MONTAR GRADE',
+  '/revolux': 'REVOLUX · BETA',
 }
 
 export default function App() {
-  const { carregando, email, perfil, erro, sair } = useAuth()
+  const { carregando, faseAcesso, email, perfil, erro, sair } = useAuth()
   const { pathname } = useLocation()
+  const acessos=useAcessosIndividuais(perfil?.ativo&&!perfil.troca_senha_pendente?perfil.id:undefined)
+  const online=useConexao()
   const [menuAberto, setMenuAberto] = useState(false)
+  const [buscaAberta,setBuscaAberta]=useState(false)
+  const painelDisponivel=pathname!=='/'&&pathname!=='/login'&&pathname!=='/definir-senha'&&pathname!=='/primeiro-acesso'&&(modoDemo||Boolean(perfil?.ativo&&perfil.troca_senha_pendente===false&&!carregando&&!erro&&email))
+  useSccReveal(painelDisponivel,pathname)
+  useEffect(()=>{try{localStorage.setItem('scc-visual','v8')}catch{/* preferência local opcional */}},[])
+  useEffect(()=>{if(!painelDisponivel)return;const onKey=(e:KeyboardEvent)=>{if((e.ctrlKey||e.metaKey)&&!e.altKey&&e.key.toLowerCase()==='k'&&!document.querySelector('[aria-modal="true"],dialog[open]')){e.preventDefault();setMenuAberto(false);setBuscaAberta(true)}};document.addEventListener('keydown',onKey);return()=>document.removeEventListener('keydown',onKey)},[painelDisponivel])
+  const [hierarquiaBreak, setHierarquiaBreak] = useState<{perfil_id:string;setor:string|null;cargo:string}|null>(null)
+  const [carregandoBreak,setCarregandoBreak] = useState(true)
+  useEffect(()=>{
+    let ativo=true
+    setHierarquiaBreak(null)
+    setCarregandoBreak(true)
+    if(!supabase || !perfil?.id || !perfil.ativo || perfil.troca_senha_pendente) {
+      setCarregandoBreak(false)
+      return
+    }
+    void supabase.from('hierarquia_perfis').select('perfil_id,setor,cargo').eq('perfil_id',perfil.id).maybeSingle().then(({data,error})=>{
+      if(ativo){if(!error&&data)setHierarquiaBreak(data);setCarregandoBreak(false)}
+    })
+    return ()=>{ativo=false}
+  },[perfil?.id,perfil?.ativo,perfil?.troca_senha_pendente,perfil?.papel,pathname])
+  const hBreak = perfil?.ativo && !perfil.troca_senha_pendente && hierarquiaBreak?.perfil_id===perfil.id ? hierarquiaBreak : null
+  const acessoBreak = acessos.permite('break.ler')
+  const editarBreak = acessoBreak&&acessos.permite('break.editar')
+  const excluirBreak = acessoBreak&&acessos.permite('break.excluir')
   const menuContaRef = useRef<HTMLDivElement>(null)
   const botaoPerfilRef = useRef<HTMLButtonElement>(null)
 
   useEffect(() => {
     setMenuAberto(false)
+    setBuscaAberta(false)
   }, [pathname])
 
   useEffect(() => {
@@ -73,33 +118,26 @@ export default function App() {
     }
   }, [menuAberto])
 
+  // A manutenção é opcional e desativada por padrão.
+  if (import.meta.env.VITE_MAINTENANCE_MODE === 'true' || pathname === '/manutencao') return <PaginaErro tipo="503" />
+
   // Ativação por e-mail conserva a validação interna do Supabase Auth.
   if (pathname === '/definir-senha') return <DefinirSenha />
 
   // Página institucional pública, separada do painel operacional.
   if (pathname === '/') return <BoasVindas />
 
+  const rotaConhecida=Object.hasOwn(titulos,pathname.toLowerCase().replace(/\/+$/,'')) || ['/login','/primeiro-acesso'].includes(pathname.toLowerCase().replace(/\/+$/,''))
+  if (!rotaConhecida) return <PaginaErro tipo="404" />
+
   if (!modoDemo) {
-    if (!supabase) return (
-      <main className="flex min-h-screen items-center justify-center bg-[#050505] p-8 text-red-300">
-        Configuração incompleta. Verifique as variáveis VITE_SUPABASE_*.
-      </main>
-    )
-    if (carregando) return (
-      <main className="flex min-h-screen items-center justify-center bg-[#050505] text-white/65">
-        Validando seu acesso…
-      </main>
-    )
+    if (!supabase) return <PaginaErro tipo="500" descricao="Não foi possível inicializar o sistema. Tente novamente ou informe a equipe responsável." />
+    if (!online && !perfil?.ativo) return <PaginaErro tipo="offline" />
+    if (carregando) return <AberturaAcesso fase={faseAcesso} />
+    if (erro && !email) return <PaginaErro tipo={!online?'offline':'500'} descricao="Não foi possível validar a sessão. Tente novamente." />
     if (!email) return pathname === '/login' ? <Login /> : <Navigate to="/login" replace />
-    if (erro || !perfil?.ativo) return (
-      <main className="flex min-h-screen items-center justify-center bg-[#050505] p-6 text-white">
-        <section className="w-full max-w-md rounded-3xl border border-white/10 bg-[#1f1f1f] p-8">
-          <h1 className="text-2xl font-bold">Acesso não autorizado</h1>
-          <p className="mt-4 text-sm leading-6 text-white/55">A conta não possui perfil ativo ou não foi possível verificar sua autorização.</p>
-          <button onClick={() => void sair()} className="mt-7 rounded-xl bg-white px-5 py-3 text-sm font-bold text-black">Sair</button>
-        </section>
-      </main>
-    )
+    if (erro) return <PaginaErro tipo={!online?'offline':'500'} descricao="Não foi possível validar seu acesso. Tente novamente." aoSair={()=>void sair()} />
+    if (!perfil?.ativo) return <PaginaErro tipo="403" aoSair={()=>void sair()} />
     // A troca de senha continua obrigatória antes de acessar os módulos.
     if (perfil.troca_senha_pendente !== false) {
       return pathname === '/primeiro-acesso'
@@ -113,30 +151,42 @@ export default function App() {
 
   const administrador = !modoDemo && perfil?.papel === 'admin'
   const acessoTarefas = modoDemo || administrador || can(perfil?.papel, 'tasks.read')
-  const acessoPadronizacao = modoDemo || administrador || can(perfil?.papel, 'standardization.read')
+  const gestaoRelatorios = Boolean(hBreak && ['adm_desenvolvedor','diretor','coordenador'].includes(hBreak.cargo))
+  const acessoRelatorios = modoDemo || hBreak?.setor==='producao' || hBreak?.cargo==='adm_desenvolvedor' || hBreak?.cargo==='diretor'
   const acessoGrade = modoDemo || administrador || can(perfil?.papel, 'grade.read')
+  const acessoRevolux = import.meta.env.VITE_REVOLUX_LAB !== 'false' && (modoDemo || Boolean(perfil?.ativo && perfil.troca_senha_pendente===false && email))
   const itensMenu = [
     { rota: '/painel', texto: 'Visão geral', Icone: LayoutDashboard },
+    ...(acessoRevolux ? [{ rota: '/revolux', texto: 'Revolux · BETA', Icone: Clapperboard }] : []),
+    ...(acessoGrade ? [{ rota: '/grade', texto: 'Grade da Programação', Icone: LibraryBig }] : []),
+    ...(acessoBreak ? [{ rota: '/montar-grade', texto: 'Montar Grade', Icone: CalendarDays }] : []),
+    ...(acessoRelatorios ? [{ rota: '/relatorios', texto: 'Relatórios de Produção', Icone: BarChart3 }] : []),
+    ...(acessoGrade ? navegacao.filter(item => !['/painel', '/conteudos'].includes(item.rota)) : []),
     ...(acessoTarefas ? [{ rota: '/tarefas', texto: 'Gestão de Tarefas', Icone: ClipboardList }] : []),
-    ...(acessoPadronizacao ? [{ rota: '/padronizacao', texto: 'Sistema de Padronização', Icone: FileCheck2 }] : []),
-    ...(acessoGrade ? [
-      { rota: '/grade', texto: 'Grade da Programação', Icone: LibraryBig },
-      ...navegacao.filter(item => !['/painel', '/conteudos'].includes(item.rota)),
-    ] : []),
+    { rota: '/agenda', texto: 'Minha agenda', Icone: CalendarDays },
+  ]
+  const itensAdministracao=[
+    ...(hBreak?.cargo==='adm_desenvolvedor' ? [{rota:'/organizacao',texto:'Estrutura organizacional',Icone:Network}] : []),
+    ...(administrador?[{rota:'/comunicacao',texto:'Central de Comunicação',Icone:Mail},{rota:'/administracao',texto:'Usuários e acessos',Icone:Users}]:[]),
   ]
   const nome = modoDemo ? 'Demonstração local' : perfil?.nome || email || 'Colaborador'
+  const atalhos=[...itensMenu,{rota:'/perfil',texto:'Meu Perfil',Icone:UserRound},...itensAdministracao]
+  const abrirBusca=()=>{setMenuAberto(false);setBuscaAberta(true)}
 
   return (
-    <div className="scc-app-body relative isolate min-h-screen bg-[#050505] text-white">
-      <header className="sticky top-0 z-30 border-b border-white/[0.07] bg-[#050505]/95 backdrop-blur-xl">
+    <div className="scc-app-body relative isolate min-h-screen bg-[#050505] text-white scc-v8">
+      <header className="scc-v8-header sticky top-0 z-30 border-b border-white/[0.07] bg-[#050505]/95 backdrop-blur-xl">
         <div className="scc-app-header-inner grid min-h-[82px] grid-cols-[1fr_auto] items-center gap-4 lg:grid-cols-[1fr_minmax(300px,1.65fr)_1fr]">
           <Link to="/" className="flex w-fit items-center" aria-label="Voltar à apresentação SCC Produção">
             <img src={logoBranca} alt="SCC SBT" className="scc-brand-logo w-auto object-contain" />
           </Link>
           <div className="hidden h-[48px] items-center justify-center rounded-xl border border-white/[0.06] bg-[#1f1f1f] text-[12px] font-extrabold tracking-[.08em] lg:flex">
-            {titulos[pathname.toLowerCase()] ?? 'PRODUÇÃO SCC SBT'}
+            {<button type="button" onClick={abrirBusca} className="scc-v8-header-search" aria-label="Buscar módulo (Ctrl ou Command K)"><Search size={17}/><span>{titulos[pathname.toLowerCase()] ?? 'PRODUÇÃO SCC SBT'}</span><kbd>Ctrl K</kbd></button>}
           </div>
           <div className="flex items-center justify-end gap-2.5">
+            {<button type="button" onClick={abrirBusca} aria-label="Buscar módulo" className="scc-v8-mobile-search lg:hidden"><Search size={19}/></button>}
+            {!modoDemo && perfil?.id && <IndicadorUploads />}
+            {!modoDemo && perfil?.id && <CentralNotificacoes key={perfil.id} usuarioId={perfil.id} podePublicar={administrador} />}
             <div className="relative" ref={menuContaRef}>
               <button
                 type="button"
@@ -156,7 +206,7 @@ export default function App() {
                 <nav
                   id="menu-conta"
                   aria-label="Menu da conta e navegação"
-                  className="absolute right-0 top-[calc(100%+12px)] z-40 w-[min(300px,calc(100vw-32px))] overflow-hidden rounded-2xl border border-white/15 bg-[#1f1f1f] p-2 shadow-2xl shadow-black/80"
+                  className="absolute right-0 top-[calc(100%+12px)] z-40 w-[min(300px,calc(100vw-32px))] max-h-[calc(100dvh-100px)] overflow-y-auto overscroll-contain rounded-2xl border border-white/15 bg-[#1f1f1f] p-2 shadow-2xl shadow-black/80"
                 >
                   <div className="mb-2 border-b border-white/10 px-3 pb-3 pt-2">
                     <p className="truncate text-sm font-bold text-white">{nome}</p>
@@ -169,19 +219,18 @@ export default function App() {
                       onClick={() => setMenuAberto(false)}
                       className={({ isActive }) => `flex items-center gap-3 rounded-xl px-3 py-3 text-sm transition ${isActive ? 'bg-white/10 text-white' : 'text-white/65 hover:bg-white/[0.07] hover:text-white'}`}
                     >
-                      <Icone size={17} />{texto}
+                      <Icone size={17} /><span className="min-w-0 flex-1">{texto}</span>
                     </NavLink>
                   ))}
                   <div className="mt-2 border-t border-white/10 pt-2">
                     <NavLink to="/perfil" onClick={() => setMenuAberto(false)} className={({ isActive }) => `flex items-center gap-3 rounded-xl px-3 py-3 text-sm transition ${isActive ? 'bg-white/10 text-white' : 'text-white/65 hover:bg-white/[0.07] hover:text-white'}`}>
                       <UserRound size={17} /> Meu Perfil
                     </NavLink>
-                    {administrador && (
-                      <NavLink to="/administracao" onClick={() => setMenuAberto(false)} className={({ isActive }) => `flex items-center gap-3 rounded-xl px-3 py-3 text-sm transition ${isActive ? 'bg-white/10 text-white' : 'text-white/65 hover:bg-white/[0.07] hover:text-white'}`}>
-                        <Users size={17} /> Usuários e acessos
-                      </NavLink>
-                    )}
                   </div>
+                  {itensAdministracao.length>0&&<div className="mt-2 border-t border-white/10 pt-2">
+                    <p className="px-3 pb-1 pt-1 text-[10px] font-semibold uppercase tracking-[.1em] text-white/40">Administração</p>
+                    {itensAdministracao.map(({rota,texto,Icone})=><NavLink key={rota} to={rota} onClick={()=>setMenuAberto(false)} className={({isActive})=>`flex items-center gap-3 rounded-xl px-3 py-3 text-sm transition ${isActive?'bg-white/10 text-white':'text-white/65 hover:bg-white/[0.07] hover:text-white'}`}><Icone size={17}/><span className="min-w-0 flex-1">{texto}</span></NavLink>)}
+                  </div>}
                   {!modoDemo && (
                     <div className="mt-2 border-t border-white/10 pt-2">
                       <button
@@ -201,19 +250,27 @@ export default function App() {
         </div>
       </header>
 
+      {<NavegacaoRapida itens={atalhos} aberto={buscaAberta} onFechar={()=>setBuscaAberta(false)}/>}
+      {!online && <AvisoSemConexao />}
       <div className="scc-app-content relative z-10">
       <Routes>
         <Route path="/painel" element={<Home />} />
-        <Route path="/tarefas" element={acessoTarefas ? <GestaoTarefas /> : <Navigate to="/painel" replace />} />
-        <Route path="/padronizacao" element={acessoPadronizacao ? <Padronizacao /> : <Navigate to="/painel" replace />} />
-        <Route path="/grade" element={acessoGrade ? <Conteudos /> : <Navigate to="/painel" replace />} />
-        <Route path="/conteudos" element={acessoGrade ? <Conteudos /> : <Navigate to="/painel" replace />} />
-        <Route path="/gravacao" element={acessoGrade ? <Modulo titulo="Gravação" descricao="Controle de novas gravações e demandas." cor="#FF6900" /> : <Navigate to="/painel" replace />} />
-        <Route path="/atualizacao" element={acessoGrade ? <Modulo titulo="Atualização" descricao="Materiais que precisam ser atualizados." cor="#B900E5" /> : <Navigate to="/painel" replace />} />
-        <Route path="/remocao" element={acessoGrade ? <Modulo titulo="Remoção" descricao="Controle de materiais que devem sair da grade." cor="#E90058" /> : <Navigate to="/painel" replace />} />
-        <Route path="/administracao" element={<Administracao />} />
+        <Route path="/revolux" element={acessoRevolux ? <Revolux key={perfil?.id ?? "demo"} podeLerGrade={acessoGrade&&!modoDemo} /> : <PaginaErro tipo="403" interno />} />
+        <Route path="/tarefas" element={acessoTarefas ? <GestaoTarefas /> : <PaginaErro tipo="403" interno />} />
+        <Route path="/padronizacao" element={<Navigate to="/relatorios" replace />} />
+        <Route path="/agenda" element={carregandoBreak&&!modoDemo ? <AberturaAcesso compacta fase="permissoes" /> : <main className="scc-fluid-content min-w-0 pb-16 pt-4 sm:pt-8"><AtividadesProducao agenda gestao={gestaoRelatorios} adm={hBreak?.cargo==='adm_desenvolvedor'}/></main>} />
+        <Route path="/relatorios" element={(carregandoBreak||acessos.carregando)&&!modoDemo ? <AberturaAcesso compacta fase="permissoes" /> : acessoRelatorios ? <RelatoriosProducao gestao={gestaoRelatorios||modoDemo} podeClassificar={acessos.permite('relatorios.classificar')} adm={hBreak?.cargo==='adm_desenvolvedor'} /> : <PaginaErro tipo="403" interno />} />
+        <Route path="/montar-grade" element={carregandoBreak||acessos.carregando ? <AberturaAcesso compacta fase="permissoes" /> : acessoBreak ? <MontarGrade podeEditar={editarBreak} podeExcluir={excluirBreak} /> : <PaginaErro tipo="403" interno />} />
+        <Route path="/grade" element={acessoGrade ? <Conteudos /> : <PaginaErro tipo="403" interno />} />
+        <Route path="/conteudos" element={acessoGrade ? <Conteudos /> : <PaginaErro tipo="403" interno />} />
+        <Route path="/gravacao" element={acessoGrade ? <Modulo titulo="Gravação" descricao="Controle de novas gravações e demandas." cor="#FF6900" /> : <PaginaErro tipo="403" interno />} />
+        <Route path="/atualizacao" element={acessoGrade ? <Modulo titulo="Atualização" descricao="Materiais que precisam ser atualizados." cor="#B900E5" /> : <PaginaErro tipo="403" interno />} />
+        <Route path="/remocao" element={acessoGrade ? <Modulo titulo="Remoção" descricao="Controle de materiais que devem sair da grade." cor="#E90058" /> : <PaginaErro tipo="403" interno />} />
+        <Route path="/organizacao" element={carregandoBreak&&!modoDemo?<AberturaAcesso compacta fase="permissoes"/>:hBreak?.cargo==='adm_desenvolvedor'?<Organizacao/>:<PaginaErro tipo="403" interno/>} />
+        <Route path="/comunicacao" element={administrador ? <CentralComunicacao /> : <PaginaErro tipo="403" interno />} />
+        <Route path="/administracao" element={administrador ? <Administracao /> : <PaginaErro tipo="403" interno />} />
         <Route path="/perfil" element={<MeuPerfil />} />
-        <Route path="*" element={<Navigate to="/painel" replace />} />
+        <Route path="*" element={<PaginaErro tipo="404" interno />} />
       </Routes>
       </div>
     </div>

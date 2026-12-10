@@ -1,10 +1,10 @@
 name: Homologação SCC Produção
-# Novo disparo para verificar a versão atual da branch de produção
+# Produção: main. Homologação: develop. Branch legada preservada durante a transição.
 on:
   push:
-    branches: [main, feat/admin-usuarios]
+    branches: [main, develop, feat/admin-usuarios]
   pull_request:
-    branches: [feat/admin-usuarios]
+    branches: [main, develop, feat/admin-usuarios]
   workflow_dispatch:
 jobs:
   validar:
@@ -18,3 +18,4 @@ jobs:
       - run: npm ci
       - run: npm run build
       - run: npm run lint
+      - run: node --experimental-strip-types --test scripts/test-revolux-batch.mjs

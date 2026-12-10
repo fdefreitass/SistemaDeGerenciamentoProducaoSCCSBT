@@ -3,7 +3,8 @@ name: Validar frontend
 on:
   push:
     branches:
-      - feat/primeiro-acesso
+      - main
+      - develop
   pull_request:
 
 permissions:

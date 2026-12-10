@@ -1074,3 +1074,364 @@ body { overflow-x: hidden; }
 .scc-priority-urgente { border-color:rgba(248,90,42,.95); }
 .scc-priority-alta:hover { border-color:#f59e0b; }
 .scc-priority-urgente:hover { border-color:#fb5b36; }
+
+/* SCC Produção 4.1 — identidade carvão, vidro e azul elétrico */
+.scc-view-switch,.scc-calendar-modes{background:linear-gradient(145deg,#24262b,#131416);box-shadow:inset 0 1px 0 #ffffff12,0 8px 20px #0005}
+.scc-view-switch button,.scc-calendar-modes button{transition:background .2s,color .2s,box-shadow .2s,transform .2s}
+.scc-view-switch button:hover:not(.scc-view-active),.scc-calendar-modes button:hover:not(.scc-view-active){background:#ffffff14;color:#fff;transform:translateY(-1px)}
+.scc-view-active{background:linear-gradient(135deg,#1d4ed8,#3478ff)!important;color:white!important;box-shadow:0 3px 14px #2563eb65,inset 0 1px 0 #ffffff36}
+.scc-view-switch button:focus-visible,.scc-calendar button:focus-visible,.scc-chat-tool:focus-visible,.scc-chat-send:focus-visible,.scc-action-soft:focus-visible{outline:2px solid #93c5fd;outline-offset:3px}
+.scc-action-soft{transition:background .2s,border-color .2s,box-shadow .2s,transform .2s}
+.scc-action-soft:hover{background:#2563eb36;border-color:#60a5fa;box-shadow:0 0 22px #2563eb32;transform:translateY(-1px)}
+.scc-task-card:hover{border-color:#60a5fa!important;box-shadow:0 12px 32px #0008,0 0 0 1px #3b82f64d;transform:translateY(-2px)}
+.scc-task-card{transition:transform .22s,border-color .22s,box-shadow .22s}
+.scc-calendar{background:linear-gradient(155deg,#22242a,#151618 60%);box-shadow:0 20px 55px #0006,inset 0 1px 0 #ffffff12}
+.scc-calendar-event{transition:filter .2s,transform .2s,box-shadow .2s}
+.scc-calendar-event:hover{filter:brightness(1.35);transform:translateY(-1px);box-shadow:0 3px 12px #0008}
+.scc-calendar button:hover{border-color:#60a5fa88}
+.scc-conversation{background:linear-gradient(160deg,#25272c,#1b1d20);box-shadow:inset 0 1px 0 #ffffff12}
+.scc-chat-feed{scrollbar-width:thin;scrollbar-color:#52617a transparent}
+.scc-chat-bubble{background:linear-gradient(135deg,#30343a,#26292e);border:1px solid #ffffff13;box-shadow:0 4px 14px #0003;transition:border-color .2s,background .2s}
+.scc-chat-bubble:hover{border-color:#60a5fa66;background:#303640}
+.scc-chat-composer{background:linear-gradient(155deg,#171b22,#121419);border-color:#4b5d7866;transition:border-color .2s,box-shadow .2s}
+.scc-chat-composer:focus-within{border-color:#3b82f6;box-shadow:0 0 0 3px #2563eb20,0 8px 28px #0005}
+.scc-chat-tool{transition:color .2s,border-color .2s,background .2s,transform .2s}
+.scc-chat-tool:hover{color:white;background:#2563eb26;border-color:#60a5fa;transform:translateY(-1px)}
+.scc-chat-send{background:linear-gradient(135deg,#1d4ed8,#3478ff);box-shadow:0 4px 16px #2563eb44;transition:transform .2s,filter .2s,box-shadow .2s}
+.scc-chat-send:hover:not(:disabled){filter:brightness(1.16);transform:translateY(-1px);box-shadow:0 6px 22px #2563eb70}
+@media(hover:none){.scc-task-card:hover,.scc-chat-tool:hover,.scc-action-soft:hover,.scc-chat-send:hover:not(:disabled){transform:none}}
+@media(prefers-reduced-motion:reduce){.scc-task-card,.scc-calendar-event,.scc-view-switch button,.scc-calendar-modes button,.scc-chat-tool,.scc-chat-send,.scc-action-soft{transition:none!important;transform:none!important}}
+
+/* SCC Produção — cinza padrão nos cards, sem alterar cores de status/prioridade */
+.scc-task-card{background:#272727!important}
+.scc-task-card:hover{background:#2b2b2b!important}
+.scc-chat-bubble{background:#272727!important}
+.scc-chat-bubble:hover{background:#303030!important}
+
+/* Ações do cabeçalho de Gestão de Tarefas */
+.scc-header-action{transition:background-color .2s,border-color .2s,box-shadow .2s,transform .2s}
+.scc-header-action:hover{background-color:#343434;border-color:#60a5fa;box-shadow:0 6px 22px #2563eb2e;transform:translateY(-1px)}
+.scc-header-action:focus-visible{outline:2px solid #93c5fd;outline-offset:3px}
+@media(hover:none),(prefers-reduced-motion:reduce){.scc-header-action:hover{transform:none}.scc-header-action{transition:none}}
+
+/* Kanban: barra discreta no rodapé da área, sem cortar a largura dos cards */
+.scc-kanban-scroll{scrollbar-width:thin;scrollbar-color:#64748b #202124}
+.scc-kanban-scroll::-webkit-scrollbar{height:9px}
+.scc-kanban-scroll::-webkit-scrollbar-track{background:#202124;border-radius:999px}
+.scc-kanban-scroll::-webkit-scrollbar-thumb{background:#64748b;border-radius:999px;border:2px solid #202124}
+.scc-kanban-scroll::-webkit-scrollbar-thumb:hover{background:#93c5fd}
+
+/* Kanban SCC — densidade visual inspirada no quadro Bitrix da equipe */
+.scc-bitrix-board{scrollbar-width:none;-ms-overflow-style:none;scroll-snap-type:x proximity;overscroll-behavior-x:contain}
+.scc-bitrix-board::-webkit-scrollbar{display:none}
+.scc-bitrix-column{min-width:0}
+.scc-bitrix-heading{min-height:34px;box-shadow:inset 0 1px 0 #ffffff40}
+.scc-bitrix-card{box-shadow:0 2px 8px #0004}
+.scc-bitrix-card:hover{transform:translateY(-1px);box-shadow:0 5px 16px #0008}
+.scc-bitrix-card .scc-priority-alta,.scc-bitrix-card .scc-priority-urgente{border-color:inherit}
+.scc-bitrix-add{transition:background .18s,color .18s}
+@media(max-width:640px){.scc-bitrix-board{margin-right:-12px;padding-right:12px}.scc-bitrix-card{padding:10px}}
+@media(prefers-reduced-motion:reduce){.scc-bitrix-card:hover{transform:none}}
+
+/* Kanban: largura fluida e ferramentas contextuais do administrador */
+.scc-bitrix-column{width:clamp(215px,calc((100% - (var(--scc-stage-count) - 1)*8px)/var(--scc-stage-count)),300px)}
+.scc-stage-admin{opacity:0;transition:opacity .18s ease}
+.scc-bitrix-column:hover .scc-stage-admin,.scc-bitrix-column:focus-within .scc-stage-admin{opacity:1}
+@media(hover:none){.scc-stage-admin{opacity:1}}
+@media(max-width:640px){.scc-bitrix-column{width:min(82vw,270px)}}
+@media(prefers-reduced-motion:reduce){.scc-stage-admin{transition:none}}
+
+/* Visibilidade robusta das ações por mouse, foco e toque */
+.scc-stage-admin[data-visible="true"],.scc-bitrix-heading:hover .scc-stage-admin{opacity:1;visibility:visible;pointer-events:auto}
+.scc-stage-admin{visibility:hidden;pointer-events:none}
+.scc-bitrix-column:hover .scc-stage-admin,.scc-bitrix-column:focus-within .scc-stage-admin{visibility:visible;pointer-events:auto}
+@media(hover:none){.scc-stage-admin{opacity:1;visibility:visible;pointer-events:auto}}
+
+/* Modal de tarefa — scrollbar SCC discreta, sem alterar dimensões da box */
+.scc-task-detail-modal{
+  scrollbar-width:thin;
+  scrollbar-color:#536579 #1d1d1d;
+  scrollbar-gutter:stable;
+}
+.scc-task-detail-modal::-webkit-scrollbar{width:9px}
+.scc-task-detail-modal::-webkit-scrollbar-track{
+  background:#1d1d1d;
+  border-radius:999px;
+}
+.scc-task-detail-modal::-webkit-scrollbar-thumb{
+  background:#536579;
+  border:2px solid #1d1d1d;
+  border-radius:999px;
+}
+.scc-task-detail-modal::-webkit-scrollbar-thumb:hover{background:#3b82f6}
+
+
+/* Revisão mobile V3 — tabelas operacionais em cartões; desktop preservado. */
+@media screen and (max-width: 767px) {
+ :root { --scc-page-gutter: clamp(10px,3vw,18px); --scc-header-height: 66px; }
+ .scc-app-body { min-height: 100svh; }
+ .scc-app-content,.scc-fluid-content { min-width: 0; max-width: 100%; }
+ .scc-app-header-inner { min-height: 66px; gap: 8px; grid-template-columns: minmax(0,1fr) auto; padding-top: env(safe-area-inset-top,0px); }
+ .scc-app-header-inner .scc-brand-logo { max-width: 112px; max-height: 38px; }
+ .scc-app-header-inner > div:last-child { gap: 6px; }
+ #menu-conta { position: fixed; right: 10px; top: calc(66px + env(safe-area-inset-top,0px)); width: min(340px,calc(100vw - 20px)); max-height: calc(100dvh - 80px - env(safe-area-inset-top,0px) - env(safe-area-inset-bottom,0px)); overflow-y: auto; overscroll-behavior: contain; }
+ #menu-conta a, #menu-conta button { min-height: 44px; }
+ .scc-app-body::before { inset-block-start: 66px; opacity: .18; }
+ .scc-glass-panel { -webkit-backdrop-filter: blur(7px); backdrop-filter: blur(7px); }
+ .scc-materials-page { padding-top: 16px; padding-bottom: calc(32px + env(safe-area-inset-bottom,0px)); }
+ .scc-materials-overview,.scc-materials-workspace { padding: 12px; border-radius: 16px; }
+ .scc-materials-overview h1 { font-size: clamp(24px,7vw,32px); line-height: 1.12; }
+ .scc-materials-overview > div:first-child { align-items: stretch; gap: 12px; }
+ .scc-materials-overview > div:first-child > div:last-child { width: 100%; }
+ .scc-materials-overview > div:first-child > div:last-child > button { flex: 1 1 auto; min-height: 44px; height: auto; padding: 10px; white-space: normal; }
+ .scc-materials-overview .scc-materials-stat { min-width: 0; min-height: 100px; padding: 12px; border-radius: 13px; }
+ .scc-materials-stat strong { font-size: 32px; }
+ .scc-materials-stat p { font-size: 12px; overflow-wrap: anywhere; }
+ .scc-materials-input { min-width: 0; }
+ .scc-section-header { gap: 7px; padding: 10px; }
+ .scc-section-header > button:first-child { flex: 1 0 100%; gap: 10px; }
+ .scc-section-header > button:not(:first-child) { flex: 1 1 auto; min-height: 40px; justify-content: center; padding: 8px; }
+ .scc-section-header > button:not(:first-child) span { display: inline; }
+ .scc-section-header strong { white-space: normal; overflow-wrap: anywhere; }
+ .scc-material-table,.scc-admin-table,.scc-break-table { width: 100% !important; min-width: 0 !important; display: block; table-layout: auto; }
+ :is(.scc-material-table,.scc-admin-table,.scc-break-table) colgroup { display: none; }
+ :is(.scc-material-table,.scc-admin-table,.scc-break-table) thead { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+ :is(.scc-material-table,.scc-admin-table,.scc-break-table) tbody { display: grid; gap: 8px; padding: 8px; }
+ :is(.scc-material-table,.scc-admin-table,.scc-break-table) tbody tr { display: grid; grid-template-columns: repeat(2,minmax(0,1fr)); gap: 10px 8px; padding: 12px; border: 1px solid #ffffff15; border-radius: 12px; background: #1d1d1d; }
+ :is(.scc-material-table,.scc-admin-table,.scc-break-table) tbody td { display: block; min-width: 0; padding: 0; text-align: left; white-space: normal; overflow-wrap: anywhere; }
+ :is(.scc-material-table,.scc-admin-table,.scc-break-table) tbody td::before { display: block; margin-bottom: 5px; color: #a5a5a5; font-size: 10px; font-weight: 650; text-transform: uppercase; letter-spacing: .035em; }
+ :is(.scc-material-table,.scc-admin-table,.scc-break-table) tbody td[colspan] { grid-column: 1/-1; padding: 14px; text-align: center; }
+ :is(.scc-material-table,.scc-admin-table,.scc-break-table) tbody td[colspan]::before { display: none; }
+ .scc-material-table td:nth-child(1) { grid-column: 1; grid-row: 1; }
+ .scc-material-table td:nth-child(3) { grid-column: 2; grid-row: 1; align-self: center; }
+ .scc-material-table td:nth-child(2) { grid-column: 1/-1; grid-row: 2; font-size: 14px; line-height: 1.4; }
+ .scc-material-table td:nth-child(2) .truncate { overflow: visible; text-overflow: clip; white-space: normal; overflow-wrap: anywhere; }
+ .scc-material-table td:nth-child(4),.scc-material-table td:nth-child(5) { grid-column: 1/-1; }
+ .scc-material-table td:nth-child(8) { grid-column: 1/-1; padding-top: 8px; border-top: 1px solid #ffffff12; }
+ .scc-material-table td:nth-child(8) > div { justify-content: flex-start; flex-wrap: wrap; }
+ .scc-material-table td:nth-child(8) button,.scc-admin-table td:last-child button { min-width: 44px; min-height: 44px; }
+ .scc-material-table td:nth-child(1) button { min-height: 40px; }
+ .scc-material-table td:nth-child(4) select,.scc-material-table td:nth-child(5) select { width: 100%; min-height: 44px; }
+ .scc-material-table td:nth-child(1)::before { content: 'Código'; }
+ .scc-material-table td:nth-child(3)::before { content: 'Duração'; }
+ .scc-material-table td:nth-child(4)::before { content: 'Situação na grade'; }
+ .scc-material-table td:nth-child(5)::before { content: 'Status de produção'; }
+ .scc-material-table td:nth-child(6)::before { content: 'Arquivo'; }
+ .scc-material-table td:nth-child(7)::before { content: 'Responsável'; }
+ .scc-material-table td:nth-child(8)::before { content: 'Ações'; }
+ .scc-admin-table td:nth-child(1),.scc-admin-table td:nth-child(5) { grid-column: 1/-1; }
+ .scc-admin-table td:nth-child(1) .truncate { white-space: normal; }
+ .scc-admin-table td:nth-child(2)::before { content: 'Cargo e setor'; }
+ .scc-admin-table td:nth-child(3)::before { content: 'Situação'; }
+ .scc-admin-table td:nth-child(4)::before { content: 'Cadastrado'; }
+ .scc-admin-table td:nth-child(5) > div { justify-content: flex-start; flex-wrap: wrap; }
+ .scc-break-table td:nth-child(3),.scc-break-table td:nth-child(5) { grid-column: 1/-1; }
+ .scc-break-table td:nth-child(1)::before { content: 'Hora'; }
+ .scc-break-table td:nth-child(2)::before { content: 'Código'; }
+ .scc-break-table td:nth-child(4)::before { content: 'Duração'; }
+ .scc-break-table td:nth-child(3) { font-size: 14px; }
+ .scc-mobile-modal { max-width: 100%; }
+ .scc-modal-backdrop { overscroll-behavior: contain; }
+ .scc-modal-backdrop > section { max-width: 100%; }
+ .scc-modal-backdrop > section:not(.scc-material-form) { max-height: calc(100dvh - 20px); overflow-y: auto; }
+ .scc-material-form { max-height: calc(100dvh - 16px); }
+ .scc-material-form > header { padding: 12px; }
+ .scc-material-form form > div { padding-inline: 12px; }
+ .scc-material-form form > div:last-child { padding-bottom: max(12px,env(safe-area-inset-bottom,0px)); }
+ .scc-material-form input[type=file] { width: 100%; min-width: 0; max-width: 100%; }
+ .scc-task-detail-modal { scrollbar-gutter: auto; }
+ .scc-bitrix-board { max-width: 100%; margin-right: 0; padding-right: 4px; scrollbar-width: thin; }
+ .scc-bitrix-board::-webkit-scrollbar { display: block; height: 6px; }
+ .scc-bitrix-column { width: min(86vw,320px); }
+ .scc-bitrix-card { padding: 12px; }
+ .scc-bitrix-card h3 { font-size: 14px; overflow-wrap: anywhere; }
+ .scc-stage-admin button { min-width: 32px; min-height: 32px; }
+ .scc-bitrix-add { min-height: 44px; }
+ .scc-calendar { padding: 10px; }
+ .scc-calendar-modes { width: 100%; }
+ .scc-calendar-modes button { flex: 1; min-height: 40px; }
+ .scc-calendar-event + button { opacity: 1; }
+ .scc-calendar-list button { align-items: flex-start; flex-direction: column; gap: 5px; }
+ .scc-calendar-list button > span:first-child { white-space: normal; overflow-wrap: anywhere; }
+ .scc-mobile-notifications { max-height: 100dvh; padding-bottom: env(safe-area-inset-bottom,0px); }
+ .scc-mobile-notifications > header { padding: 12px; padding-top: max(12px,env(safe-area-inset-top,0px)); max-height: 48dvh; overflow-y: auto; }
+ .scc-mobile-notifications > div { padding: 10px; }
+ .scc-mobile-notifications select { max-width: 115px; min-width: 0; }
+ .scc-app-body input:not([type=checkbox]):not([type=radio]):not([type=color]):not([type=file]), .scc-app-body select, .scc-app-body textarea,
+ [aria-modal=true] input:not([type=checkbox]):not([type=radio]):not([type=color]):not([type=file]), [aria-modal=true] select, [aria-modal=true] textarea { font-size: 16px; max-width: 100%; }
+}
+@media screen and (max-width: 359px) {
+ .scc-materials-overview,.scc-materials-workspace { padding: 9px; }
+ .scc-materials-stat strong { font-size: 27px; }
+ .scc-section-header > button:first-child { min-width: 0; }
+ .scc-section-header > button:not(:first-child) { font-size: 11px; }
+}
+@media (hover:none) {
+ .scc-materials-overview button.scc-materials-stat:hover { transform: none; }
+ .scc-bitrix-card:hover { transform: none; }
+}
+
+/* Feedback SCC: animação compartilhada com o envio de materiais. */
+@keyframes scc-feedback-entrada{from{opacity:0;transform:translateY(12px) scale(.97)}to{opacity:1;transform:translateY(0) scale(1)}}
+@keyframes scc-feedback-icone{0%{opacity:0;transform:scale(.7)}65%{opacity:1;transform:scale(1.08)}100%{transform:scale(1)}}
+@keyframes scc-feedback-progresso{from{transform:translateX(-100%)}to{transform:translateX(400%)}}
+@media(prefers-reduced-motion:no-preference){.scc-feedback-entrada{animation:scc-feedback-entrada .24s ease-out both}.scc-feedback-icone{animation:scc-feedback-icone .35s cubic-bezier(.2,.75,.3,1) both}.scc-feedback-progresso{animation:scc-feedback-progresso 1.4s ease-in-out infinite}}
+
+/* Primeiro acesso: mesma identidade do login, com espaço para três campos. */
+.scc-first-access-panel .scc-login-heading{margin-top:clamp(18px,2svh,36px)}
+.scc-first-access-panel .scc-login-fields{margin-top:clamp(18px,2.5svh,36px)}
+@media (min-width:768px) and (max-height:900px){
+ .scc-first-access-panel{padding:clamp(22px,3svh,34px) clamp(26px,2.35vw,75px)}
+ .scc-first-access-panel .scc-login-logo{max-height:46px}
+ .scc-first-access-panel .scc-login-heading{margin-top:16px}
+ .scc-first-access-panel .scc-login-fields{margin-top:18px}
+ .scc-first-access-panel .scc-login-input,.scc-first-access-panel .scc-login-submit{height:48px}
+}
+@media (max-width:767px){
+ .scc-first-access-panel .scc-login-input{font-size:16px}
+}
+
+
+/* V6 — refinamento da interface autenticada. A identidade, o laço e o vidro
+   originais permanecem. Landing, programas, Silvinho e login ficam fora do escopo. */
+.scc-app-body {
+  --scc-ux-title:clamp(24px,1.8vw,34px);
+  --scc-ux-section:18px;
+  --scc-ux-body:14px;
+  --scc-ux-caption:12px;
+  --scc-ux-gap:16px;
+  --scc-ux-panel-radius:16px;
+  --scc-ux-muted:rgba(255,255,255,.65);
+}
+.scc-app-body .scc-ux-title {
+  font-family:var(--font-heading);
+  font-size:var(--scc-ux-title);
+  font-weight:650;
+  line-height:1.18;
+  letter-spacing:-.032em;
+}
+.scc-app-body .scc-ux-section-title {
+  font-family:var(--font-heading);
+  font-size:var(--scc-ux-section);
+  font-weight:650;
+  line-height:1.3;
+  letter-spacing:-.015em;
+}
+.scc-app-body .scc-ux-subtitle {
+  font-family:var(--font-sans);
+  font-size:var(--scc-ux-body);
+  line-height:1.55;
+  font-weight:400;
+  color:var(--scc-ux-muted);
+}
+.scc-app-body .scc-ux-eyebrow {
+  font-family:var(--font-sans);
+  font-size:11px;
+  line-height:1.4;
+  font-weight:600;
+  letter-spacing:.065em;
+}
+.scc-app-body .scc-ux-kpi-number {
+  font-family:var(--font-heading);
+  font-size:clamp(28px,2.2vw,42px);
+  font-weight:650;
+  letter-spacing:-.035em;
+}
+.scc-app-body .scc-fluid-content {
+  padding-top:24px;
+  padding-inline:clamp(20px,2.3vw,64px);
+}
+.scc-app-body .scc-app-header-inner {
+  padding-inline:clamp(20px,2.3vw,64px);
+  min-height:84px;
+  padding-block:12px;
+  box-sizing:border-box;
+}
+.scc-app-body .scc-app-header-inner .scc-brand-logo {
+  max-height:clamp(38px,5svh,60px);
+}
+.scc-app-body .scc-app-header-inner > div:nth-child(2) {
+  height:40px;
+  font-size:12px;
+  font-weight:600;
+  letter-spacing:.055em;
+}
+.scc-app-body .scc-app-header-inner button {min-height:40px}
+.scc-app-body::before {inset-block-start:84px}
+.scc-app-body .scc-glass-panel {
+  /* Mesmo vidro e transparência, com sombra menos pesada. */
+  box-shadow:inset 0 1px 0 rgba(255,255,255,.035),0 8px 24px rgba(0,0,0,.13);
+}
+.scc-app-body .scc-ux-welcome {min-height:84px}
+.scc-app-body .scc-ux-home-kpi {min-width:0}
+.scc-app-body .scc-ux-home-work > section {min-width:0}
+.scc-app-body .scc-ux-program-grid > a {min-width:0}
+.scc-app-body .scc-materials-overview,.scc-app-body .scc-materials-workspace {
+  border-radius:var(--scc-ux-panel-radius);
+}
+.scc-app-body .scc-materials-overview .scc-materials-stat {
+  min-height:94px;
+  padding:14px 16px;
+  border-radius:12px;
+}
+.scc-app-body .scc-materials-stat strong {
+  font-size:clamp(28px,2.25vw,44px);
+  font-weight:650;
+}
+.scc-app-body .scc-materials-stat p {font-size:12px;font-weight:500}
+.scc-app-body .scc-materials-input {font-size:13px}
+.scc-app-body .scc-materials-overview .scc-materials-input {height:40px}
+.scc-app-body .scc-bitrix-card {box-shadow:0 1px 4px #0003}
+.scc-app-body .scc-bitrix-card:hover {transform:none;box-shadow:0 2px 8px #0004}
+.scc-app-body .scc-task-card:hover {transform:none;box-shadow:0 2px 10px #0004}
+.scc-app-body .scc-header-action:hover {transform:none;box-shadow:none}
+.scc-app-body .scc-calendar-event:hover {transform:none}
+.scc-app-body :is(button,a,input,select,textarea):focus-visible {
+  outline:2px solid #e2fa00;outline-offset:2px;
+}
+@media(min-width:768px){
+ .scc-app-body .scc-materials-overview,.scc-app-body .scc-materials-workspace {padding:20px}
+ .scc-app-body .scc-materials-workspace {margin-top:20px}
+ .scc-app-body .scc-section-header {padding:10px 14px}
+ .scc-app-body .scc-material-table {min-width:1120px}
+ .scc-app-body .scc-material-table :is(td,th) {padding:9px 8px;font-size:12px}
+ .scc-app-body .scc-material-table th {font-weight:600;letter-spacing:.015em;font-size:11px}
+ .scc-app-body .scc-material-table td select {min-height:34px;font-size:12px;padding:5px 6px}
+ .scc-app-body .scc-material-table td:last-child button {padding:5px;min-width:27px;min-height:28px}
+ .scc-app-body .scc-material-table td:last-child > div {gap:3px}
+}
+@media(min-width:1920px){
+ .scc-app-body {--scc-ux-section:20px;--scc-ux-body:15px}
+ .scc-app-body .scc-material-table :is(td,th) {font-size:13px;padding:11px 12px}
+ .scc-app-body .scc-material-table td select {font-size:13px}
+}
+@media(max-width:767px){
+ .scc-app-body {--scc-ux-title:25px;--scc-ux-section:17px;--scc-ux-body:14px}
+ .scc-app-body .scc-fluid-content {padding-top:16px;padding-inline:clamp(10px,3vw,18px)}
+ .scc-app-body .scc-app-header-inner {min-height:76px;padding-inline:clamp(12px,3vw,18px);padding-block:calc(10px + env(safe-area-inset-top,0px)) 10px}
+ .scc-app-body .scc-app-header-inner .scc-brand-logo {max-height:38px}
+ .scc-app-body::before {inset-block-start:calc(76px + env(safe-area-inset-top,0px))}
+ .scc-app-body .scc-ux-welcome {min-height:0}
+ .scc-app-body .scc-ux-home-kpi {padding:12px}
+ .scc-app-body .scc-ux-home-kpi .scc-ux-kpi-number {font-size:30px}
+ .scc-app-body .scc-materials-overview .scc-materials-stat {min-height:86px;padding:10px 12px}
+ .scc-app-body .scc-materials-overview .scc-materials-input {height:44px;font-size:16px}
+ .scc-app-body .scc-material-table td:nth-child(4),.scc-app-body .scc-material-table td:nth-child(5) {grid-column:auto}
+ .scc-app-body .scc-material-table td:nth-child(4) select,.scc-app-body .scc-material-table td:nth-child(5) select {font-size:16px}
+ .scc-app-body .scc-app-header-inner button {min-height:44px}
+ .scc-app-body .scc-ux-home-work > section {padding-inline:0}
+ .scc-app-body .scc-ux-home-work > section:last-child {padding:14px}
+}
+@media(max-width:479px){
+ .scc-app-body .scc-material-table td:nth-child(4),.scc-app-body .scc-material-table td:nth-child(5) {grid-column:1/-1}
+ .scc-app-body .scc-ux-title {font-size:23px}
+}
+
+/* Diálogos operacionais em portais: mesma hierarquia, sem tocar no login. */
+:is(.scc-material-form,.scc-task-detail-modal,.scc-mobile-modal) h2.scc-ux-section-title {
+ font-family:var(--font-heading);font-size:22px;font-weight:650;line-height:1.25;letter-spacing:-.02em;
+}
+:is(.scc-material-form,.scc-task-detail-modal,.scc-mobile-modal) .scc-ux-subtitle {
+ font-family:var(--font-sans);font-size:14px;line-height:1.55;color:rgba(255,255,255,.65);font-weight:400;
+}
+@media(max-width:767px){:is(.scc-material-form,.scc-task-detail-modal,.scc-mobile-modal) h2.scc-ux-section-title{font-size:20px}}
