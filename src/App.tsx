@@ -11,6 +11,7 @@ import MeuPerfil from './pages/MeuPerfil'
 import BoasVindas from './pages/BoasVindas'
 import Conteudos from './pages/Conteudos'
 import Home from './pages/Home'
+import Revolux from './pages/Revolux'
 import Login from './pages/Login'
 import Modulo from './pages/Modulo'
 import Administracao from './pages/Administracao'
@@ -50,6 +51,7 @@ const titulos: Record<string, string> = {
   '/agenda': 'MINHA AGENDA',
   '/grade': 'GRADE DA PROGRAMAÇÃO',
   '/montar-grade': 'MONTAR GRADE',
+  '/revolux': 'REVOLUX · BETA',
 }
 
 const modulosEmDesenvolvimento=new Set(['/tarefas','/agenda','/montar-grade'])
@@ -149,8 +151,10 @@ export default function App() {
   const gestaoRelatorios = Boolean(hBreak && ['adm_desenvolvedor','diretor','coordenador'].includes(hBreak.cargo))
   const acessoRelatorios = modoDemo || hBreak?.setor==='producao' || hBreak?.cargo==='adm_desenvolvedor' || hBreak?.cargo==='diretor'
   const acessoGrade = modoDemo || administrador || can(perfil?.papel, 'grade.read')
+  const acessoRevolux = import.meta.env.VITE_REVOLUX_LAB !== 'false' && (modoDemo || Boolean(perfil?.ativo && perfil.troca_senha_pendente===false && email))
   const itensMenu = [
     { rota: '/painel', texto: 'Visão geral', Icone: LayoutDashboard },
+    ...(acessoRevolux ? [{ rota: '/revolux', texto: 'Revolux · BETA', Icone: Clapperboard }] : []),
     ...(acessoGrade ? [{ rota: '/grade', texto: 'Grade da Programação', Icone: LibraryBig }] : []),
     ...(acessoBreak ? [{ rota: '/montar-grade', texto: 'Montar Grade', Icone: CalendarDays }] : []),
     ...(acessoRelatorios ? [{ rota: '/relatorios', texto: 'Relatórios de Produção', Icone: BarChart3 }] : []),
@@ -248,6 +252,7 @@ export default function App() {
       <div className="scc-app-content relative z-10">
       <Routes>
         <Route path="/painel" element={<Home />} />
+        <Route path="/revolux" element={acessoRevolux ? <Revolux key={perfil?.id ?? "demo"} podeLerGrade={acessoGrade&&!modoDemo} /> : <PaginaErro tipo="403" interno />} />
         <Route path="/tarefas" element={acessoTarefas ? <ModuloEmDesenvolvimento titulo="Gestão de Tarefas"/> : <PaginaErro tipo="403" interno />} />
         <Route path="/padronizacao" element={<Navigate to="/relatorios" replace />} />
         <Route path="/agenda" element={<ModuloEmDesenvolvimento titulo="Minha agenda"/>} />
