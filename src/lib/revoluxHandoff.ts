@@ -8,7 +8,7 @@ const keys=(v:Record<string,unknown>,expected:string[])=>Object.keys(v).length==
 const txt=(v:unknown,n:number):v is string=>typeof v==='string'&&v.trim().length>0&&Array.from(v).length<=n&&!v.includes('\u0000')
 const int=(v:unknown,min:number,max:number):v is number=>typeof v==='number'&&Number.isSafeInteger(v)&&v>=min&&v<=max
 export function validarPedido(v:unknown):Pedido {
- if(!obj(v)||!keys(v,['schema','request_id','source','record_id','title','total_frames','brief'])||v.schema!=='scc.revolux.request.v1'||typeof v.request_id!=='string'||!uuid.test(v.request_id)||!['laboratorio','grade_programacao'].includes(String(v.source))||!txt(v.title,200)||!txt(v.brief,4000)||!int(v.total_frames,30,3600))throw Error('Pedido inválido.')
+ if(!obj(v)||!keys(v,['schema','request_id','source','record_id','title','total_frames','brief'])||v.schema!=='scc.revolux.request.v1'||typeof v.request_id!=='string'||!uuid.test(v.request_id)||(v.source!=='laboratorio'&&v.source!=='grade_programacao')||!txt(v.title,200)||!txt(v.brief,4000)||!int(v.total_frames,30,3600))throw Error('Pedido inválido.')
  if(v.source==='laboratorio'?v.record_id!==null:typeof v.record_id!=='string'||!uuid.test(v.record_id))throw Error('Origem do pedido inválida.')
  return v as Pedido
 }
